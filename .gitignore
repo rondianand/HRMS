@@ -1,0 +1,10 @@
+/.metadata/ 
+/target/ 
+*.log 
+*.bak 
+*.tmp 
+*.iml 
+/.classpath 
+/.project 
+/.settings/ 
+/.idea/ 

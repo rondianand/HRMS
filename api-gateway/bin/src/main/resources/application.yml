@@ -1,0 +1,65 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins:
+              - "http://localhost:3000"
+            allowed-methods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowed-headers:
+              - "*"
+            allow-credentials: true
+
+      routes:
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/users/**
+           
+
+        - id: attendance-service
+          uri: lb://attendance-service
+          predicates:
+            - Path=/api/employee_attend/**
+
+        - id: leave-management-system
+          uri: lb://leave-management-system
+          predicates:
+            - Path=/leave-requests/**
+
+        - id: support-ticketing-system
+          uri: lb://support-ticketing-system
+          predicates:
+            - Path=/tickets/**
+
+jwt:
+  secret: my-super-secret-key-which-is-at-least-32-bytes-long
+
+eureka:
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+    register-with-eureka: true
+    fetch-registry: true

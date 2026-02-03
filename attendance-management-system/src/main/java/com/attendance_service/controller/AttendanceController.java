@@ -1,0 +1,74 @@
+package com.attendance_service.controller;
+
+import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
+
+import com.attendance_service.DTOs.AttendanceResponseDTO;
+import com.attendance_service.SecurityConfig.CurrentUser;
+import com.attendance_service.Service.AttendanceService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/employee_attend")
+@RequiredArgsConstructor
+@Slf4j
+public class AttendanceController {
+
+	private final AttendanceService attendanceService;
+
+	private CurrentUser currentUser() {
+		var auth = SecurityContextHolder.getContext().getAuthentication();
+		if (auth == null || !auth.isAuthenticated()) {
+			throw new RuntimeException("Unauthorized");
+		}
+		return (CurrentUser) auth.getPrincipal();
+	}
+
+	@PostMapping("/check-in")
+	public AttendanceResponseDTO checkIn(@RequestBody AttendanceCheckInRequestDTO request) {
+
+		CurrentUser user = currentUser();
+
+		log.info("[CONTROLLER] /check-in called by employeeId={}, email={}", currentUser().getEmployeeId(),
+				currentUser().getEmail());
+		return attendanceService.checkIn(user.getEmployeeId(), user.getEmail(), request);
+	}
+
+	@PostMapping("/check-out")
+	public AttendanceResponseDTO checkOut() {
+		return attendanceService.checkOut(currentUser().getEmployeeId());
+	}
+
+	@GetMapping("/attendance")
+	public List<AttendanceResponseDTO> myAttendance() {
+		return attendanceService.getAllAttendance(currentUser().getEmployeeId());
+	}
+
+	@GetMapping("/attendance/monthly")
+	public List<AttendanceResponseDTO> monthly(@RequestParam int month, @RequestParam int year) {
+
+		return attendanceService.getMonthlyAttendance(currentUser().getEmployeeId(), month, year);
+	}
+
+	@GetMapping("/history")
+	public List<AttendanceResponseDTO> history(@RequestParam String employeeId,
+			@RequestParam(required = false) LocalDate from, // Optional
+			@RequestParam(required = false) LocalDate to, // Optional
+			@RequestParam(defaultValue = "All") String status // Default to ALL
+	) {
+		// If dates are not provided, use last 30 days as default
+		if (from == null || to == null) {
+			to = LocalDate.now();
+			from = to.minusDays(30);
+		}
+
+		return attendanceService.getAttendanceBetweenDates(employeeId, from, to, status);
+	}
+
+}

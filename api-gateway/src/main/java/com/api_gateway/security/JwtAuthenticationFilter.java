@@ -1,0 +1,150 @@
+package com.api_gateway.security;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpCookie;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class JwtAuthenticationFilter implements WebFilter {
+
+	private final JwtUtil jwtUtil;
+
+	@SuppressWarnings("unchecked")
+	@Override
+	public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+
+		if (HttpMethod.OPTIONS.equals(exchange.getRequest().getMethod())) {
+			return chain.filter(exchange);
+		}
+
+		String path = normalizePath(exchange.getRequest().getURI().getPath());
+		HttpMethod method = exchange.getRequest().getMethod();
+
+		log.info("[API-GATEWAY] Incoming request: {} {}", method, path);
+
+		// 1️⃣ Skip public endpoints
+		if (path.equals("/api/users/login") || path.equals("/api/users/refresh")) {
+			return chain.filter(exchange);
+		}
+
+		// 2️⃣ Read JWT from cookie
+		HttpCookie cookie = exchange.getRequest().getCookies().getFirst("ACCESS_TOKEN");
+		String token = cookie != null ? cookie.getValue() : null;
+
+		// 3️⃣ Fallback to Authorization header
+		if (token == null) {
+			String authHeader = exchange.getRequest().getHeaders().getFirst("Authorization");
+			if (authHeader != null && authHeader.startsWith("Bearer ")) {
+				token = authHeader.substring(7);
+			}
+		}
+
+		// 4️⃣ Reject if no token
+		if (token == null) {
+			log.warn("[API-GATEWAY] Missing token for {} {}", method, path);
+			exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+			return exchange.getResponse().setComplete();
+		}
+
+		try {
+			// 5️⃣ Validate JWT
+			Claims claims = jwtUtil.validateToken(token);
+			String email = claims.getSubject();
+			List<String> roles = claims.get("roles", List.class);
+
+			if (roles == null || roles.isEmpty()) {
+				log.warn("[API-GATEWAY] Roles missing in token for email={}", email);
+				exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+				return exchange.getResponse().setComplete();
+			}
+
+			log.info("[API-GATEWAY] Authenticated email={}, roles={}, method={}", email, roles, method);
+			;
+
+			// 6️⃣ Role-based API authorization
+			if (!isAuthorized(path, roles)) {
+				log.warn("[API-GATEWAY] FORBIDDEN: path={}, roles={}", path, roles);
+				exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
+				return exchange.getResponse().setComplete();
+			}
+			// ✅ Forward headers including employeeId directly
+			String employeeId = claims.get("employeeId", String.class); // add employeeId in JWT when generating login
+																		// token
+			String department = claims.get("department", String.class);
+
+			// 7️⃣ Forward headers to downstream services
+			exchange = exchange.mutate()
+					.request(exchange.getRequest().mutate().header("email", email)
+							.header("roles", String.join(",", roles)).header("employeeId", employeeId)
+							.header("department", department).build())
+					.build();
+
+			// 8️⃣ Set Spring Security context
+			var authorities = roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role))
+					.collect(Collectors.toList());
+			var authentication = new UsernamePasswordAuthenticationToken(email, null, authorities);
+
+			return chain.filter(exchange)
+					.contextWrite(ReactiveSecurityContextHolder.withAuthentication(authentication));
+
+		} catch (JwtException ex) {
+			log.error("[API-GATEWAY] JWT validation failed: {}", ex.getMessage());
+			exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+			return exchange.getResponse().setComplete();
+		}
+	}
+
+	// ✅ Normalize path (remove trailing slash)
+	private String normalizePath(String path) {
+		if (path.endsWith("/") && path.length() > 1) {
+			return path.substring(0, path.length() - 1);
+		}
+		return path;
+	}
+
+	// 🔐 Role vs API path
+	private boolean isAuthorized(String path, List<String> roles) {
+
+		// ADMIN or HR can register users
+		if (path.equals("/api/users/register")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
+
+		if (path.startsWith("/api/admin/"))
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		if (path.startsWith("/api/hr/"))
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("HR"));
+		if (path.startsWith("/api/ceo/"))
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("CEO"));
+
+		if (path.startsWith("/api/employee_attend/")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
+		}
+		if (path.startsWith("/leave-requests/")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
+		}
+
+		if (path.startsWith("/tickets/")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
+		}
+
+		return true; // default allow
+	}
+}

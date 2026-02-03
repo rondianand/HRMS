@@ -1,0 +1,20 @@
+package com.user_service.Service;
+
+import org.springframework.web.multipart.MultipartFile;
+
+import com.user_service.DTO.*;
+import com.user_service.Entity.User;
+
+public interface UserService {
+	UserResponseDTO register(UserRegisterRequestDTO request, MultipartFile image);
+
+	LoginResponseDTO login(LoginRequestDTO request);
+
+	void changePasswordByEmployeeId(String employeeId, ChangePasswordRequestDTO request);
+
+	UserResponseDTO getProfile(String employeeId);
+
+	UserResponseDTO updateProfile(String employeeId, UserProfileUpdateDTO request);
+
+	User findByEmail(String email);
+}

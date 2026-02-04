@@ -3,7 +3,9 @@ package com.thrikaal.service;
 import com.thrikaal.SecurityConfig.CurrentUser;
 import com.thrikaal.dto.LeaveRequestDTO;
 import com.thrikaal.dto.LeaveResponseDTO;
+import com.thrikaal.entity.EmployeeLeaveBalance;
 import com.thrikaal.entity.LeaveRequest;
+import com.thrikaal.repo.EmployeeLeaveBalanceRepository;
 import com.thrikaal.repo.LeaveRequestRepository;
 
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +27,9 @@ public class LeaveRequestService {
 	@Autowired
 	private LeaveRequestRepository leaveRequestRepository;
 
+	@Autowired
+	private EmployeeLeaveBalanceRepository employeeLeaveBalanceRepository;
+
 	public String applyForLeave(LeaveRequestDTO leaveRequestDTO, String employeeId, MultipartFile attachment)
 			throws IOException {
 
@@ -37,13 +42,23 @@ public class LeaveRequestService {
 			throw new IllegalArgumentException("End date must be after or equal to start date");
 		}
 
+		// Check leave balance before applying leave
+		String balanceStatus = checkLeaveBalance(employeeId, leaveRequestDTO.getCategory(), duration);
+		if (!balanceStatus.equals("Sufficient balance")) {
+			return balanceStatus; // Return error message if leave balance is insufficient
+		}
+
 		LeaveRequest leaveRequest = new LeaveRequest();
-		leaveRequest.setEmployeeId(employeeId); // from token
+
+		leaveRequest.setEmployeeId(employeeId);
+
 		leaveRequest.setCategory(leaveRequestDTO.getCategory());
 		leaveRequest.setStartDate(leaveRequestDTO.getStartDate());
 		leaveRequest.setEndDate(leaveRequestDTO.getEndDate());
 		leaveRequest.setReason(leaveRequestDTO.getReason());
+
 		leaveRequest.setAppliedDate(LocalDateTime.now());
+
 		leaveRequest.setStatus("Pending");
 		leaveRequest.setDuration(duration + " Days");
 
@@ -52,6 +67,10 @@ public class LeaveRequestService {
 		}
 
 		leaveRequestRepository.save(leaveRequest);
+
+		// Deduct leave balance after the leave request is saved
+		deductLeaveBalance(employeeId, leaveRequestDTO.getCategory(), duration);
+
 		return "Your Leave Request Sent Successfully";
 	}
 
@@ -77,31 +96,6 @@ public class LeaveRequestService {
 				.collect(Collectors.toList());
 	}
 
-	// Method to get leave requests by employeeId and optional status filter
-//    public List<LeaveResponseDTO> getLeaveRequestsByEmployeeId(String employeeId, String status) {
-//        List<LeaveRequest> leaveRequests;
-//
-//        if (status != null && !status.isEmpty()) {
-//            // Filter by employeeId and status
-//            leaveRequests = leaveRequestRepository.findByEmployeeIdAndStatusIgnoreCase(employeeId, status);
-//        } else {
-//            // No status filter, return all leave requests for the employee
-//            leaveRequests = leaveRequestRepository.findByEmployeeId(employeeId);
-//        }
-//
-//        // Convert LeaveRequest entities to LeaveResponseDTOs
-//        return leaveRequests.stream().map(leaveRequest -> new LeaveResponseDTO(
-//                leaveRequest.getCategory(),
-//                leaveRequest.getReason(),
-//                String.valueOf(leaveRequest.getDuration()),
-//                leaveRequest.getStartDate(),
-//                leaveRequest.getEndDate(),
-//                leaveRequest.getAppliedDate(),
-//                leaveRequest.getStatus()
-//        )).collect(Collectors.toList());
-//    }
-//    
-//    
 	// Method to update the status of a leave request
 	public String updateLeaveStatus(Long leaveId, String status) {
 		// Find the leave request by its ID
@@ -118,5 +112,43 @@ public class LeaveRequestService {
 		leaveRequestRepository.save(leaveRequest);
 
 		return "Leave request status updated successfully!";
+	}
+
+	/**
+	 * Helper Methods
+	 */
+	private String checkLeaveBalance(String employeeId, String leaveType, long duration) {
+		// Fetch the employee's leave balance from the repository
+		EmployeeLeaveBalance leaveBalance = employeeLeaveBalanceRepository.findByEmployeeId(employeeId)
+				.orElseThrow(() -> new RuntimeException("Employee leave balance not found"));
+
+		// If the leave type is "Sick Leave", check Sick Leave balance
+		if ("Sick Leave".equalsIgnoreCase(leaveType)) {
+			if (leaveBalance.getSickLeaveBalance() < duration) {
+				return "Insufficient Sick Leave balance";
+			}
+		} else {
+			// For all other leave types (e.g., Annual Leave, Marriage Leave, etc.), check
+			// Casual Leave balance
+			if (leaveBalance.getCasualLeaveBalance() < duration) {
+				return "Insufficient Casual Leave balance";
+			}
+		}
+
+		// If leave balance is sufficient for either type, return success
+		return "Sufficient balance";
+	}
+
+	private void deductLeaveBalance(String employeeId, String leaveType, long duration) {
+		EmployeeLeaveBalance leaveBalance = employeeLeaveBalanceRepository.findByEmployeeId(employeeId)
+				.orElseThrow(() -> new RuntimeException("Employee leave balance not found"));
+
+		if ("Casual Leave".equalsIgnoreCase(leaveType)) {
+			leaveBalance.setCasualLeaveBalance(leaveBalance.getCasualLeaveBalance() - (int) duration);
+		} else if ("Sick Leave".equalsIgnoreCase(leaveType)) {
+			leaveBalance.setSickLeaveBalance(leaveBalance.getSickLeaveBalance() - (int) duration);
+		}
+
+		employeeLeaveBalanceRepository.save(leaveBalance);
 	}
 }

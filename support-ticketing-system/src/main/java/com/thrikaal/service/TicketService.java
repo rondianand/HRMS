@@ -47,8 +47,18 @@ public class TicketService {
 		ticket.setCreationDate(LocalDateTime.now());
 		ticket.setEmployeeId(employeeId); // Set employee ID from token
 
-		Ticket savedTicket = ticketRepository.save(ticket);
+		// 1️) Save first → MySQL generates ID
+	    Ticket savedTicket = ticketRepository.save(ticket);
 
+	    // 2️) Generate ServiceNow-style number
+	    String number = String.format("INC%07d", savedTicket.getId());
+
+	    savedTicket.setTicketId(number);
+
+	    // 3️) Update ticket number
+	    ticketRepository.save(savedTicket);
+	    
+	    
 		// Handle file attachments
 		if (files != null && !files.isEmpty()) {
 			List<Attachment> attachments = files.stream().map(file -> {

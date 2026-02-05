@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -279,6 +280,25 @@ public class UserServiceImpl implements UserService {
 	private User findByEmployeeId(String employeeId) {
 		return userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new UserNotFoundException("User not found with employeeId: " + employeeId));
+	}
+	
+	
+	/**
+	 * This is the method to get all the users
+	 */	
+	public List<EmployeeDTO> findAll(){
+	List<User> allEmployees =	userRepository.findAll();
+	
+	List<EmployeeDTO> employeeDTOList = allEmployees.stream()
+            .map(user -> new EmployeeDTO(
+                    user.getEmployeeId(),
+                    user.getDateOfJoining(),
+                    user.getDepartment()
+            ))
+            .collect(Collectors.toList());
+	
+	return employeeDTOList;
+	
 	}
 
 }

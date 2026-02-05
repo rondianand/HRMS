@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.user_service.DTO.ChangePasswordRequestDTO;
+import com.user_service.DTO.EmployeeDTO;
 import com.user_service.DTO.LoginRequestDTO;
 import com.user_service.DTO.LoginResponseDTO;
 import com.user_service.DTO.UserProfileUpdateDTO;
@@ -33,6 +34,7 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 
 @RestController
 @RequestMapping("/api/users")
@@ -156,4 +158,14 @@ public class UserController {
 
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
 	}
+	
+	
+	@GetMapping("/employees")
+	public List<EmployeeDTO> findAll() {
+		
+		List<EmployeeDTO> allEmps = userService.findAll();
+		
+		return allEmps;
+	}
+	
 }

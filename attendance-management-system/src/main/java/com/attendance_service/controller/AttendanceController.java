@@ -34,6 +34,7 @@ public class AttendanceController {
 	public AttendanceResponseDTO checkIn(@RequestBody AttendanceCheckInRequestDTO request) {
 
 		CurrentUser user = currentUser();
+		System.out.println("Current User: " + user.getEmployeeId() + ", " + user.getEmail());
 
 		log.info("[CONTROLLER] /check-in called by employeeId={}, email={}", currentUser().getEmployeeId(),
 				currentUser().getEmail());

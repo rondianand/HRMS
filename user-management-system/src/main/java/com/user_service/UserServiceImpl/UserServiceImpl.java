@@ -93,6 +93,7 @@ public class UserServiceImpl implements UserService {
 		user.setUserType(request.getUserType());
 		user.setDesignation(request.getDesignation());
 		user.setDateOfJoining(request.getDateOfJoining());
+		user.setDateOfBirth(request.getDateOfBirth());
 		user.setCreatedBy(creator);
 
 		user.setUsername(request.getUsername() != null ? request.getUsername()
@@ -280,5 +281,34 @@ public class UserServiceImpl implements UserService {
 		return userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new UserNotFoundException("User not found with employeeId: " + employeeId));
 	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<UserResponseDTO> getEmployeesCreatedByAdmin() {
+
+	    // 🔐 Logged-in user email from JWT
+	    String adminEmail = SecurityContextHolder
+	            .getContext()
+	            .getAuthentication()
+	            .getName();
+
+	    User admin = userRepository.findByEmail(adminEmail)
+	            .orElseThrow(() ->
+	                    new UserNotFoundException("Admin not found"));
+
+	    // 🚫 HARD STOP if not ADMIN
+	    if (!"ADMIN".equalsIgnoreCase(admin.getRole().getName())) {
+	        throw new AuthenticationServiceException("Only ADMIN can access employees");
+	    }
+
+	    // 🎯 CORE LOGIC (THIS IS THE POINT)
+	    List<User> employees = userRepository.findByCreatedBy(admin);
+
+	    return employees
+	            .stream()
+	            .map(userMapper::toResponse)
+	            .toList();
+	}
+
 
 }

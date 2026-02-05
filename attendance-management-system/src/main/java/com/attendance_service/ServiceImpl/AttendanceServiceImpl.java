@@ -1,19 +1,23 @@
 package com.attendance_service.ServiceImpl;
 
+import com.attendance_service.DTOs.AdminEmployeeAttendanceDTO;
 import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
 import com.attendance_service.DTOs.AttendanceResponseDTO;
+import com.attendance_service.DTOs.UserResponse;
 import com.attendance_service.DepartTimings.DepartmentShiftService;
 import com.attendance_service.Entity.Attendance;
 import com.attendance_service.Maper.AttendanceMapper;
 import com.attendance_service.Repository.AttendanceRepository;
 import com.attendance_service.Service.AttendanceService;
 import com.attendance_service.Status.AttendanceStatus;
+import com.attendance_service.userclient.UserClient;
 import com.attendance_service.SecurityConfig.CurrentUser;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
 import java.util.*;
@@ -29,7 +33,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 	// Mapper to convert Entity → DTO
 	private final AttendanceMapper mapper;
-
+    private final UserClient userClient;
 	private final DepartmentShiftService departmentShiftService; // ✅ Injected properl
 
 	/**
@@ -200,4 +204,123 @@ public class AttendanceServiceImpl implements AttendanceService {
 		return result.stream().sorted(Comparator.comparing(AttendanceResponseDTO::getDate).reversed()).toList();
 	}
 
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<AdminEmployeeAttendanceDTO> getAttendanceForAdmin(
+	        LocalDate from,
+	        LocalDate to,
+	        String status
+	) {
+
+	    CurrentUser admin = CurrentUser.getCurrentUser();
+	    log.info("[ADMIN ATTENDANCE] Admin {}", admin.getEmployeeId());
+
+	    // Fetch employees created by this admin
+	    List<UserResponse> employees = userClient.getMyEmployees();
+	    if (employees.isEmpty()) {
+	        return Collections.emptyList();
+	    }
+
+	    // Collect employeeIds
+	    List<String> employeeIds = employees.stream()
+	            .map(UserResponse::getEmployeeId)
+	            .toList();
+
+	    // Fetch attendance records
+	    List<Attendance> attendanceList =
+	            repository.findByEmployeeIdInAndDateBetween(employeeIds, from, to);
+
+	    // Group attendance by employeeId
+	    Map<String, List<Attendance>> attendanceMap =
+	            attendanceList.stream()
+	                    .collect(Collectors.groupingBy(Attendance::getEmployeeId));
+
+	    String normalizedStatus =
+	            status == null ? AttendanceStatus.ALL : status.trim().toLowerCase();
+
+	    List<AdminEmployeeAttendanceDTO> result = new ArrayList<>();
+
+	    // Loop employees
+	    for (UserResponse emp : employees) {
+
+	        Map<LocalDate, Attendance> empAttendanceMap =
+	                attendanceMap.getOrDefault(emp.getEmployeeId(), List.of())
+	                        .stream()
+	                        .collect(Collectors.toMap(Attendance::getDate, a -> a));
+
+	        List<AttendanceResponseDTO> attendanceDtoList = new ArrayList<>();
+
+	        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+
+	            Attendance attendance = empAttendanceMap.get(date);
+
+	            String dayStatus = AttendanceStatus.ABSENT;
+	            LocalDateTime timeIn = null;
+	            LocalDateTime timeOut = null;
+	            String totalHours = null;
+	            String locationName = null;
+	            Long attendanceId = null;
+
+	            if (attendance != null) {
+	                attendanceId = attendance.getId();
+	                dayStatus = attendance.getStatus();
+	                timeIn = attendance.getTimeIn();
+	                timeOut = attendance.getTimeOut();
+	                totalHours = attendance.getTotalHours();
+	                locationName = attendance.getLocationName();
+	            }
+
+	            boolean include =
+	                    normalizedStatus.equalsIgnoreCase(AttendanceStatus.ALL)
+	                    || normalizedStatus.equalsIgnoreCase(dayStatus)
+	                    || (normalizedStatus.equalsIgnoreCase(AttendanceStatus.PRESENT)
+	                        && (dayStatus.equalsIgnoreCase(AttendanceStatus.PRESENT)
+	                            || dayStatus.equalsIgnoreCase(AttendanceStatus.LATE)))
+	                    || (normalizedStatus.equalsIgnoreCase(AttendanceStatus.LATE)
+	                        && dayStatus.equalsIgnoreCase(AttendanceStatus.LATE));
+
+	            if (include) {
+	                attendanceDtoList.add(
+	                        AttendanceResponseDTO.builder()
+	                                .id(attendanceId)
+	                                .employeeId(emp.getEmployeeId())
+	                                .date(date)
+	                                .status(dayStatus)
+	                                .timeIn(timeIn)
+	                                .timeOut(timeOut)
+	                                .totalHours(totalHours)
+	                                .locationName(locationName)
+	                                .build()
+	                );
+	            }
+	        }
+
+	        attendanceDtoList.sort(
+	                Comparator.comparing(AttendanceResponseDTO::getDate).reversed()
+	        );
+
+	        result.add(
+	                AdminEmployeeAttendanceDTO.builder()
+	                        .employeeId(emp.getEmployeeId())
+	                        .username(emp.getUsername()) // ✅ FIXED
+	                        .department(emp.getDepartment())
+	                        .profileImage(
+	                                emp.getProfileImage() != null
+	                                        ? Base64.getEncoder().encodeToString(emp.getProfileImage())
+	                                        : null
+	                        )
+	                        .dateOfJoining(emp.getDateOfJoining())
+	                        .email(emp.getEmail())
+	                        .phoneNumber(emp.getPhoneNumber())
+	                        .attendance(attendanceDtoList)
+	                        .build()
+	        );
+	    }
+
+	    return result;
+	}
+
+	
+	   
 }

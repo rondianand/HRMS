@@ -62,6 +62,10 @@ public class User {
 	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
 	private LocalDate dateOfJoining;
 
+	@Column(nullable = false)
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+	private LocalDate dateOfBirth;
+
 	// 🖼 Profile image
 	@Lob
 	@Column(columnDefinition = "LONGBLOB")

@@ -1,4 +1,5 @@
 package com.user_service.Repo;
+import java.util.List;
 
 import com.user_service.Entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,4 +13,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	Optional<User> findByEmail(String email);
 
 	Optional<User> findByEmployeeId(String employeeId);
+	
+	List<User> findByCreatedBy(User createdBy);
+	
 }

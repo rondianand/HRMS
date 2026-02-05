@@ -156,4 +156,10 @@ public class UserController {
 
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
 	}
+	
+	@GetMapping("/admin/employees")
+	public ResponseEntity<List<UserResponseDTO>> getMyEmployees() {
+	    return ResponseEntity.ok(userService.getEmployeesCreatedByAdmin());
+	}
+	
 }

@@ -1,8 +1,11 @@
+
 package com.thrikaal.controller;
 
 import com.thrikaal.SecurityConfig.CurrentUser;
+import com.thrikaal.dto.LeaveBalanceDTO;
 import com.thrikaal.dto.LeaveRequestDTO;
 import com.thrikaal.dto.LeaveResponseDTO;
+import com.thrikaal.service.LeaveBalanceService;
 import com.thrikaal.service.LeaveRequestService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +22,9 @@ public class LeaveRequestController {
 
 	@Autowired
 	private LeaveRequestService leaveRequestService;
+	
+	@Autowired
+	private LeaveBalanceService leaveBalanceService;
 
 	private CurrentUser currentUser() {
 		var auth = SecurityContextHolder.getContext().getAuthentication();
@@ -56,4 +62,23 @@ public class LeaveRequestController {
 
 		return ResponseEntity.ok(responseMessage); // Return success message
 	}
+	
+	@PostMapping("/generate-balance")
+    public String generateLeaveBalance() {
+        try {
+            // Call the service to generate leave balances for all employees
+            leaveBalanceService.generateLeaveBalanceForAllEmployees();
+            return "Leave balance generated successfully!";
+        } catch (Exception e) {
+            // Return a message in case of an error
+            return "Error generating leave balance: " + e.getMessage();
+        }
+	}
+	
+    // Endpoint to get leave balances for all employees
+    @GetMapping("/leave-balance")
+    public List<LeaveBalanceDTO> getAllLeaveBalances() {
+        // Call the service to get all leave balances
+        return leaveBalanceService.getAllLeaveBalances();
+    }
 }

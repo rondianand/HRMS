@@ -10,10 +10,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,6 +27,8 @@ import com.user_service.DTO.LoginResponseDTO;
 import com.user_service.DTO.UserProfileUpdateDTO;
 import com.user_service.DTO.UserRegisterRequestDTO;
 import com.user_service.DTO.UserResponseDTO;
+import com.user_service.DTO.UserStatusDTO;
+
 import com.user_service.Entity.User;
 import com.user_service.Service.UserService;
 import com.user_service.config.JwtUtil;
@@ -161,5 +165,25 @@ public class UserController {
 	public ResponseEntity<List<UserResponseDTO>> getMyEmployees() {
 	    return ResponseEntity.ok(userService.getEmployeesCreatedByAdmin());
 	}
+	
+	
+	@PutMapping("/admin/terminate/{employeeId}")
+	public ResponseEntity<String> terminateEmployee(
+	        @PathVariable String employeeId,
+	        @RequestParam(required = false) String reason) {
+
+	    userService.terminateEmployee(employeeId, reason);
+	    return ResponseEntity.ok("Employee terminated successfully");
+	}
+
+	@GetMapping("/admin/{employeeId}")
+	public ResponseEntity<UserStatusDTO> getEmployeeStatus(@PathVariable String employeeId) {
+	    UserStatusDTO status = userService.getEmployeeStatusByEmployeeId(employeeId);
+	    return ResponseEntity.ok(status);
+	}
+
+
+
+	
 	
 }

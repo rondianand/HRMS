@@ -2,9 +2,12 @@ package com.user_service.UserServiceImpl;
 
 import com.user_service.DTO.*;
 import com.user_service.Entity.Role;
+import com.user_service.Entity.TerminatedEmployee;
 import com.user_service.Entity.User;
 import com.user_service.Mapp.UserMap;
 import com.user_service.Repo.RoleRepository;
+import com.user_service.Repo.TerminatedEmployeeRepository;
+
 import com.user_service.Repo.UserRepository;
 import com.user_service.Service.UserService;
 import com.user_service.config.JwtUtil;
@@ -35,7 +38,7 @@ public class UserServiceImpl implements UserService {
 	private final PasswordEncoder passwordEncoder;
 	private final AuthenticationManager authenticationManager;
 	private final JwtUtil jwtUtil;
-
+    private final TerminatedEmployeeRepository terminatedEmployeeRepository;
 	// ========================= REGISTER =========================
 	@Override
 	@Transactional
@@ -91,6 +94,7 @@ public class UserServiceImpl implements UserService {
 		user.setPhoneNumber(request.getPhoneNumber());
 		user.setDepartment(request.getDepartment());
 		user.setUserType(request.getUserType());
+		user.setActive(true);
 		user.setDesignation(request.getDesignation());
 		user.setDateOfJoining(request.getDateOfJoining());
 		user.setDateOfBirth(request.getDateOfBirth());
@@ -155,6 +159,11 @@ public class UserServiceImpl implements UserService {
 		});
 		log.info("User found: email={}, employeeId={}", user.getEmail(), user.getEmployeeId());
 
+		
+		 //❌ Check if terminated/inactive
+	    if (!user.isActive()) {
+	        throw new RuntimeException("Your account has been terminated. Contact Admin.");
+	    }
 		// Generate tokens
 		log.debug("Generating access token...");
 		// Generate tokens with employeeId included
@@ -277,7 +286,7 @@ public class UserServiceImpl implements UserService {
 		log.info("Password updated successfully for employeeId={}", employeeId);
 	}
 
-	private User findByEmployeeId(String employeeId) {
+	public User findByEmployeeId(String employeeId) {
 		return userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new UserNotFoundException("User not found with employeeId: " + employeeId));
 	}
@@ -309,6 +318,71 @@ public class UserServiceImpl implements UserService {
 	            .map(userMapper::toResponse)
 	            .toList();
 	}
+	@Override
+	@Transactional
+	public void terminateEmployee(String employeeId, String reason) {
+	    // 1️⃣ Get logged-in admin
+	    String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+	    User admin = userRepository.findByEmail(adminEmail)
+	            .orElseThrow(() -> new RuntimeException("Admin not found"));
+
+	    if (!"ADMIN".equalsIgnoreCase(admin.getRole().getName())) {
+	        throw new RuntimeException("Only ADMIN can terminate employees");
+	    }
+
+	    // 2️⃣ Get employee
+	    User employee = userRepository.findByEmployeeId(employeeId)
+	            .orElseThrow(() -> new RuntimeException("Employee not found"));
+
+	    // 3️⃣ Check that employee was created by this admin
+	    if (!employee.getCreatedBy().getId().equals(admin.getId())) {
+	        throw new RuntimeException("You can only terminate employees created by you");
+	    }
+
+	    // 4️⃣ Prevent terminating other admins
+	    if ("ADMIN".equalsIgnoreCase(employee.getRole().getName())) {
+	        throw new RuntimeException("Cannot terminate another admin");
+	    }
+
+	    // 5️⃣ Mark inactive
+	    employee.setActive(false);
+	    userRepository.save(employee);
+
+	    // 6️⃣ Save to terminated table
+	    TerminatedEmployee terminated = new TerminatedEmployee();
+	    terminated.setEmployeeId(employee.getEmployeeId());
+	    terminated.setUsername(employee.getUsername());
+	    terminated.setEmail(employee.getEmail());
+	    terminated.setDepartment(employee.getDepartment());
+	    terminated.setTerminatedBy(admin.getEmployeeId());
+	    terminated.setTerminationReason(reason);                // ✅ use parameter
+	    terminated.setTerminatedAt(LocalDateTime.now());
+
+	    terminatedEmployeeRepository.save(terminated);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public UserStatusDTO getEmployeeStatusByEmployeeId(String employeeId) {
+	    User user = userRepository.findByEmployeeId(employeeId)
+	            .orElseThrow(() -> new UserNotFoundException("Employee not found"));
+
+	    UserStatusDTO dto = new UserStatusDTO();
+	    dto.setEmployeeId(user.getEmployeeId());
+	    dto.setActive(user.isActive());
+
+	    // If employee is inactive, fetch termination info
+	    if (!user.isActive()) {
+	        terminatedEmployeeRepository.findByEmployeeId(user.getEmployeeId())
+	            .ifPresent(term -> {
+	                dto.setTerminatedAt(term.getTerminatedAt());
+	                dto.setTerminationReason(term.getTerminationReason());  // ✅ from TerminatedEmployee
+	            });
+	    }
+
+	    return dto;
+	}
+
 
 
 }

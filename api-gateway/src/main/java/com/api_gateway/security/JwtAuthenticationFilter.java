@@ -140,7 +140,12 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/leave-requests/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
-
+       if(path.startsWith("/api/employee-hub/"))
+    		   {
+    			       	   return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+    		   }
+    		   
+    		   
 		if (path.startsWith("/tickets/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}

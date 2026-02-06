@@ -18,5 +18,7 @@ public class AdminEmployeeAttendanceDTO {
     private LocalDate dateOfJoining;
     private String email;
     private String phoneNumber;
+    private String createdByRole;
+	private String createdByName;
     private List<AttendanceResponseDTO> attendance;
 }

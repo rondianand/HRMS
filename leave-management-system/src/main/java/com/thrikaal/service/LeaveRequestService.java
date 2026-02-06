@@ -26,34 +26,46 @@ public class LeaveRequestService {
 	private LeaveRequestRepository leaveRequestRepository;
 
 	public String applyForLeave(LeaveRequestDTO leaveRequestDTO, String employeeId, MultipartFile attachment)
-			throws IOException {
+	        throws IOException {
 
-		if (leaveRequestDTO.getStartDate() == null || leaveRequestDTO.getEndDate() == null) {
-			throw new IllegalArgumentException("Start date and end date are required");
-		}
+	    if (leaveRequestDTO.getStartDate() == null || leaveRequestDTO.getEndDate() == null) {
+	        throw new IllegalArgumentException("Start date and end date are required");
+	    }
 
-		long duration = ChronoUnit.DAYS.between(leaveRequestDTO.getStartDate(), leaveRequestDTO.getEndDate()) + 1;
-		if (duration <= 0) {
-			throw new IllegalArgumentException("End date must be after or equal to start date");
-		}
+	    long duration = ChronoUnit.DAYS.between(leaveRequestDTO.getStartDate(), leaveRequestDTO.getEndDate()) + 1;
+	    if (duration <= 0) {
+	        throw new IllegalArgumentException("End date must be after or equal to start date");
+	    }
 
-		LeaveRequest leaveRequest = new LeaveRequest();
-		leaveRequest.setEmployeeId(employeeId); // from token
-		leaveRequest.setCategory(leaveRequestDTO.getCategory());
-		leaveRequest.setStartDate(leaveRequestDTO.getStartDate());
-		leaveRequest.setEndDate(leaveRequestDTO.getEndDate());
-		leaveRequest.setReason(leaveRequestDTO.getReason());
-		leaveRequest.setAppliedDate(LocalDateTime.now());
-		leaveRequest.setStatus("Pending");
-		leaveRequest.setDuration(duration + " Days");
+	    // Check for duplicate/overlapping leave
+	    boolean exists = leaveRequestRepository.existsByEmployeeIdAndDateOverlap(
+	            employeeId,
+	            leaveRequestDTO.getStartDate(),
+	            leaveRequestDTO.getEndDate()
+	    );
 
-		if (attachment != null && !attachment.isEmpty()) {
-			leaveRequest.setAttachment(attachment.getBytes());
-		}
+	    if (exists) {
+	        throw new IllegalArgumentException("You already have a leave request overlapping with these dates");
+	    }
 
-		leaveRequestRepository.save(leaveRequest);
-		return "Your Leave Request Sent Successfully";
+	    LeaveRequest leaveRequest = new LeaveRequest();
+	    leaveRequest.setEmployeeId(employeeId);
+	    leaveRequest.setCategory(leaveRequestDTO.getCategory());
+	    leaveRequest.setStartDate(leaveRequestDTO.getStartDate());
+	    leaveRequest.setEndDate(leaveRequestDTO.getEndDate());
+	    leaveRequest.setReason(leaveRequestDTO.getReason());
+	    leaveRequest.setAppliedDate(LocalDateTime.now());
+	    leaveRequest.setStatus("Pending");
+	    leaveRequest.setDuration(duration + " Days");
+
+	    if (attachment != null && !attachment.isEmpty()) {
+	        leaveRequest.setAttachment(attachment.getBytes());
+	    }
+
+	    leaveRequestRepository.save(leaveRequest);
+	    return "Your Leave Request Sent Successfully";
 	}
+
 
 	// Get leave requests for current user with optional status filter
 	public List<LeaveResponseDTO> getLeaveRequestsForUser(CurrentUser currentUser, String status) {

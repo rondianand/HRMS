@@ -21,4 +21,12 @@ public interface UserService {
 	User findByEmail(String email);
 	
 	List<UserResponseDTO> getEmployeesCreatedByAdmin();
+	
+	UserStatusDTO getEmployeeStatusByEmployeeId(String employeeId);
+
+
+	
+	void terminateEmployee(String employeeId, String reason);
+	
+	
 }

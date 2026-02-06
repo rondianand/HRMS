@@ -1,3 +1,4 @@
+
 package com.thrikaal.entity;
 
 import java.time.LocalDate;

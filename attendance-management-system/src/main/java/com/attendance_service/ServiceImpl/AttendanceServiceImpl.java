@@ -205,122 +205,126 @@ public class AttendanceServiceImpl implements AttendanceService {
 	}
 
 
-	@Override
-	@Transactional(readOnly = true)
-	public List<AdminEmployeeAttendanceDTO> getAttendanceForAdmin(
-	        LocalDate from,
-	        LocalDate to,
-	        String status
-	) {
+	 @Override
+	    @Transactional(readOnly = true)
+	    public List<AdminEmployeeAttendanceDTO> getAttendanceForAdmin(
+	            LocalDate from,
+	            LocalDate to,
+	            String status
+	    ) {
 
-	    CurrentUser admin = CurrentUser.getCurrentUser();
-	    log.info("[ADMIN ATTENDANCE] Admin {}", admin.getEmployeeId());
+	        CurrentUser admin = CurrentUser.getCurrentUser();
+	        log.info("[ADMIN ATTENDANCE] Admin {}", admin.getEmployeeId());
 
-	    // Fetch employees created by this admin
-	    List<UserResponse> employees = userClient.getMyEmployees();
-	    if (employees.isEmpty()) {
-	        return Collections.emptyList();
-	    }
-
-	    // Collect employeeIds
-	    List<String> employeeIds = employees.stream()
-	            .map(UserResponse::getEmployeeId)
-	            .toList();
-
-	    // Fetch attendance records
-	    List<Attendance> attendanceList =
-	            repository.findByEmployeeIdInAndDateBetween(employeeIds, from, to);
-
-	    // Group attendance by employeeId
-	    Map<String, List<Attendance>> attendanceMap =
-	            attendanceList.stream()
-	                    .collect(Collectors.groupingBy(Attendance::getEmployeeId));
-
-	    String normalizedStatus =
-	            status == null ? AttendanceStatus.ALL : status.trim().toLowerCase();
-
-	    List<AdminEmployeeAttendanceDTO> result = new ArrayList<>();
-
-	    // Loop employees
-	    for (UserResponse emp : employees) {
-
-	        Map<LocalDate, Attendance> empAttendanceMap =
-	                attendanceMap.getOrDefault(emp.getEmployeeId(), List.of())
-	                        .stream()
-	                        .collect(Collectors.toMap(Attendance::getDate, a -> a));
-
-	        List<AttendanceResponseDTO> attendanceDtoList = new ArrayList<>();
-
-	        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
-
-	            Attendance attendance = empAttendanceMap.get(date);
-
-	            String dayStatus = AttendanceStatus.ABSENT;
-	            LocalDateTime timeIn = null;
-	            LocalDateTime timeOut = null;
-	            String totalHours = null;
-	            String locationName = null;
-	            Long attendanceId = null;
-
-	            if (attendance != null) {
-	                attendanceId = attendance.getId();
-	                dayStatus = attendance.getStatus();
-	                timeIn = attendance.getTimeIn();
-	                timeOut = attendance.getTimeOut();
-	                totalHours = attendance.getTotalHours();
-	                locationName = attendance.getLocationName();
-	            }
-
-	            boolean include =
-	                    normalizedStatus.equalsIgnoreCase(AttendanceStatus.ALL)
-	                    || normalizedStatus.equalsIgnoreCase(dayStatus)
-	                    || (normalizedStatus.equalsIgnoreCase(AttendanceStatus.PRESENT)
-	                        && (dayStatus.equalsIgnoreCase(AttendanceStatus.PRESENT)
-	                            || dayStatus.equalsIgnoreCase(AttendanceStatus.LATE)))
-	                    || (normalizedStatus.equalsIgnoreCase(AttendanceStatus.LATE)
-	                        && dayStatus.equalsIgnoreCase(AttendanceStatus.LATE));
-
-	            if (include) {
-	                attendanceDtoList.add(
-	                        AttendanceResponseDTO.builder()
-	                                .id(attendanceId)
-	                                .employeeId(emp.getEmployeeId())
-	                                .date(date)
-	                                .status(dayStatus)
-	                                .timeIn(timeIn)
-	                                .timeOut(timeOut)
-	                                .totalHours(totalHours)
-	                                .locationName(locationName)
-	                                .build()
-	                );
-	            }
+	        // 1️⃣ Fetch employees created by this admin
+	        List<UserResponse> employees = userClient.getMyEmployees();
+	        if (employees.isEmpty()) {
+	            return Collections.emptyList();
 	        }
 
-	        attendanceDtoList.sort(
-	                Comparator.comparing(AttendanceResponseDTO::getDate).reversed()
-	        );
+	        List<String> employeeIds = employees.stream()
+	                .map(UserResponse::getEmployeeId)
+	                .toList();
 
-	        result.add(
-	                AdminEmployeeAttendanceDTO.builder()
-	                        .employeeId(emp.getEmployeeId())
-	                        .username(emp.getUsername()) // ✅ FIXED
-	                        .department(emp.getDepartment())
-	                        .profileImage(
-	                                emp.getProfileImage() != null
-	                                        ? Base64.getEncoder().encodeToString(emp.getProfileImage())
-	                                        : null
-	                        )
-	                        .dateOfJoining(emp.getDateOfJoining())
-	                        .email(emp.getEmail())
-	                        .phoneNumber(emp.getPhoneNumber())
-	                        .attendance(attendanceDtoList)
-	                        .build()
-	        );
+	        // 2️⃣ Normalize filters
+	        String normalizedStatus =
+	                status == null ? "all" : status.trim().toLowerCase();
+
+	        boolean hasDateRange = from != null && to != null;
+
+	        // 3️⃣ Fetch attendance (ONLY real data)
+	        List<Attendance> attendanceList;
+	        if (hasDateRange) {
+	            // Filter by employeeIds and date range
+	            attendanceList = repository.findByEmployeeIdInAndDateBetween(employeeIds, from, to);
+	        } else {
+	            // status-only OR all → fetch all attendance for these employees
+	            attendanceList = repository.findByEmployeeIdInOrderByDateDesc(employeeIds);
+	        }
+
+	        if (attendanceList.isEmpty()) {
+	            return Collections.emptyList();
+	        }
+
+	        // 4️⃣ Group attendance by employeeId
+	        Map<String, List<Attendance>> attendanceMap =
+	                attendanceList.stream()
+	                        .collect(Collectors.groupingBy(Attendance::getEmployeeId));
+
+	        List<AdminEmployeeAttendanceDTO> result = new ArrayList<>();
+
+	        // 5️⃣ Build response (NO empty arrays)
+	        for (UserResponse emp : employees) {
+
+	            List<Attendance> empAttendances =
+	                    attendanceMap.getOrDefault(emp.getEmployeeId(), List.of());
+
+	            List<AttendanceResponseDTO> attendanceDtoList =
+	                    empAttendances.stream()
+	                            .filter(a -> matchesStatus(normalizedStatus, a.getStatus()))
+	                            .map(a -> AttendanceResponseDTO.builder()
+	                                    .id(a.getId())
+	                                    .employeeId(emp.getEmployeeId())
+	                                    .date(a.getDate())
+	                                    .status(a.getStatus())
+	                                    .timeIn(a.getTimeIn())
+	                                    .timeOut(a.getTimeOut())
+	                                    .totalHours(a.getTotalHours())
+	                                    .locationName(a.getLocationName())
+	                                    .build())
+	                            .sorted(Comparator.comparing(AttendanceResponseDTO::getDate).reversed())
+	                            .toList();
+
+	            // ❌ Skip employees with NO matching attendance
+	            if (attendanceDtoList.isEmpty()) {
+	                continue;
+	            }
+
+	            result.add(
+	                    AdminEmployeeAttendanceDTO.builder()
+	                            .employeeId(emp.getEmployeeId())
+	                            .username(emp.getUsername())
+	                            .department(emp.getDepartment())
+	                            .profileImage(
+	                                    emp.getProfileImage() != null
+	                                            ? Base64.getEncoder().encodeToString(emp.getProfileImage())
+	                                            : null
+	                            )
+	                            .dateOfJoining(emp.getDateOfJoining())
+	                            .email(emp.getEmail())
+	                            .phoneNumber(emp.getPhoneNumber())
+	                            .createdByRole(emp.getCreatedByRole())   // ✅ add this
+	                            .createdByName(emp.getCreatedByName()) 
+	                            .attendance(attendanceDtoList)
+	                            .build()
+	            );
+	        }
+
+	        return result;
 	    }
 
-	    return result;
-	}
+	    /**
+	     * Matches attendance status according to business rules:
+	     * - "all" → all statuses
+	     * - "present" → PRESENT + LATE
+	     * - "late" → only LATE
+	     * - "absent" → only ABSENT
+	     */
+	    private boolean matchesStatus(String filterStatus, String actualStatus) {
 
+	        if ("all".equalsIgnoreCase(filterStatus)) {
+	            return true;
+	        }
+
+	        if ("present".equalsIgnoreCase(filterStatus)) {
+	            // PRESENT includes LATE
+	            return actualStatus.equalsIgnoreCase("present")
+	                    || actualStatus.equalsIgnoreCase("late");
+	        }
+
+	        // late OR absent
+	        return actualStatus.equalsIgnoreCase(filterStatus);
+	    }
 	
 	   
 }

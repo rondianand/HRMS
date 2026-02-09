@@ -23,7 +23,7 @@ public class Attendance {
 	@Column(nullable = true) // <-- this is NOT NULL
 	private String email;
 
-	private String Department;
+	private String department;
 
 	private LocalDate date; // Attendance date
 

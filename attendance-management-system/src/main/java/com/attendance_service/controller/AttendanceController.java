@@ -35,11 +35,11 @@ public class AttendanceController {
 	public AttendanceResponseDTO checkIn(@RequestBody AttendanceCheckInRequestDTO request) {
 
 		CurrentUser user = currentUser();
-		System.out.println("Current User: " + user.getEmployeeId() + ", " + user.getEmail());
+		System.out.println("Current User: " + user.getEmployeeId() + ", " + user.getEmail() + ", " + user.getDepartment());
 
 		log.info("[CONTROLLER] /check-in called by employeeId={}, email={}", currentUser().getEmployeeId(),
 				currentUser().getEmail());
-		return attendanceService.checkIn(user.getEmployeeId(), user.getEmail(), request);
+		return attendanceService.checkIn(user.getEmployeeId(),user.getDepartment(), user.getEmail(),request);
 	}
 
 	@PostMapping("/check-out")

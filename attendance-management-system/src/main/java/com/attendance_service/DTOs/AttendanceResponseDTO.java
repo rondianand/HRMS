@@ -18,5 +18,6 @@ public class AttendanceResponseDTO {
 	private String locationName;
 	private String status;
 	private String totalHours;
+	
 	private String employeeId;
 }

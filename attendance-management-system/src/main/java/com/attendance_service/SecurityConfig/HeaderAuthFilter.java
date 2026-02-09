@@ -41,7 +41,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
                     List.of(new SimpleGrantedAuthority("ROLE_" + role));
 
             CurrentUser user =
-                    new CurrentUser(email, employeeId, department, authorities);
+                    new CurrentUser(email, employeeId, department,role, authorities);
 
             UsernamePasswordAuthenticationToken auth =
                     new UsernamePasswordAuthenticationToken(user, null, authorities);

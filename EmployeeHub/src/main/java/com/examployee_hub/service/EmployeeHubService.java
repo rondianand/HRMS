@@ -9,11 +9,14 @@ import org.springframework.stereotype.Service;
 import com.examployee_hub.DTO.EmployeeHubResponse;
 import com.examployee_hub.DTO.LeaveBalanceDTO;
 import com.examployee_hub.DTO.AttendanceResponse;
+import com.examployee_hub.DTO.AuditRequest;
 import com.examployee_hub.DTO.AttendanceDetailDTO;
 import com.examployee_hub.DTO.UserStatusDTO;
 import com.examployee_hub.feignclients.AttendanceClient;
+import com.examployee_hub.feignclients.AuditFeignClient;
 import com.examployee_hub.feignclients.LeaveBalanceClient;
 import com.examployee_hub.feignclients.UserClient;
+import com.examployee_hub.securityconfig.CurrentUser;
 
 import lombok.RequiredArgsConstructor;
 
@@ -23,7 +26,8 @@ public class EmployeeHubService {
 
     private final AttendanceClient attendanceClient;
     private final LeaveBalanceClient leaveServiceClient;
-    private final UserClient userClient;  // ✅ Feign client to call user-service
+    private final UserClient userClient;
+    private final AuditFeignClient auditFeignClient;
 
     public List<EmployeeHubResponse> getEmployeesForAdmin() {
 
@@ -33,12 +37,12 @@ public class EmployeeHubService {
         // 2️⃣ Fetch leave balances from leave-service
         List<LeaveBalanceDTO> leaveBalances = leaveServiceClient.getAllLeaveBalances();
 
-        // 3️⃣ Map leave balances by employeeId for easy lookup
+        // 3️⃣ Map leave balances by employeeId
         Map<String, Integer> leaveMap = leaveBalances.stream()
                 .collect(Collectors.toMap(LeaveBalanceDTO::getEmployeeId, LeaveBalanceDTO::getTotalLeaveBalance));
 
-        // 4️⃣ Aggregate into EmployeeHubResponse
-        return attendanceList.stream().map(att -> {
+        // 4️⃣ Aggregate EmployeeHubResponse
+        List<EmployeeHubResponse> employees = attendanceList.stream().map(att -> {
             EmployeeHubResponse emp = new EmployeeHubResponse();
             emp.setEmployeeId(att.getEmployeeId());
             emp.setUsername(att.getUsername());
@@ -50,7 +54,7 @@ public class EmployeeHubService {
             emp.setCreatedByRole(att.getCreatedByRole());
             emp.setCreatedByName(att.getCreatedByName());
 
-            // ✅ Safely pick latest location from attendance records
+            // Latest location
             String latestLocation = null;
             if (att.getAttendance() != null && !att.getAttendance().isEmpty()) {
                 latestLocation = att.getAttendance().stream()
@@ -60,21 +64,43 @@ public class EmployeeHubService {
             }
             emp.setLocationName(latestLocation);
 
-            // ✅ Set leave balance
+            // Leave balance
             emp.setTotalLeaveBalance(leaveMap.getOrDefault(att.getEmployeeId(), 0));
 
-            // ✅ Fetch active/termination status from user-service
+            // Active/termination status
             try {
                 UserStatusDTO status = userClient.getEmployeeStatus(att.getEmployeeId());
                 emp.setActive(status.isActive());
                 emp.setTerminationReason(status.getTerminationReason());
                 emp.setTerminatedAt(status.getTerminatedAt());
             } catch (Exception e) {
-                // fallback: if user-service fails, assume active=true
                 emp.setActive(true);
             }
 
             return emp;
         }).collect(Collectors.toList());
+
+        // 🧾 AUDIT: Admin fetched employees
+        try {
+            CurrentUser currentUser = CurrentUser.getCurrentUser();
+            auditFeignClient.logAudit(
+                    AuditRequest.builder()
+                            .level("INFO")
+                            .user(currentUser.getEmployeeId())
+                            .role(currentUser.getRole())
+                            .action("FETCH_EMPLOYEES")
+                            .message("Fetched all employees for admin")
+                            .module("EMPLOYEE_HUB")
+                            .entity("EmployeeHub")
+                            .entityId(null)
+                            .serviceName("employee-hub-service")
+                            .details("{\"count\":" + employees.size() + "}")
+                            .build()
+            );
+        } catch (Exception e) {
+            // Fail silently
+        }
+
+        return employees;
     }
 }

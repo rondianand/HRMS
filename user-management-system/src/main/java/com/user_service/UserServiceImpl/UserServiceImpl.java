@@ -12,11 +12,15 @@ import com.user_service.Repo.UserRepository;
 import com.user_service.Service.UserService;
 import com.user_service.config.JwtUtil;
 import com.user_service.exception.*;
+import com.user_service.feignclient.AuditFeignClient;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,6 +42,7 @@ public class UserServiceImpl implements UserService {
 	private final PasswordEncoder passwordEncoder;
 	private final AuthenticationManager authenticationManager;
 	private final JwtUtil jwtUtil;
+	private final AuditFeignClient auditFeignClient;
     private final TerminatedEmployeeRepository terminatedEmployeeRepository;
 	// ========================= REGISTER =========================
 	@Override
@@ -125,6 +130,23 @@ public class UserServiceImpl implements UserService {
 		User savedUser = userRepository.save(user);
 
 		log.info("User created: {} with role {}", savedUser.getEmail(), savedUser.getRole().getName());
+		
+		
+		  // 🧾 AUDIT: USER CREATED
+        auditFeignClient.logAudit(
+                AuditRequest.builder()
+                        .level("CREATE")
+                        .user(creator.getEmployeeId())
+                        .role(creator.getRole().getName())
+                        .action("CREATE_USER")
+                        .message("User created with employeeId " + savedUser.getEmployeeId())
+                        .module("USER")
+                        .entity("User")
+                        .entityId(savedUser.getEmployeeId())
+                        .serviceName("user-service")
+                        .details("{\"role\":\"" + savedUser.getRole().getName() + "\"}")
+                        .build()
+        );
 
 		return userMapper.toResponse(savedUser);
 	}
@@ -133,59 +155,89 @@ public class UserServiceImpl implements UserService {
 	@Override
 	public LoginResponseDTO login(LoginRequestDTO request) {
 
-		log.info("Login attempt started for email={}", request.getEmail());
+	    log.info("Login attempt started for email={}", request.getEmail());
 
-		try {
-			log.debug("Authenticating user with AuthenticationManager...");
-			authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(request.getEmail(), // ✅ EMAIL
-																											// LOGIN
-					request.getPassword()));
-			log.info("Authentication successful for email={}", request.getEmail());
-		} catch (org.springframework.security.authentication.BadCredentialsException ex) {
-			log.warn("Authentication failed: Bad credentials for email={}", request.getEmail());
-			throw new InvalidCredentialsException(null);
-		} catch (org.springframework.security.authentication.DisabledException ex) {
-			log.warn("Authentication failed: Account disabled for email={}", request.getEmail());
-			throw new AccountDisabledException(request.getEmail());
-		} catch (org.springframework.security.authentication.LockedException ex) {
-			log.warn("Authentication failed: Account locked for email={}", request.getEmail());
-			throw new AccountLockedException("Account locked: " + request.getEmail());
-		}
+	    // 1️⃣ Authenticate credentials (Spring Security)
+	    try {
+	        authenticationManager.authenticate(
+	                new UsernamePasswordAuthenticationToken(
+	                        request.getEmail(),   // EMAIL as username
+	                        request.getPassword()
+	                )
+	        );
+	        log.info("Authentication successful for email={}", request.getEmail());
+	    } catch (BadCredentialsException ex) {
+	        log.warn("Authentication failed: Bad credentials for email={}", request.getEmail());
+	        throw new InvalidCredentialsException(null);
+	    } catch (DisabledException ex) {
+	        log.warn("Authentication failed: Account disabled for email={}", request.getEmail());
+	        throw new AccountDisabledException(request.getEmail());
+	    } catch (LockedException ex) {
+	        log.warn("Authentication failed: Account locked for email={}", request.getEmail());
+	        throw new AccountLockedException("Account locked: " + request.getEmail());
+	    }
 
-		log.debug("Fetching user details from database for email={}", request.getEmail());
-		User user = userRepository.findByEmail(request.getEmail()).orElseThrow(() -> {
-			log.error("User not found in database: email={}", request.getEmail());
-			return new UserNotFoundException("User not found");
-		});
-		log.info("User found: email={}, employeeId={}", user.getEmail(), user.getEmployeeId());
+	    // 2️⃣ Fetch user from DB
+	    User user = userRepository.findByEmail(request.getEmail())
+	            .orElseThrow(() -> {
+	                log.error("User not found in database: email={}", request.getEmail());
+	                return new UserNotFoundException("User not found");
+	            });
 
-		
-		 //❌ Check if terminated/inactive
+	    log.info("User found: email={}, employeeId={}", user.getEmail(), user.getEmployeeId());
+
+	    // 3️⃣ Business rule: active user only
 	    if (!user.isActive()) {
 	        throw new RuntimeException("Your account has been terminated. Contact Admin.");
 	    }
-		// Generate tokens
-		log.debug("Generating access token...");
-		// Generate tokens with employeeId included
-		log.debug("Generating access token with employeeId...");
-		String accessToken = jwtUtil.generateAccessToken(user.getEmail(), List.of(user.getRole().getName()),
-				user.getDepartment(), // ✅ department first
-				user.getEmployeeId() // ✅ employeeId last
-		);
 
-		log.info("Access token generated for email={} with employeeId={}", user.getEmail(), user.getEmployeeId());
+	    // 4️⃣ Generate JWT tokens
+	    String accessToken = jwtUtil.generateAccessToken(
+	            user.getEmail(),
+	            List.of(user.getRole().getName()),
+	            user.getDepartment(),
+	            user.getEmployeeId()
+	    );
 
-		log.debug("Generating refresh token...");
-		String refreshToken = jwtUtil.generateRefreshToken(user.getEmail());
-		log.info("Refresh token generated for email={}", user.getEmail());
+	    log.info("Access token generated for email={} with employeeId={}",
+	            user.getEmail(), user.getEmployeeId());
 
-		LoginResponseDTO responseDTO = new LoginResponseDTO(accessToken, refreshToken, user.getEmail(),
-				user.getRole().getName());
+	    String refreshToken = jwtUtil.generateRefreshToken(user.getEmail());
+	    log.info("Refresh token generated for email={}", user.getEmail());
 
-		log.info("Login successful for email={}, role={}", user.getEmail(), user.getRole().getName());
-		log.debug("LoginResponseDTO: {}", responseDTO);
+	    // 5️⃣ 🔍 AUDIT LOG (NON-BLOCKING, SAFE)
+	    try {
+	        auditFeignClient.logAudit(
+	                AuditRequest.builder()
+	                        .level("LOGIN")
+	                        .user(user.getEmployeeId())
+	                        .role(user.getRole().getName())
+	                        .action("LOGIN_SUCCESS")
+	                        .message("User logged in successfully")
+	                        .module("AUTH")
+	                        .entity("User")
+	                        .entityId(user.getEmployeeId())
+	                        .serviceName("user-service")
+	                        .details("{\"email\":\"" + user.getEmail() + "\"}")
+	                        .build()
+	        );
+	    } catch (Exception ex) {
+	        // 🚨 NEVER break login because of audit
+	        log.warn("Audit service unavailable. Skipping audit log. Reason={}", ex.getMessage());
+	    }
 
-		return responseDTO;
+	    // 6️⃣ Return response
+	    LoginResponseDTO responseDTO = new LoginResponseDTO(
+	            accessToken,
+	            refreshToken,
+	            user.getEmail(),
+	            user.getRole().getName()
+	    );
+
+	    log.info("Login successful for email={}, role={}",
+	            user.getEmail(), user.getRole().getName());
+
+	    return responseDTO;
 	}
 
 	// ========================= FIND =========================
@@ -284,6 +336,23 @@ public class UserServiceImpl implements UserService {
 		userRepository.save(user);
 
 		log.info("Password updated successfully for employeeId={}", employeeId);
+		
+		
+		 // 🧾 AUDIT: PASSWORD CHANGE
+        auditFeignClient.logAudit(
+                AuditRequest.builder()
+                        .level("SECURITY")
+                        .user(user.getEmployeeId())
+                        .role(user.getRole().getName())
+                        .action("CHANGE_PASSWORD")
+                        .message("User changed password")
+                        .module("USER")
+                        .entity("User")
+                        .entityId(user.getEmployeeId())
+                        .serviceName("user-service")
+                        .details("{}")
+                        .build()
+        );
 	}
 
 	public User findByEmployeeId(String employeeId) {
@@ -359,6 +428,22 @@ public class UserServiceImpl implements UserService {
 	    terminated.setTerminatedAt(LocalDateTime.now());
 
 	    terminatedEmployeeRepository.save(terminated);
+	    
+	    auditFeignClient.logAudit(
+	    	    AuditRequest.builder()
+	    	        .level("DELETE")
+	    	        .user(admin.getEmployeeId()) // ✅ admin performing termination
+	    	        .role(admin.getRole().getName())
+	    	        .action("TERMINATE_EMPLOYEE")
+	    	        .message("Employee terminated with employeeId " + employee.getEmployeeId())
+	    	        .module("USER")
+	    	        .entity("User")
+	    	        .entityId(employee.getEmployeeId()) // ✅ entityId is terminated employee
+	    	        .serviceName("user-service")
+	    	        .details("{\"reason\":\"" + reason + "\"}")
+	    	        .build()
+	    	);
+
 	}
 
 	@Override

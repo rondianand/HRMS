@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface AttendanceService {
 
-	AttendanceResponseDTO checkIn(String employeeId, String email, AttendanceCheckInRequestDTO dto);
+	AttendanceResponseDTO checkIn(String employeeId, String department,String email, AttendanceCheckInRequestDTO dto);
 
 	AttendanceResponseDTO checkOut(String employeeId);
 

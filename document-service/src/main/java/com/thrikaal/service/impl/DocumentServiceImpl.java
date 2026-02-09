@@ -229,6 +229,42 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
 
+    // 🔹 All employees (ADMIN)
+    @Override
+    public List<DocumentStatusResponseDTO> getAllDocumentStatuses() {
+
+        List<Document> allDocuments = documentRepository.findAll();
+
+        Map<String, List<Document>> groupedByEmployee =
+                allDocuments.stream()
+                        .collect(Collectors.groupingBy(Document::getEmployeeId));
+
+        return groupedByEmployee.entrySet().stream()
+                .map(entry ->
+                        buildStatusResponse(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    // 🔁 Common mapper (CORE LOGIC)
+    private DocumentStatusResponseDTO buildStatusResponse(
+            String employeeId,
+            List<Document> documents) {
+
+        List<DocumentTypeStatusDTO> documentStatuses =
+                documents.stream()
+                        .map(doc -> DocumentTypeStatusDTO.builder()
+                                .documentType(doc.getDocumentType())
+                                .status(doc.getStatus())
+                                .build())
+                        .toList();
+
+        return DocumentStatusResponseDTO.builder()
+                .employeeId(employeeId)
+                .totalDocuments(documentStatuses.size())
+                .documents(documentStatuses)
+                .build();
+    }
+
     // 🔒 Helper
     private Document getDocumentEntity(Long documentId, String employeeId) {
     	validateEmployee(employeeId);

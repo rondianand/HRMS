@@ -23,4 +23,6 @@ public interface DocumentService {
     DocumentStatusResponseDTO getDocumentStatus(String employeeId);
 
     DocumentResponseDTO updateDocument(Long documentId, String employeeId, MultipartFile file, DocumentType documentType, String updatedBy);
+
+    List<DocumentStatusResponseDTO> getAllDocumentStatuses();
 }

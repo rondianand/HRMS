@@ -2,13 +2,11 @@ package com.thrikaal.controller;
 
 
 import com.thrikaal.config.CurrentUser;
-import com.thrikaal.dto.DocumentDownloadDTO;
-import com.thrikaal.dto.DocumentGetResponseDTO;
-import com.thrikaal.dto.DocumentResponseDTO;
-import com.thrikaal.dto.DocumentStatusResponseDTO;
+import com.thrikaal.dto.*;
 import com.thrikaal.enums.DocumentType;
 import com.thrikaal.exception.UnauthorizedAccessException;
 import com.thrikaal.service.DocumentService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,19 +35,18 @@ public class DocumentController {
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentResponseDTO> uploadDocument(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam("employeeId") String employeeId,
-            @RequestParam("documentType") DocumentType documentType,
+            @RequestPart("file") MultipartFile file,
+            @Valid @RequestPart("data") DocumentUploadRequestDTO request,
             @AuthenticationPrincipal CurrentUser user
     ) {
         validateAuth(user);
 
         log.info("Upload API called | employeeId={}, documentType={}",
-                user.getEmployeeId(), documentType);
+                user.getEmployeeId(), request.getDocumentType());
 
 
         DocumentResponseDTO response =
-                documentService.uploadDocument(employeeId, file, documentType, user.getEmployeeId());
+                documentService.uploadDocument(request.getEmployeeId(), file, request.getDocumentType(), user.getEmployeeId());
 
         log.info("Upload successful | employeeId={}, documentId={}",
                 user.getEmployeeId(), response.getId());
@@ -128,9 +125,8 @@ public class DocumentController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentResponseDTO> updateDocument(
             @PathVariable Long documentId,
-            @PathVariable String employeeId,
-            @RequestParam(value = "file", required = false) MultipartFile file,
-            @RequestParam(value = "documentType", required = false) DocumentType documentType,
+            @RequestPart(value = "file", required = false) MultipartFile file,
+            @Valid @RequestPart("data") DocumentUpdateRequestDTO request,
             @AuthenticationPrincipal CurrentUser user
     ) {
         log.info("Update API called | employeeId={}, documentId={}",
@@ -139,7 +135,7 @@ public class DocumentController {
 
         DocumentResponseDTO response =
                 documentService.updateDocument(
-                        documentId, employeeId, file, documentType, user.getEmployeeId()
+                        documentId, request.getEmployeeId(), file, request.getDocumentType(), user.getEmployeeId()
                 );
 
         log.info("Document updated | documentId={}", documentId);
@@ -182,6 +178,21 @@ public class DocumentController {
 
         return ResponseEntity.ok(status);
     }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/status")
+    public ResponseEntity<List<DocumentStatusResponseDTO>> getAllStatuses(
+            @AuthenticationPrincipal CurrentUser user) {
+
+        log.info("Status API (ALL) called by admin={}", user.getEmployeeId());
+
+        List<DocumentStatusResponseDTO> statuses =
+                documentService.getAllDocumentStatuses();
+
+        return ResponseEntity.ok(statuses);
+    }
+
+
 
     private void validateAuth(CurrentUser user) {
         if (user == null || user.getEmployeeId() == null) {

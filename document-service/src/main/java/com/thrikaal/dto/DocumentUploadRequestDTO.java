@@ -1,13 +1,15 @@
 package com.thrikaal.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import lombok.Getter;
-import lombok.Setter;
+import com.thrikaal.enums.DocumentType;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
 
-@Getter
-@Setter
+@Data
 public class DocumentUploadRequestDTO {
 
-    @NotBlank
+    @NotNull
     private String employeeId;
+
+    @NotNull
+    private DocumentType documentType;
 }

@@ -53,6 +53,7 @@ public class EmployeeHubService {
             emp.setProfileImage(att.getProfileImage());
             emp.setCreatedByRole(att.getCreatedByRole());
             emp.setCreatedByName(att.getCreatedByName());
+            emp.setUserType(att.getUserType());
 
             // Latest location
             String latestLocation = null;

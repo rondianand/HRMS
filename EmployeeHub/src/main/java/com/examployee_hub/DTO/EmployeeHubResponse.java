@@ -18,7 +18,7 @@ public class EmployeeHubResponse {
     private String createdByRole;
 	private String createdByName;
     private int totalLeaveBalance;  // aggregated from Leave Service
-    
+    private String userType;
     private boolean active;
     private String terminationReason;
     private LocalDateTime terminatedAt;

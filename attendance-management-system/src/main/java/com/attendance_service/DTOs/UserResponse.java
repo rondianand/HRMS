@@ -16,4 +16,5 @@ public class UserResponse {
     private String phoneNumber;
     private String createdByRole;
 	private String createdByName;
+	private String userType;
 }

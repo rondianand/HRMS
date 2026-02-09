@@ -25,6 +25,6 @@ public class TerminatedEmployee {
     private String terminatedBy; // admin's employeeId
       // from TerminatedEmployee
     private String terminationReason;
-
+   
     private LocalDateTime terminatedAt;
 }

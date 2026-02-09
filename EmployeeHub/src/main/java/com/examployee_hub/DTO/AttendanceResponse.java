@@ -17,7 +17,7 @@ public class AttendanceResponse {
 	    private String createdByRole;
 		private String createdByName;
 	    private String phoneNumber;
-	    
+	    private String userType;
 	    private List<AttendanceDetailDTO> attendance;
 	    
 	    

@@ -420,6 +420,7 @@ public AttendanceResponseDTO checkIn(String employeeId, String department, Strin
 	                            .phoneNumber(emp.getPhoneNumber())
 	                            .createdByRole(emp.getCreatedByRole())   // ✅ add this
 	                            .createdByName(emp.getCreatedByName()) 
+	                            .userType(emp.getUserType())
 	                            .attendance(attendanceDtoList)
 	                            .build()
 	            );

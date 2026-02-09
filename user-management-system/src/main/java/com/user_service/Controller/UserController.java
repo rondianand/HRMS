@@ -10,9 +10,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -136,6 +138,14 @@ public class UserController {
 
 		return (String) auth.getDetails(); // ✅ employeeId
 	}
+	
+//	@GetMapping("/exists/{employeeId}")
+//    public Boolean employeeExists(@PathVariable String employeeId
+//    		) {
+//		// Optional: log who is calling
+//	    log.info("employeeExists called by employeeId={}, roles={}");
+//		return userService.existsByEmployeeId(employeeId);
+//	}
 
 	// ✅ LOGOUT ENDPOINT
 	@PostMapping("/logout")
@@ -167,5 +177,6 @@ public class UserController {
 		
 		return allEmps;
 	}
+	
 	
 }

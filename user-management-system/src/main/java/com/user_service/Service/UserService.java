@@ -21,4 +21,8 @@ public interface UserService {
 	User findByEmail(String email);
 	
 	List<EmployeeDTO> findAll();
+
+	List<UserResponseDTO> getEmployees(List<String> employeeIds, List<String> departments);
+
+	//Boolean existsByEmployeeId(String employeeId);
 }

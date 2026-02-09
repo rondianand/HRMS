@@ -91,7 +91,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 
 			// 7️⃣ Forward headers to downstream services
 			exchange = exchange.mutate()
-					.request(exchange.getRequest().mutate().header("email", email)
+					.request(exchange.getRequest().mutate()
+							.header("email", email)
 							.header("roles", String.join(",", roles)).header("employeeId", employeeId)
 							.header("department", department).build())
 					.build();
@@ -144,7 +145,14 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/tickets/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
-
+		
+		if (path.startsWith("/internal/employees/**")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
+		
+		if (path.startsWith("/internal/exists/**")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
 		return true; // default allow
 	}
 }

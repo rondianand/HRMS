@@ -300,5 +300,43 @@ public class UserServiceImpl implements UserService {
 	return employeeDTOList;
 	
 	}
+	
+	 @Override
+	    public List<UserResponseDTO> getEmployees(
+	            List<String> employeeIds,
+	            List<String> departments
+	    ) {
+
+	        List<User> users;
+
+	        if (employeeIds != null && !employeeIds.isEmpty()) {
+	            users = userRepository.findByEmployeeIdIn(employeeIds);
+	        } 
+	        else if (departments != null && !departments.isEmpty()) {
+	            users = userRepository.findByDepartmentIn(departments);
+	        } 
+	        else {
+	            users = userRepository.findAll();
+	        }
+
+	        return users.stream()
+	                .map(this::toResponseDTO)
+	                .toList();
+	    }
+	 
+	 private UserResponseDTO toResponseDTO(User user) {
+
+	        return UserResponseDTO.builder()
+	                .employeeId(user.getEmployeeId())
+	                .email(user.getEmail())
+	                .department(user.getDepartment())
+	                .build();
+	    }
+	
+//	 @Override
+//	    public Boolean existsByEmployeeId(String employeeId) {
+//	        log.info("Checking existence of employeeId: {}", employeeId);
+//	        return userRepository.existsByEmployeeId(employeeId);
+//	    }
 
 }

@@ -33,7 +33,6 @@ spring:
           uri: lb://user-service
           predicates:
             - Path=/api/users/**
-           
 
         - id: attendance-service
           uri: lb://attendance-service
@@ -49,6 +48,25 @@ spring:
           uri: lb://support-ticketing-system
           predicates:
             - Path=/tickets/**
+
+        # ✅ Added notification-service
+        - id: notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/notifications/**
+            
+        # ✅ Added notification-service
+        - id: document-service
+          uri: lb://document-service
+          predicates:
+            - Path=/api/documents/**
+
+        # ✅ Added notification-service
+        - id: event-service
+          uri: lb://event-service
+          predicates:
+            - Path=/api/events/**
+
 
 jwt:
   secret: my-super-secret-key-which-is-at-least-32-bytes-long

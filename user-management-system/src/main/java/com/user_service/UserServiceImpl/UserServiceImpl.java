@@ -293,7 +293,10 @@ public class UserServiceImpl implements UserService {
             .map(user -> new EmployeeDTO(
                     user.getEmployeeId(),
                     user.getDateOfJoining(),
-                    user.getDepartment()
+                    user.getDepartment(),
+                    user.getFirstName(),
+                    user.getLastName(),
+                    user.getProfileImage()
             ))
             .collect(Collectors.toList());
 	

@@ -1,9 +1,11 @@
 package com.thrikaal.controller;
 
 import com.thrikaal.SecurityConfig.CurrentUser;
+import com.thrikaal.dto.EmployeeLeaveDTO;
 import com.thrikaal.dto.LeaveBalanceDTO;
 import com.thrikaal.dto.LeaveRequestDTO;
 import com.thrikaal.dto.LeaveResponseDTO;
+import com.thrikaal.service.LeaveAdminService;
 import com.thrikaal.service.LeaveBalanceService;
 import com.thrikaal.service.LeaveRequestService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +16,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
 
 @RestController
 @RequestMapping("/leave-requests")
@@ -24,6 +29,8 @@ public class LeaveRequestController {
 	
 	@Autowired
 	private LeaveBalanceService leaveBalanceService;
+	
+	private LeaveAdminService leaveAdminService;
 
 	private CurrentUser currentUser() {
 		var auth = SecurityContextHolder.getContext().getAuthentication();
@@ -80,4 +87,11 @@ public class LeaveRequestController {
         // Call the service to get all leave balances
         return leaveBalanceService.getAllLeaveBalances();
     }
+    
+    @GetMapping("/pending")
+    public List<EmployeeLeaveDTO> getPendingLeaves() {
+    	List<EmployeeLeaveDTO> pendingLeaves = leaveAdminService.getPendingEmployeeLeaveDetails();
+    	return pendingLeaves;   
+    }
+    
 }

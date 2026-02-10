@@ -13,4 +13,6 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
 	// Custom method to find leave requests by employeeId and status
 	List<LeaveRequest> findByEmployeeIdAndStatusIgnoreCase(String employeeId, String status);
 
+	List<LeaveRequest> findByStatus(String pending);
+
 }

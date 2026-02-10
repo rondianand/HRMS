@@ -1,11 +1,14 @@
 package com.user_service.DTO;
 
 import java.time.LocalDate;
+
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
+@Builder
 public class UserResponseDTO {
 
 	private String employeeId;

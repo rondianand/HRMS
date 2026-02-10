@@ -40,7 +40,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		log.info("[API-GATEWAY] Incoming request: {} {}", method, path);
 
 		// 1️⃣ Skip public endpoints
-		if (path.equals("/api/users/login") || path.equals("/api/users/refresh")) {
+		if (path.equals("/api/users/login") || path.equals("/api/users/refresh")||path.equals("/api/audit-log/log") ) {
 			return chain.filter(exchange);
 		}
 
@@ -140,7 +140,17 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/leave-requests/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
-
+       if(path.startsWith("/api/employee-hub/"))
+    		   {
+    			       	   return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+    		   }
+    		   
+     if(path.startsWith("/api/audit-log/"))
+       {
+    	   return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") );
+       }
+       
+    		   
 		if (path.startsWith("/tickets/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}

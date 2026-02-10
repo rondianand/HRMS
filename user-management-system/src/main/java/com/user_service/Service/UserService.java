@@ -1,24 +1,43 @@
 package com.user_service.Service;
-
+ 
 import java.util.List;
-
+ 
 import org.springframework.web.multipart.MultipartFile;
-
+ 
 import com.user_service.DTO.*;
+
 import com.user_service.Entity.User;
-
+ 
 public interface UserService {
+
 	UserResponseDTO register(UserRegisterRequestDTO request, MultipartFile image);
-
+ 
 	LoginResponseDTO login(LoginRequestDTO request);
-
+ 
 	void changePasswordByEmployeeId(String employeeId, ChangePasswordRequestDTO request);
-
+ 
 	UserResponseDTO getProfile(String employeeId);
-
+ 
 	UserResponseDTO updateProfile(String employeeId, UserProfileUpdateDTO request);
-
+ 
 	User findByEmail(String email);
+
+	List<UserResponseDTO> getEmployeesCreatedByAdmin();
+
+	UserStatusDTO getEmployeeStatusByEmployeeId(String employeeId);
+ 
+	List<String> getActiveEmployeeIds();
+ 
 	
+
+	void terminateEmployee(String employeeId, String reason);
+
+ 
 	List<EmployeeDTO> findAll();
+ 
+	List<UserResponseDTO> getEmployees(List<String> employeeIds, List<String> departments);
+ 
+	//Boolean existsByEmployeeId(String employeeId);
 }
+
+ 

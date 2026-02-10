@@ -14,7 +14,7 @@ spring:
 
       globalcors:
         cors-configurations:
-          '[/**]':
+          "[/**]":
             allowed-origins:
               - "http://localhost:3000"
             allowed-methods:
@@ -33,7 +33,6 @@ spring:
           uri: lb://user-service
           predicates:
             - Path=/api/users/**
-           
 
         - id: attendance-service
           uri: lb://attendance-service
@@ -49,6 +48,16 @@ spring:
           uri: lb://support-ticketing-system
           predicates:
             - Path=/tickets/**
+
+        - id: employee-hub
+          uri: lb://employee-hub
+          predicates:
+            - Path=/api/admin-hub/**
+
+        - id: audit-service
+          uri: lb://audit-service
+          predicates:
+            - Path=/api/audit-log/**
 
 jwt:
   secret: my-super-secret-key-which-is-at-least-32-bytes-long

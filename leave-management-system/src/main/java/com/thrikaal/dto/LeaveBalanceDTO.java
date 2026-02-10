@@ -1,3 +1,4 @@
+
 package com.thrikaal.dto;
 
 import lombok.AllArgsConstructor;

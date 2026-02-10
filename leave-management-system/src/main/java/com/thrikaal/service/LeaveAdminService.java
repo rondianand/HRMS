@@ -31,7 +31,7 @@ public class LeaveAdminService {
 
         // 1️) Fetch employees safely
         List<EmployeeDTO> employees = Optional
-                .ofNullable(userServiceClient.findAll())
+                .ofNullable(userServiceClient.getMyEmployees())
                 .orElse(Collections.emptyList());
 
         // 2️) Map employees by employeeId (duplicate-safe)

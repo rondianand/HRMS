@@ -45,6 +45,9 @@ public class User {
 
 	@Column(unique = true, nullable = false)
 	private String employeeId;
+	
+	@Column(nullable = false)
+	private boolean active = true;
 
 	private String phoneNumber;
 	private String address;
@@ -61,6 +64,10 @@ public class User {
 	@Column(nullable = false)
 	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
 	private LocalDate dateOfJoining;
+
+	@Column(nullable = true)
+	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
+	private LocalDate dateOfBirth;
 
 	// 🖼 Profile image
 	@Lob

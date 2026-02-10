@@ -1,171 +1,329 @@
 package com.user_service.Controller;
-
+ 
 import java.util.List;
+
 import java.util.Map;
-
+ 
 import org.springframework.http.ResponseCookie;
+
 import org.springframework.http.ResponseEntity;
+
 import org.springframework.security.core.Authentication;
+
 import org.springframework.security.core.context.SecurityContextHolder;
+
 import org.springframework.web.bind.annotation.CookieValue;
+
 import org.springframework.web.bind.annotation.GetMapping;
+
 import org.springframework.web.bind.annotation.ModelAttribute;
+
+import org.springframework.web.bind.annotation.PathVariable;
+
 import org.springframework.web.bind.annotation.PostMapping;
+
 import org.springframework.web.bind.annotation.PutMapping;
+
 import org.springframework.web.bind.annotation.RequestBody;
+
+
 import org.springframework.web.bind.annotation.RequestMapping;
+
+import org.springframework.web.bind.annotation.RequestParam;
+
 import org.springframework.web.bind.annotation.RequestPart;
+
 import org.springframework.web.bind.annotation.RestController;
+
 import org.springframework.web.multipart.MultipartFile;
-
+ 
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.user_service.DTO.ChangePasswordRequestDTO;
+
 import com.user_service.DTO.EmployeeDTO;
+
 import com.user_service.DTO.LoginRequestDTO;
+
 import com.user_service.DTO.LoginResponseDTO;
+
 import com.user_service.DTO.UserProfileUpdateDTO;
+
 import com.user_service.DTO.UserRegisterRequestDTO;
+
 import com.user_service.DTO.UserResponseDTO;
+
+import com.user_service.DTO.UserStatusDTO;
+ 
 import com.user_service.Entity.User;
+
 import com.user_service.Service.UserService;
+
 import com.user_service.config.JwtUtil;
+
 import org.springframework.http.MediaType;
+
 import jakarta.servlet.http.Cookie;
+
 import jakarta.servlet.http.HttpServletResponse;
+
 import lombok.RequiredArgsConstructor;
+
 import lombok.extern.slf4j.Slf4j;
-
-
+ 
+ 
 @RestController
+
 @RequestMapping("/api/users")
+
 @RequiredArgsConstructor
+
 @Slf4j
+
 public class UserController {
-
+ 
 	private final UserService userService;
+
 	private final JwtUtil jwtUtil;
-
+ 
 	@PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+
 	public ResponseEntity<UserResponseDTO> register(@RequestPart(value = "data", required = true) String data,
+
 			@RequestPart(value = "image", required = false) MultipartFile image) throws Exception {
-
+ 
 		ObjectMapper mapper = new ObjectMapper();
+
 		mapper.findAndRegisterModules();
+
 		UserRegisterRequestDTO request = mapper.readValue(data, UserRegisterRequestDTO.class);
-
+ 
 		return ResponseEntity.status(201).body(userService.register(request, image));
-	}
 
+	}
+ 
 	@PostMapping("/login")
+
 	public ResponseEntity<LoginResponseDTO> login(@RequestBody LoginRequestDTO request, HttpServletResponse response) {
+
 		LoginResponseDTO login = userService.login(request);
-
+ 
 		ResponseCookie accessCookie = ResponseCookie.from("ACCESS_TOKEN", login.getAccessToken()).httpOnly(true)
+
 				.secure(false) // ✅ localhost
+
 				.path("/").sameSite("Lax") // ✅ REQUIRED
+
 				.maxAge(15 * 60).build();
-
+ 
 		ResponseCookie refreshCookie = ResponseCookie.from("REFRESH_TOKEN", login.getRefreshToken()).httpOnly(true)
+
 				.secure(false).path("/").sameSite("Lax").maxAge(7 * 24 * 60 * 60).build();
-
+ 
 		response.addHeader("Set-Cookie", accessCookie.toString());
+
 		response.addHeader("Set-Cookie", refreshCookie.toString());
-
+ 
 		return ResponseEntity.ok(login);
-	}
 
+	}
+ 
 	// ---------------- REFRESH ----------------
+
 	@PostMapping("/refresh")
+
 	public ResponseEntity<?> refresh(@CookieValue(name = "REFRESH_TOKEN", required = false) String refreshToken,
+
 			HttpServletResponse response) {
-
+ 
 		if (refreshToken == null) {
+
 			return ResponseEntity.status(401).body(Map.of("error", "Missing refresh token"));
-		}
 
+		}
+ 
 		String email = jwtUtil.extractEmail(refreshToken);
+
 		User user = userService.findByEmail(email);
-
+ 
 		// Generate new access token
+
 		String newAccess = jwtUtil.generateAccessToken(user.getEmail(), List.of(user.getRole().getName()),
+
 				user.getEmployeeId(), user.getDepartment());
-
+ 
 		Cookie access = new Cookie("ACCESS_TOKEN", newAccess);
+
 		access.setHttpOnly(true);
+
 		access.setPath("/");
+
 		access.setMaxAge(15 * 60);
+
 		access.setSecure(false);
-		response.addCookie(access);
 
+		response.addCookie(access);
+ 
 		return ResponseEntity.ok(Map.of("message", "Access token refreshed"));
-	}
 
+	}
+ 
 	// ---------------- CURRENT USER ----------------
+
 	@GetMapping("/me")
+
 	public ResponseEntity<UserResponseDTO> getCurrentUser() {
+
 		var auth = SecurityContextHolder.getContext().getAuthentication();
+
 		log.info("Authentication object: {}", auth);
-
+ 
 		if (auth == null || !auth.isAuthenticated()) {
+
 			return ResponseEntity.status(401).body(null);
-		}
 
+		}
+ 
 		String email = auth.getName();
+
 		return ResponseEntity.ok(userService.getProfile(email));
-	}
 
+	}
+ 
 	@PutMapping(value = "/update", consumes = "multipart/form-data")
+
 	public ResponseEntity<UserResponseDTO> update(@ModelAttribute UserProfileUpdateDTO request) {
+
 		String employeeId = SecurityContextHolder.getContext().getAuthentication().getName();
+
 		return ResponseEntity.ok(userService.updateProfile(employeeId, request));
-	}
 
+	}
+ 
 	@PostMapping("/change-password")
+
 	public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequestDTO request) {
+
 		String employeeId = getEmployeeId();
+
 		userService.changePasswordByEmployeeId(employeeId, request);
+
 		return ResponseEntity.ok("Password updated successfully");
-	}
 
+	}
+ 
 	private String getEmployeeId() {
+
 		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-
+ 
 		if (auth == null || !auth.isAuthenticated()) {
+
 			throw new RuntimeException("Unauthorized");
+
 		}
-
+ 
 		return (String) auth.getDetails(); // ✅ employeeId
+
 	}
 
+ 
+ 
 	// ✅ LOGOUT ENDPOINT
+
 	@PostMapping("/logout")
+
 	public ResponseEntity<?> logout(HttpServletResponse response) {
+
 		log.info("Logging out user");
-
+ 
 		// Clear cookies
+
 		Cookie access = new Cookie("ACCESS_TOKEN", null);
+
 		access.setHttpOnly(true);
+
 		access.setPath("/");
+
 		access.setMaxAge(0); // Expire immediately
-
+ 
 		Cookie refresh = new Cookie("REFRESH_TOKEN", null);
+
 		refresh.setHttpOnly(true);
+
 		refresh.setPath("/");
+
 		refresh.setMaxAge(0); // Expire immediately
-
+ 
 		response.addCookie(access);
-		response.addCookie(refresh);
 
+		response.addCookie(refresh);
+ 
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
+
 	}
+
+//to fetch the employees created by the admin
+
+	@GetMapping("/admin/employees")
+
+	public ResponseEntity<List<UserResponseDTO>> getMyEmployees() {
+
+	    return ResponseEntity.ok(userService.getEmployeesCreatedByAdmin());
+
+	}
+
+	// 🔑 SOURCE OF TRUTH API (FOR OTHER SERVICES)
+
+	@GetMapping("/admin/active-employee-ids")
+
+	public List<String> getActiveEmployeeIds() {
+
+	    return userService.getActiveEmployeeIds();
+
+	}
+ 
 	
+
+	@PutMapping("/admin/terminate/{employeeId}")
+
+	public ResponseEntity<String> terminateEmployee(
+
+	        @PathVariable String employeeId,
+
+	        @RequestParam(required = false) String reason) {
+ 
+	    userService.terminateEmployee(employeeId, reason);
+
+	    return ResponseEntity.ok("Employee terminated successfully");
+
+	}
+ 
 	
+
+	@GetMapping("/admin/{employeeId}")
+
+	public ResponseEntity<UserStatusDTO> getEmployeeStatus(@PathVariable String employeeId) {
+
+	    UserStatusDTO status = userService.getEmployeeStatusByEmployeeId(employeeId);
+
+	    return ResponseEntity.ok(status);
+
+	}
+ 
+ 
+	
+
+
 	@GetMapping("/employees")
+
 	public List<EmployeeDTO> findAll() {
-		
+
 		List<EmployeeDTO> allEmps = userService.findAll();
-		
+
 		return allEmps;
+
 	}
-	
+ 
 }
+
+ 

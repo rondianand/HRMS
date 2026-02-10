@@ -1,5 +1,6 @@
 package com.attendance_service.controller;
 
+import com.attendance_service.DTOs.AdminEmployeeAttendanceDTO;
 import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
 
 import com.attendance_service.DTOs.AttendanceResponseDTO;
@@ -34,10 +35,11 @@ public class AttendanceController {
 	public AttendanceResponseDTO checkIn(@RequestBody AttendanceCheckInRequestDTO request) {
 
 		CurrentUser user = currentUser();
+		System.out.println("Current User: " + user.getEmployeeId() + ", " + user.getEmail() + ", " + user.getDepartment());
 
 		log.info("[CONTROLLER] /check-in called by employeeId={}, email={}", currentUser().getEmployeeId(),
 				currentUser().getEmail());
-		return attendanceService.checkIn(user.getEmployeeId(), user.getEmail(), request);
+		return attendanceService.checkIn(user.getEmployeeId(),user.getDepartment(), user.getEmail(),request);
 	}
 
 	@PostMapping("/check-out")
@@ -70,5 +72,14 @@ public class AttendanceController {
 
 		return attendanceService.getAttendanceBetweenDates(employeeId, from, to, status);
 	}
+	
+	@GetMapping("/admin/attendance")
+	public List<AdminEmployeeAttendanceDTO> adminAttendance(
+	        @RequestParam(required=false) LocalDate from,
+	        @RequestParam(required = false) LocalDate to,@RequestParam(required=false) String status
+	) {
+	    return attendanceService.getAttendanceForAdmin(from, to,status);
+	}
+
 
 }

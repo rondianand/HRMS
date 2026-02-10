@@ -1,11 +1,13 @@
 package com.thrikaal.controller;
 
 import com.thrikaal.SecurityConfig.CurrentUser;
+
 import com.thrikaal.dto.EmployeeLeaveDTO;
 import com.thrikaal.dto.LeaveBalanceDTO;
 import com.thrikaal.dto.LeaveRequestDTO;
 import com.thrikaal.dto.LeaveResponseDTO;
 import com.thrikaal.service.LeaveAdminService;
+
 import com.thrikaal.service.LeaveBalanceService;
 import com.thrikaal.service.LeaveRequestService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +31,7 @@ public class LeaveRequestController {
 	
 	@Autowired
 	private LeaveBalanceService leaveBalanceService;
+
 	
 	private LeaveAdminService leaveAdminService;
 
@@ -93,5 +96,4 @@ public class LeaveRequestController {
     	List<EmployeeLeaveDTO> pendingLeaves = leaveAdminService.getPendingEmployeeLeaveDetails();
     	return pendingLeaves;   
     }
-    
 }

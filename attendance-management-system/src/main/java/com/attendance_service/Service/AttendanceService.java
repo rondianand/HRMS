@@ -1,5 +1,6 @@
 package com.attendance_service.Service;
 
+import com.attendance_service.DTOs.AdminEmployeeAttendanceDTO;
 import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
 import com.attendance_service.DTOs.AttendanceResponseDTO;
 
@@ -8,7 +9,7 @@ import java.util.List;
 
 public interface AttendanceService {
 
-	AttendanceResponseDTO checkIn(String employeeId, String email, AttendanceCheckInRequestDTO dto);
+	AttendanceResponseDTO checkIn(String employeeId, String department,String email, AttendanceCheckInRequestDTO dto);
 
 	AttendanceResponseDTO checkOut(String employeeId);
 
@@ -18,5 +19,11 @@ public interface AttendanceService {
 
 	List<AttendanceResponseDTO> getAttendanceBetweenDates(String employeeId, LocalDate start, LocalDate end,
 			String status);
+	
+	 List<AdminEmployeeAttendanceDTO> getAttendanceForAdmin(
+	            LocalDate from,
+	            LocalDate to,String status
+	    );
+
 
 }

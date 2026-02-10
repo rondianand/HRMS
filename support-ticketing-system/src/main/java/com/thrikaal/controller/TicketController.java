@@ -21,9 +21,13 @@ import com.thrikaal.SecurityConfig.CurrentUser;
 import com.thrikaal.dto.RecordDTO;
 import com.thrikaal.dto.TicketDTO;
 import com.thrikaal.service.TicketService;
+
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.web.bind.annotation.PutMapping;
 
 @RestController
+@Slf4j
 @RequestMapping("/tickets")
 public class TicketController {
 
@@ -88,10 +92,15 @@ public class TicketController {
 
 	@GetMapping("/get-records")
 	public ResponseEntity<List<RecordDTO>> getRecords() {
-		String employeeId = currentUser().getEmployeeId(); // to validate token
+	    String employeeId = currentUser().getEmployeeId(); 
+	    log.info("[DEBUG] EmployeeId from token/header = {}", employeeId);
 
-		return ResponseEntity.ok(ticketService.getRecords(employeeId));
+	    List<RecordDTO> records = ticketService.getRecords(employeeId);
+	    log.info("[DEBUG] Number of records fetched = {}", records.size());
+
+	    return ResponseEntity.ok(records);
 	}
+
 
 	@PutMapping("update/status/{id}")
 	public ResponseEntity<String> putMethodName(@PathVariable String id, @RequestParam String status) {

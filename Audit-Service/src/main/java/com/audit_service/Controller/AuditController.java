@@ -1,6 +1,6 @@
 package com.audit_service.Controller;
+
 import java.time.LocalDateTime;
-import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.audit_service.DTO.AuditRequest;
 import com.audit_service.entity.AuditLog;
-import com.audit_service.repository.AuditLogRepository;
 import com.audit_service.service.AuditService;
 
 import lombok.RequiredArgsConstructor;
@@ -25,7 +24,6 @@ import lombok.RequiredArgsConstructor;
 public class AuditController {
 
     private final AuditService auditService;
-    private final AuditLogRepository auditLogRepository;
 
     // 🔹 Called by other services
     @PostMapping("/log")

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Repository;
 import com.thrikaal.entity.Ticket;
 
 @Repository
-public interface TicketRepository extends JpaRepository<Ticket, String> {
+public interface TicketRepository extends JpaRepository<Ticket, Long> {
     List<Ticket> findByEmployeeId(String employeeId);
     
     Optional<Ticket> findByTicketId(String ticketId);

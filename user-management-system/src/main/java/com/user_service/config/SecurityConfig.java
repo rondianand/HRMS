@@ -20,7 +20,6 @@ public class SecurityConfig {
 	private final CustomUserDetailsService customUserDetailsService;
 
 	// 🔐 EMAIL-based Authentication Provider
-	@SuppressWarnings("deprecation")
 	@Bean
 	public DaoAuthenticationProvider authenticationProvider() {
 

@@ -9,31 +9,27 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 @Component
 public class FeignAuthInterceptor implements RequestInterceptor {
 
-    @Override
-    public void apply(feign.RequestTemplate template) {
+	@Override
+	public void apply(feign.RequestTemplate template) {
 
-        ServletRequestAttributes attrs =
-                (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+		ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
 
-        if (attrs == null) return;
+		if (attrs == null)
+			return;
 
-        HttpServletRequest request = attrs.getRequest();
+		HttpServletRequest request = attrs.getRequest();
 
-        // Forward SAME headers received from API Gateway
-        copyHeader(request, template, "email");
-        copyHeader(request, template, "roles");
-        copyHeader(request, template, "employeeId");
-        copyHeader(request, template, "department");
-    }
+		// Forward SAME headers received from API Gateway
+		copyHeader(request, template, "email");
+		copyHeader(request, template, "roles");
+		copyHeader(request, template, "employeeId");
+		copyHeader(request, template, "department");
+	}
 
-    private void copyHeader(
-            HttpServletRequest request,
-            feign.RequestTemplate template,
-            String header
-    ) {
-        String value = request.getHeader(header);
-        if (value != null) {
-            template.header(header, value);
-        }
-    }
+	private void copyHeader(HttpServletRequest request, feign.RequestTemplate template, String header) {
+		String value = request.getHeader(header);
+		if (value != null) {
+			template.header(header, value);
+		}
+	}
 }

@@ -10,6 +10,6 @@ import com.examployee_hub.DTO.LeaveBalanceDTO;
 @FeignClient(name = "leave-management-system")
 public interface LeaveBalanceClient {
 
-    @GetMapping("/leave-requests/leave-balance")
-    List<LeaveBalanceDTO> getAllLeaveBalances();
+	@GetMapping("/leave-requests/leave-balance")
+	List<LeaveBalanceDTO> getAllLeaveBalances();
 }

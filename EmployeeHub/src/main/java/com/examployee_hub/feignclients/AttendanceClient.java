@@ -9,16 +9,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.examployee_hub.DTO.AttendanceResponse;
 
-
-
-
 @FeignClient(name = "attendance-service")
 public interface AttendanceClient {
 
-    @GetMapping("api/employee_attend/admin/attendance")
-    List<AttendanceResponse> adminAttendance(
-            @RequestParam(required = false) LocalDate from,
-            @RequestParam(required = false) LocalDate to,
-            @RequestParam(required = false) String status
-    );
+	@GetMapping("api/employee_attend/admin/attendance")
+	List<AttendanceResponse> adminAttendance(@RequestParam(required = false) LocalDate from,
+			@RequestParam(required = false) LocalDate to, @RequestParam(required = false) String status);
 }

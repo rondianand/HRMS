@@ -6,8 +6,8 @@ import lombok.Data;
 
 @Data
 public class UserStatusDTO {
-    private String employeeId;
-    private boolean active;
-    private String terminationReason;
-    private LocalDateTime terminatedAt;
+	private String employeeId;
+	private boolean active;
+	private String terminationReason;
+	private LocalDateTime terminatedAt;
 }

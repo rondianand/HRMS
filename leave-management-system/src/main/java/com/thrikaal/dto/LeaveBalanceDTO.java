@@ -9,6 +9,6 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class LeaveBalanceDTO {
-	 private String employeeId;
-	 private int totalLeaveBalance;
+	private String employeeId;
+	private int totalLeaveBalance;
 }

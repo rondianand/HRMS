@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 class AttachmentDTO {
-    private String fileName;
-    private String filePath;
-    private String fileType;
+	private String fileName;
+	private String filePath;
+	private String fileType;
 }

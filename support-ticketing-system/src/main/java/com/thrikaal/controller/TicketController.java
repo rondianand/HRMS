@@ -92,15 +92,14 @@ public class TicketController {
 
 	@GetMapping("/get-records")
 	public ResponseEntity<List<RecordDTO>> getRecords() {
-	    String employeeId = currentUser().getEmployeeId(); 
-	    log.info("[DEBUG] EmployeeId from token/header = {}", employeeId);
+		String employeeId = currentUser().getEmployeeId();
+		log.info("[DEBUG] EmployeeId from token/header = {}", employeeId);
 
-	    List<RecordDTO> records = ticketService.getRecords(employeeId);
-	    log.info("[DEBUG] Number of records fetched = {}", records.size());
+		List<RecordDTO> records = ticketService.getRecords(employeeId);
+		log.info("[DEBUG] Number of records fetched = {}", records.size());
 
-	    return ResponseEntity.ok(records);
+		return ResponseEntity.ok(records);
 	}
-
 
 	@PutMapping("update/status/{id}")
 	public ResponseEntity<String> putMethodName(@PathVariable String id, @RequestParam String status) {

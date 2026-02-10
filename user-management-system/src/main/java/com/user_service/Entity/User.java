@@ -45,7 +45,7 @@ public class User {
 
 	@Column(unique = true, nullable = false)
 	private String employeeId;
-	
+
 	@Column(nullable = false)
 	private boolean active = true;
 

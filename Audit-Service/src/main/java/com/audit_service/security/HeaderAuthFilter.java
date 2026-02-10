@@ -1,9 +1,6 @@
 package com.audit_service.security;
 
-
-
 import lombok.extern.slf4j.Slf4j;
-
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -19,43 +16,32 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 
-
-
 @Component
 @Slf4j
 public class HeaderAuthFilter extends OncePerRequestFilter {
 
-    @Override
-    protected void doFilterInternal(
-            HttpServletRequest request,
-            HttpServletResponse response,
-            FilterChain filterChain
-    ) throws ServletException, IOException {
+	@Override
+	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+			throws ServletException, IOException {
 
-        String email = request.getHeader("email");
-        String role = request.getHeader("roles");
-        String employeeId = request.getHeader("employeeId");
-        String department = request.getHeader("department");
+		String email = request.getHeader("email");
+		String role = request.getHeader("roles");
+		String employeeId = request.getHeader("employeeId");
+		String department = request.getHeader("department");
 
-        if (email != null && role != null && employeeId != null) {
+		if (email != null && role != null && employeeId != null) {
 
-            var authorities =
-                    List.of(new SimpleGrantedAuthority("ROLE_" + role));
+			var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
 
-            CurrentUser user =
-                    new CurrentUser(email, employeeId, department, authorities);
+			CurrentUser user = new CurrentUser(email, employeeId, department, authorities);
 
-            UsernamePasswordAuthenticationToken auth =
-                    new UsernamePasswordAuthenticationToken(user, null, authorities);
+			UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(user, null, authorities);
 
-            SecurityContextHolder.getContext().setAuthentication(auth);
+			SecurityContextHolder.getContext().setAuthentication(auth);
 
-            log.info("Attendance Auth email={}, empId={}, dept={}, role={}",
-                    email, employeeId, department, role);
-        }
+			log.info("Attendance Auth email={}, empId={}, dept={}, role={}", email, employeeId, department, role);
+		}
 
-        filterChain.doFilter(request, response);
-    }
+		filterChain.doFilter(request, response);
+	}
 }
-
-

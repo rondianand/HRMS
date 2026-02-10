@@ -18,28 +18,28 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class EmployeeLeaveBalance {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
 
-    private String employeeId;
-    private int casualLeaveBalance; 
-    private int sickLeaveBalance;  
-    private LocalDate lastAccruedDate; 
-    
-    public EmployeeLeaveBalance(String employeeId, int casualLeaveBalance, int sickLeaveBalance, LocalDate lastAccruedDate) {
-        this.employeeId = employeeId;
-        this.casualLeaveBalance = casualLeaveBalance;
-        this.sickLeaveBalance = sickLeaveBalance;
-        this.lastAccruedDate = lastAccruedDate;
-    }
+	private String employeeId;
+	private int casualLeaveBalance;
+	private int sickLeaveBalance;
+	private LocalDate lastAccruedDate;
 
+	public EmployeeLeaveBalance(String employeeId, int casualLeaveBalance, int sickLeaveBalance,
+			LocalDate lastAccruedDate) {
+		this.employeeId = employeeId;
+		this.casualLeaveBalance = casualLeaveBalance;
+		this.sickLeaveBalance = sickLeaveBalance;
+		this.lastAccruedDate = lastAccruedDate;
+	}
 
-    @PrePersist
-    @PreUpdate
-    public void updateTimestamps() {
-        if (this.lastAccruedDate == null) {
-            this.lastAccruedDate = LocalDate.now();
-        }
-    }
+	@PrePersist
+	@PreUpdate
+	public void updateTimestamps() {
+		if (this.lastAccruedDate == null) {
+			this.lastAccruedDate = LocalDate.now();
+		}
+	}
 }

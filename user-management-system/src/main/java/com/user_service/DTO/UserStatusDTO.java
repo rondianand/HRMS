@@ -5,8 +5,8 @@ import java.time.LocalDateTime;
 
 @Data
 public class UserStatusDTO {
-    private String employeeId;
-    private boolean active;
-    private LocalDateTime terminatedAt;    // from TerminatedEmployee
-    private String terminationReason;      // from TerminatedEmployee
+	private String employeeId;
+	private boolean active;
+	private LocalDateTime terminatedAt; // from TerminatedEmployee
+	private String terminationReason; // from TerminatedEmployee
 }

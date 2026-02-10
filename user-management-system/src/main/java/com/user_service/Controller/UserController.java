@@ -1,9 +1,9 @@
 package com.user_service.Controller;
- 
+
 import java.util.List;
 
 import java.util.Map;
- 
+
 import org.springframework.http.ResponseCookie;
 
 import org.springframework.http.ResponseEntity;
@@ -26,7 +26,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 
 import org.springframework.web.bind.annotation.RequestBody;
 
-
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import org.springframework.web.bind.annotation.RequestParam;
@@ -36,7 +35,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 
 import org.springframework.web.multipart.MultipartFile;
- 
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.user_service.DTO.ChangePasswordRequestDTO;
@@ -54,7 +53,7 @@ import com.user_service.DTO.UserRegisterRequestDTO;
 import com.user_service.DTO.UserResponseDTO;
 
 import com.user_service.DTO.UserStatusDTO;
- 
+
 import com.user_service.Entity.User;
 
 import com.user_service.Service.UserService;
@@ -70,8 +69,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 import lombok.extern.slf4j.Slf4j;
- 
- 
+
 @RestController
 
 @RequestMapping("/api/users")
@@ -81,33 +79,33 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 
 public class UserController {
- 
+
 	private final UserService userService;
 
 	private final JwtUtil jwtUtil;
- 
+
 	@PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 
 	public ResponseEntity<UserResponseDTO> register(@RequestPart(value = "data", required = true) String data,
 
 			@RequestPart(value = "image", required = false) MultipartFile image) throws Exception {
- 
+
 		ObjectMapper mapper = new ObjectMapper();
 
 		mapper.findAndRegisterModules();
 
 		UserRegisterRequestDTO request = mapper.readValue(data, UserRegisterRequestDTO.class);
- 
+
 		return ResponseEntity.status(201).body(userService.register(request, image));
 
 	}
- 
+
 	@PostMapping("/login")
 
 	public ResponseEntity<LoginResponseDTO> login(@RequestBody LoginRequestDTO request, HttpServletResponse response) {
 
 		LoginResponseDTO login = userService.login(request);
- 
+
 		ResponseCookie accessCookie = ResponseCookie.from("ACCESS_TOKEN", login.getAccessToken()).httpOnly(true)
 
 				.secure(false) // ✅ localhost
@@ -115,19 +113,19 @@ public class UserController {
 				.path("/").sameSite("Lax") // ✅ REQUIRED
 
 				.maxAge(15 * 60).build();
- 
+
 		ResponseCookie refreshCookie = ResponseCookie.from("REFRESH_TOKEN", login.getRefreshToken()).httpOnly(true)
 
 				.secure(false).path("/").sameSite("Lax").maxAge(7 * 24 * 60 * 60).build();
- 
+
 		response.addHeader("Set-Cookie", accessCookie.toString());
 
 		response.addHeader("Set-Cookie", refreshCookie.toString());
- 
+
 		return ResponseEntity.ok(login);
 
 	}
- 
+
 	// ---------------- REFRESH ----------------
 
 	@PostMapping("/refresh")
@@ -135,23 +133,23 @@ public class UserController {
 	public ResponseEntity<?> refresh(@CookieValue(name = "REFRESH_TOKEN", required = false) String refreshToken,
 
 			HttpServletResponse response) {
- 
+
 		if (refreshToken == null) {
 
 			return ResponseEntity.status(401).body(Map.of("error", "Missing refresh token"));
 
 		}
- 
+
 		String email = jwtUtil.extractEmail(refreshToken);
 
 		User user = userService.findByEmail(email);
- 
+
 		// Generate new access token
 
 		String newAccess = jwtUtil.generateAccessToken(user.getEmail(), List.of(user.getRole().getName()),
 
 				user.getEmployeeId(), user.getDepartment());
- 
+
 		Cookie access = new Cookie("ACCESS_TOKEN", newAccess);
 
 		access.setHttpOnly(true);
@@ -163,11 +161,11 @@ public class UserController {
 		access.setSecure(false);
 
 		response.addCookie(access);
- 
+
 		return ResponseEntity.ok(Map.of("message", "Access token refreshed"));
 
 	}
- 
+
 	// ---------------- CURRENT USER ----------------
 
 	@GetMapping("/me")
@@ -177,19 +175,19 @@ public class UserController {
 		var auth = SecurityContextHolder.getContext().getAuthentication();
 
 		log.info("Authentication object: {}", auth);
- 
+
 		if (auth == null || !auth.isAuthenticated()) {
 
 			return ResponseEntity.status(401).body(null);
 
 		}
- 
+
 		String email = auth.getName();
 
 		return ResponseEntity.ok(userService.getProfile(email));
 
 	}
- 
+
 	@PutMapping(value = "/update", consumes = "multipart/form-data")
 
 	public ResponseEntity<UserResponseDTO> update(@ModelAttribute UserProfileUpdateDTO request) {
@@ -199,7 +197,7 @@ public class UserController {
 		return ResponseEntity.ok(userService.updateProfile(employeeId, request));
 
 	}
- 
+
 	@PostMapping("/change-password")
 
 	public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequestDTO request) {
@@ -211,23 +209,21 @@ public class UserController {
 		return ResponseEntity.ok("Password updated successfully");
 
 	}
- 
+
 	private String getEmployeeId() {
 
 		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
- 
+
 		if (auth == null || !auth.isAuthenticated()) {
 
 			throw new RuntimeException("Unauthorized");
 
 		}
- 
+
 		return (String) auth.getDetails(); // ✅ employeeId
 
 	}
 
- 
- 
 	// ✅ LOGOUT ENDPOINT
 
 	@PostMapping("/logout")
@@ -235,7 +231,7 @@ public class UserController {
 	public ResponseEntity<?> logout(HttpServletResponse response) {
 
 		log.info("Logging out user");
- 
+
 		// Clear cookies
 
 		Cookie access = new Cookie("ACCESS_TOKEN", null);
@@ -245,7 +241,7 @@ public class UserController {
 		access.setPath("/");
 
 		access.setMaxAge(0); // Expire immediately
- 
+
 		Cookie refresh = new Cookie("REFRESH_TOKEN", null);
 
 		refresh.setHttpOnly(true);
@@ -253,11 +249,11 @@ public class UserController {
 		refresh.setPath("/");
 
 		refresh.setMaxAge(0); // Expire immediately
- 
+
 		response.addCookie(access);
 
 		response.addCookie(refresh);
- 
+
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
 
 	}
@@ -268,7 +264,7 @@ public class UserController {
 
 	public ResponseEntity<List<UserResponseDTO>> getMyEmployees() {
 
-	    return ResponseEntity.ok(userService.getEmployeesCreatedByAdmin());
+		return ResponseEntity.ok(userService.getEmployeesCreatedByAdmin());
 
 	}
 
@@ -278,41 +274,33 @@ public class UserController {
 
 	public List<String> getActiveEmployeeIds() {
 
-	    return userService.getActiveEmployeeIds();
+		return userService.getActiveEmployeeIds();
 
 	}
- 
-	
 
 	@PutMapping("/admin/terminate/{employeeId}")
 
 	public ResponseEntity<String> terminateEmployee(
 
-	        @PathVariable String employeeId,
+			@PathVariable String employeeId,
 
-	        @RequestParam(required = false) String reason) {
- 
-	    userService.terminateEmployee(employeeId, reason);
+			@RequestParam(required = false) String reason) {
 
-	    return ResponseEntity.ok("Employee terminated successfully");
+		userService.terminateEmployee(employeeId, reason);
+
+		return ResponseEntity.ok("Employee terminated successfully");
 
 	}
- 
-	
 
 	@GetMapping("/admin/{employeeId}")
 
 	public ResponseEntity<UserStatusDTO> getEmployeeStatus(@PathVariable String employeeId) {
 
-	    UserStatusDTO status = userService.getEmployeeStatusByEmployeeId(employeeId);
+		UserStatusDTO status = userService.getEmployeeStatusByEmployeeId(employeeId);
 
-	    return ResponseEntity.ok(status);
+		return ResponseEntity.ok(status);
 
 	}
- 
- 
-	
-
 
 	@GetMapping("/employees")
 
@@ -323,7 +311,5 @@ public class UserController {
 		return allEmps;
 
 	}
- 
-}
 
- 
+}

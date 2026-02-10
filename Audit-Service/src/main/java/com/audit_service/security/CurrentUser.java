@@ -1,6 +1,5 @@
 package com.audit_service.security;
 
-
 import java.util.Collection;
 
 import org.springframework.security.core.GrantedAuthority;
@@ -46,6 +45,3 @@ public class CurrentUser {
 		throw new RuntimeException("No authenticated user found in context");
 	}
 }
-
-
-

@@ -14,34 +14,34 @@ import lombok.*;
 @AllArgsConstructor
 public class AuditLog {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
 
-    // Time
-    private LocalDateTime timestamp;
+	// Time
+	private LocalDateTime timestamp;
 
-    // Level: LOGIN, SECURITY, CREATE, UPDATE, DELETE, ERROR
-    private String level;
+	// Level: LOGIN, SECURITY, CREATE, UPDATE, DELETE, ERROR
+	private String level;
 
-    // Who performed action
-    private String user;          // employeeId or username
-    private String role;
+	// Who performed action
+	private String user; // employeeId or username
+	private String role;
 
-    // What happened
-    private String action;        // LOGIN_SUCCESS, CREATE_EMPLOYEE
-    private String message;       // Human readable
+	// What happened
+	private String action; // LOGIN_SUCCESS, CREATE_EMPLOYEE
+	private String message; // Human readable
 
-    // Context
-    private String module;        // USER, LEAVE, ATTENDANCE
-    private String entity;        // Employee, LeaveRequest
-    private String entityId;
+	// Context
+	private String module; // USER, LEAVE, ATTENDANCE
+	private String entity; // Employee, LeaveRequest
+	private String entityId;
 
-    // Tech details
-    private String ipAddress;
-    private String serviceName;
+	// Tech details
+	private String ipAddress;
+	private String serviceName;
 
-    // Extra JSON data
-    @Column(columnDefinition = "TEXT")
-    private String details;
+	// Extra JSON data
+	@Column(columnDefinition = "TEXT")
+	private String details;
 }

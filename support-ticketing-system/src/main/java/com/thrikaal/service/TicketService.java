@@ -65,7 +65,6 @@ public class TicketService {
 
 		String lastTicketId = ticketRepository.findMaxTicketIdByYear(year);
 
-
 		int nextNumber = 1;
 
 		if (lastTicketId != null) {

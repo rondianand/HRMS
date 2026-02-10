@@ -12,11 +12,11 @@ import com.thrikaal.entity.Ticket;
 
 @Repository
 public interface TicketRepository extends JpaRepository<Ticket, Long> {
-    List<Ticket> findByEmployeeId(String employeeId);
-    
-    Optional<Ticket> findByTicketId(String ticketId);
-    
-    @Query(value = "SELECT ticket_id FROM ticket WHERE ticket_id LIKE CONCAT('TICKET-', :year, '-%') ORDER BY ticket_id DESC LIMIT 1", nativeQuery = true)
-    String findMaxTicketIdByYear(@Param("year") int year);
+	List<Ticket> findByEmployeeId(String employeeId);
+
+	Optional<Ticket> findByTicketId(String ticketId);
+
+	@Query(value = "SELECT ticket_id FROM ticket WHERE ticket_id LIKE CONCAT('TICKET-', :year, '-%') ORDER BY ticket_id DESC LIMIT 1", nativeQuery = true)
+	String findMaxTicketIdByYear(@Param("year") int year);
 
 }

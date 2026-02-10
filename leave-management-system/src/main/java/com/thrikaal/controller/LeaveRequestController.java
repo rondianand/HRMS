@@ -21,18 +21,16 @@ import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-
 @RestController
 @RequestMapping("/leave-requests")
 public class LeaveRequestController {
 
 	@Autowired
 	private LeaveRequestService leaveRequestService;
-	
+
 	@Autowired
 	private LeaveBalanceService leaveBalanceService;
 
-	
 	private LeaveAdminService leaveAdminService;
 
 	private CurrentUser currentUser() {
@@ -71,29 +69,29 @@ public class LeaveRequestController {
 
 		return ResponseEntity.ok(responseMessage); // Return success message
 	}
-	
+
 	@PostMapping("/generate-balance")
-    public String generateLeaveBalance() {
-        try {
-            // Call the service to generate leave balances for all employees
-            leaveBalanceService.generateLeaveBalanceForAllEmployees();
-            return "Leave balance generated successfully!";
-        } catch (Exception e) {
-            // Return a message in case of an error
-            return "Error generating leave balance: " + e.getMessage();
-        }
+	public String generateLeaveBalance() {
+		try {
+			// Call the service to generate leave balances for all employees
+			leaveBalanceService.generateLeaveBalanceForAllEmployees();
+			return "Leave balance generated successfully!";
+		} catch (Exception e) {
+			// Return a message in case of an error
+			return "Error generating leave balance: " + e.getMessage();
+		}
 	}
-	
-    // Endpoint to get leave balances for all employees
-    @GetMapping("/leave-balance")
-    public List<LeaveBalanceDTO> getAllLeaveBalances() {
-        // Call the service to get all leave balances
-        return leaveBalanceService.getAllLeaveBalances();
-    }
-    
-    @GetMapping("/pending")
-    public List<EmployeeLeaveDTO> getPendingLeaves() {
-    	List<EmployeeLeaveDTO> pendingLeaves = leaveAdminService.getPendingEmployeeLeaveDetails();
-    	return pendingLeaves;   
-    }
+
+	// Endpoint to get leave balances for all employees
+	@GetMapping("/leave-balance")
+	public List<LeaveBalanceDTO> getAllLeaveBalances() {
+		// Call the service to get all leave balances
+		return leaveBalanceService.getAllLeaveBalances();
+	}
+
+	@GetMapping("/pending")
+	public List<EmployeeLeaveDTO> getPendingLeaves() {
+		List<EmployeeLeaveDTO> pendingLeaves = leaveAdminService.getPendingEmployeeLeaveDetails();
+		return pendingLeaves;
+	}
 }

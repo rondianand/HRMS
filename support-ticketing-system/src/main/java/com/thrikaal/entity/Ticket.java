@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
 @Table(name = "ticket", uniqueConstraints = { @UniqueConstraint(columnNames = "ticket_id") })
 @AllArgsConstructor
 @NoArgsConstructor
-public class Ticket {	
+public class Ticket {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id; // ✅ atomic, MySQL managed

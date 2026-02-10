@@ -167,7 +167,7 @@ public class LeaveBalanceService {
 
 	@Autowired
 	private UserServiceClient userServiceClient;
-	
+
 	@Autowired
 	private AuditFeignClient auditFeignClient;
 

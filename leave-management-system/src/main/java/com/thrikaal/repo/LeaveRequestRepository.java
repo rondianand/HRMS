@@ -1,4 +1,3 @@
-
 package com.thrikaal.repo;
 
 import java.time.LocalDate;
@@ -10,18 +9,55 @@ import org.springframework.data.repository.query.Param;
 
 import com.thrikaal.entity.LeaveRequest;
 
+/**
+ * Repository interface for managing LeaveRequest entities.
+ *
+ * Handles retrieval and validation of employee leave requests, including
+ * overlap checks and status-based filtering.
+ */
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long> {
-	// Method to find leave requests by employeeId
+
+	/**
+	 * Retrieves all leave requests submitted by a specific employee.
+	 *
+	 * @param employeeId unique identifier of the employee
+	 * @return list of leave requests
+	 */
 	List<LeaveRequest> findByEmployeeId(String employeeId);
 
-	// Custom method to find leave requests by employeeId and status
+	/**
+	 * Retrieves leave requests for an employee filtered by status. Status
+	 * comparison is case-insensitive.
+	 *
+	 * @param employeeId unique identifier of the employee
+	 * @param status     leave request status (e.g., PENDING, APPROVED, REJECTED)
+	 * @return list of matching leave requests
+	 */
 	List<LeaveRequest> findByEmployeeIdAndStatusIgnoreCase(String employeeId, String status);
 
+	/**
+	 * Checks whether the given leave date range overlaps with any existing leave
+	 * request for the employee.
+	 *
+	 * Used to prevent duplicate or conflicting leave applications.
+	 *
+	 * @param employeeId unique identifier of the employee
+	 * @param startDate  requested leave start date
+	 * @param endDate    requested leave end date
+	 * @return true if an overlapping leave exists, false otherwise
+	 */
 	@Query("SELECT CASE WHEN COUNT(l) > 0 THEN true ELSE false END FROM LeaveRequest l "
 			+ "WHERE l.employeeId = :employeeId AND " + "((:startDate BETWEEN l.startDate AND l.endDate) OR "
-			+ "(:endDate BETWEEN l.startDate AND l.endDate) OR " + "(l.startDate BETWEEN :startDate AND :endDate))")
+			+ " (:endDate BETWEEN l.startDate AND l.endDate) OR " + " (l.startDate BETWEEN :startDate AND :endDate))")
 	boolean existsByEmployeeIdAndDateOverlap(@Param("employeeId") String employeeId,
 			@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
+	/**
+	 * Retrieves leave requests by status. Typically used for fetching pending
+	 * requests for admin review.
+	 *
+	 * @param pending leave request status
+	 * @return list of leave requests with the given status
+	 */
 	List<LeaveRequest> findByStatus(String pending);
 }

@@ -6,8 +6,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -25,21 +23,16 @@ public class EmployeeLeaveBalance {
 	private String employeeId;
 	private int casualLeaveBalance;
 	private int sickLeaveBalance;
-	private LocalDate lastAccruedDate;
+	private LocalDate lastCasualAccruedDate;
+	private LocalDate lastSickAccruedDate;
 
 	public EmployeeLeaveBalance(String employeeId, int casualLeaveBalance, int sickLeaveBalance,
-			LocalDate lastAccruedDate) {
+			LocalDate dateOfJoining) {
 		this.employeeId = employeeId;
 		this.casualLeaveBalance = casualLeaveBalance;
 		this.sickLeaveBalance = sickLeaveBalance;
-		this.lastAccruedDate = lastAccruedDate;
+		this.lastCasualAccruedDate = dateOfJoining;
+		this.lastSickAccruedDate = dateOfJoining;
 	}
 
-	@PrePersist
-	@PreUpdate
-	public void updateTimestamps() {
-		if (this.lastAccruedDate == null) {
-			this.lastAccruedDate = LocalDate.now();
-		}
-	}
 }

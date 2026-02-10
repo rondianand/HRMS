@@ -1,4 +1,3 @@
-
 package com.thrikaal.client;
 
 import java.util.List;
@@ -11,6 +10,6 @@ import com.thrikaal.dto.EmployeeDTO;
 
 @FeignClient(name = "user-service", configuration = FeignAuthInterceptor.class)
 public interface UserServiceClient {
-	@GetMapping("/api/users/employees") // This should return a list of all employeeIds and their DOJ
+	@GetMapping("/api/users/employees")
 	List<EmployeeDTO> getMyEmployees();
 }

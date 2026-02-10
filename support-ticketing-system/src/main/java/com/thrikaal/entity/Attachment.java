@@ -29,5 +29,5 @@ public class Attachment {
 	private String fileType;
 
 	@Lob
-	private byte[] fileData; // Store the actual file data as binary data
+	private byte[] fileData;
 }

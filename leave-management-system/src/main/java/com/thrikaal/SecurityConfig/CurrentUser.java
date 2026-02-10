@@ -4,46 +4,46 @@ import java.util.Collection;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+/**
+ * Represents the authenticated user details stored in the Spring Security
+ * context.
+ *
+ * This object is populated during authentication and can be accessed throughout
+ * the application to retrieve user identity and authorization data.
+ */
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class CurrentUser {
 
+	/** Email address of the authenticated user */
 	private String email;
+
+	/** Unique employee identifier */
 	private String employeeId;
+
+	/** Department to which the user belongs */
 	private String department;
-	private String role; // ✅ Added role field
+
+	/** Role assigned to the user (e.g., USER, ADMIN) */
+	private String role;
+
+	/** Granted authorities used by Spring Security for authorization */
 	private Collection<? extends GrantedAuthority> authorities;
 
-	public CurrentUser(String email, String employeeId, String department, String role,
-			Collection<? extends GrantedAuthority> authorities) {
-		this.email = email;
-		this.employeeId = employeeId;
-		this.department = department;
-		this.role = role;
-		this.authorities = authorities;
-	}
-
-	public String getEmail() {
-		return email;
-	}
-
-	public String getEmployeeId() {
-		return employeeId;
-	}
-
-	public String getDepartment() {
-		return department;
-	}
-
-	public String getRole() {
-		return role; // ✅ getter for role
-	}
-
-	public Collection<? extends GrantedAuthority> getAuthorities() {
-		return authorities;
-	}
-
-	// ✅ Utility to get currently logged-in user
+	/**
+	 * Retrieves the currently authenticated user from the security context.
+	 *
+	 * @return CurrentUser of the logged-in user
+	 * @throws RuntimeException if no authenticated user is found
+	 */
 	public static CurrentUser getCurrentUser() {
 		Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+
 		if (principal instanceof CurrentUser cu) {
 			return cu;
 		}

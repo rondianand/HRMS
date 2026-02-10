@@ -34,7 +34,7 @@ public class LeaveRequest {
 	private LocalDateTime appliedDate;
 
 	@Lob
-	@Column(columnDefinition = "LONGBLOB") // <- this is important for large files
+	@Column(columnDefinition = "LONGBLOB")
 	private byte[] attachment;
 
 }

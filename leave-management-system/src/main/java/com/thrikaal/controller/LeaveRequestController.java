@@ -81,4 +81,11 @@ public class LeaveRequestController {
         // Call the service to get all leave balances
         return leaveBalanceService.getAllLeaveBalances();
     }
+
+
+    
+    @GetMapping("/name")
+    public String getName() {
+    	return "chandrabose";
+    }
 }

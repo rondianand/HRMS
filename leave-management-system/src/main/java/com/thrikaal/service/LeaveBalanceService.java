@@ -1,4 +1,3 @@
-//
 //package com.thrikaal.service;
 //
 //import com.thrikaal.client.UserServiceClient; 
@@ -79,25 +78,20 @@
 //    }
 //}
 
-
-
-
-
-
-
-
 package com.thrikaal.service;
 
 import com.thrikaal.client.AuditFeignClient;
-import com.thrikaal.client.UserServiceClient; 
+import com.thrikaal.client.UserServiceClient;
 import com.thrikaal.dto.AuditRequest;
 import com.thrikaal.dto.EmployeeDTO;
 import com.thrikaal.dto.LeaveBalanceDTO;
 import com.thrikaal.entity.EmployeeLeaveBalance;
 import com.thrikaal.repo.EmployeeLeaveBalanceRepository;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -118,112 +112,124 @@ public class LeaveBalanceService {
     @Autowired
     private AuditFeignClient auditFeignClient;
 
-    @Scheduled(cron = "0 0 0 * * ?") // Daily at midnight
+    // ================== SCHEDULED JOB ==================
+    // Runs daily at midnight
+    @Scheduled(cron = "0 0 0 * * ?")
     public void generateLeaveBalanceForAllEmployees() {
+
         try {
-            List<EmployeeDTO> employees = userServiceClient.findAll();
+            List<EmployeeDTO> employees = userServiceClient.getMyEmployees();
 
             for (EmployeeDTO employee : employees) {
                 String employeeId = employee.getEmployeeId();
                 LocalDate doj = employee.getDateOfJoining();
+
                 try {
                     generateLeaveBalance(employeeId, doj);
 
-                    // Audit success
-                    AuditRequest audit = AuditRequest.builder()
-                            .user(employeeId)
-                            .role("SYSTEM")
-                            .level("CREATE")
-                            .action("LEAVE_BALANCE_GENERATION")
-                            .module("LEAVE")
-                            .entity("EmployeeLeaveBalance")
-                            .entityId(employeeId)
-                            .message(truncate("Leave balance generated successfully", MESSAGE_MAX_LENGTH))
-                            .serviceName("LEAVE-SERVICE")
-                            .ipAddress("SYSTEM_TASK")
-                            .details(truncate("Leave balance generated for employeeId=" + employeeId, DETAILS_MAX_LENGTH))
-                            .build();
-                    auditFeignClient.logAudit(audit);
+                    logAudit(
+                            employeeId,
+                            "CREATE",
+                            "LEAVE_BALANCE_GENERATION",
+                            "Leave balance generated successfully",
+                            "Leave balance generated for employeeId=" + employeeId
+                    );
 
-                } catch (Exception e) {
-                    AuditRequest errorAudit = AuditRequest.builder()
-                            .user(employeeId)
-                            .role("SYSTEM")
-                            .level("ERROR")
-                            .action("LEAVE_BALANCE_GENERATION_FAILED")
-                            .module("LEAVE")
-                            .entity("EmployeeLeaveBalance")
-                            .entityId(employeeId)
-                            .message(truncate(e.getMessage(), MESSAGE_MAX_LENGTH))
-                            .serviceName("LEAVE-SERVICE")
-                            .ipAddress("SYSTEM_TASK")
-                            .details(truncate("Failed to generate leave balance for employeeId=" + employeeId, DETAILS_MAX_LENGTH))
-                            .build();
-                    auditFeignClient.logAudit(errorAudit);
+                } catch (Exception ex) {
+                    logAudit(
+                            employeeId,
+                            "ERROR",
+                            "LEAVE_BALANCE_GENERATION_FAILED",
+                            ex.getMessage(),
+                            "Failed to generate leave balance for employeeId=" + employeeId
+                    );
                 }
             }
 
         } catch (Exception e) {
-            e.printStackTrace();
-
-            AuditRequest globalErrorAudit = AuditRequest.builder()
-                    .user("SYSTEM")
-                    .role("SYSTEM")
-                    .level("ERROR")
-                    .action("LEAVE_BALANCE_GENERATION_FAILED")
-                    .module("LEAVE")
-                    .entity("EmployeeLeaveBalance")
-                    .entityId("ALL")
-                    .message(truncate(e.getMessage(), MESSAGE_MAX_LENGTH))
-                    .serviceName("LEAVE-SERVICE")
-                    .ipAddress("SYSTEM_TASK")
-                    .details(truncate("Failed to generate leave balance for all employees", DETAILS_MAX_LENGTH))
-                    .build();
-            auditFeignClient.logAudit(globalErrorAudit);
+            logAudit(
+                    "SYSTEM",
+                    "ERROR",
+                    "LEAVE_BALANCE_GENERATION_FAILED",
+                    e.getMessage(),
+                    "Failed to generate leave balance for all employees"
+            );
         }
     }
 
+    // ================== CORE LOGIC ==================
     public void generateLeaveBalance(String employeeId, LocalDate dateOfJoining) {
+
         LocalDate currentDate = LocalDate.now();
         long daysSinceJoining = ChronoUnit.DAYS.between(dateOfJoining, currentDate);
 
         int casualLeaves = (int) (daysSinceJoining / 20);
         int sickLeaves = (int) (daysSinceJoining / 45);
 
-        EmployeeLeaveBalance employeeLeaveBalance = employeeLeaveBalanceRepository.findByEmployeeId(employeeId)
-                .orElseGet(() -> new EmployeeLeaveBalance(employeeId, 0, 0, LocalDate.now()));
+        EmployeeLeaveBalance employeeLeaveBalance =
+                employeeLeaveBalanceRepository.findByEmployeeId(employeeId)
+                        .orElseGet(() ->
+                                new EmployeeLeaveBalance(employeeId, 0, 0, LocalDate.now())
+                        );
 
-        employeeLeaveBalance.setCasualLeaveBalance(employeeLeaveBalance.getCasualLeaveBalance() + casualLeaves);
-        employeeLeaveBalance.setSickLeaveBalance(employeeLeaveBalance.getSickLeaveBalance() + sickLeaves);
+        employeeLeaveBalance.setCasualLeaveBalance(
+                employeeLeaveBalance.getCasualLeaveBalance() + casualLeaves
+        );
+        employeeLeaveBalance.setSickLeaveBalance(
+                employeeLeaveBalance.getSickLeaveBalance() + sickLeaves
+        );
         employeeLeaveBalance.setLastAccruedDate(currentDate);
 
         employeeLeaveBalanceRepository.save(employeeLeaveBalance);
 
-        // Audit inside individual method
-        AuditRequest audit = AuditRequest.builder()
-                .user(employeeId)
-                .role("SYSTEM")
-                .level("CREATE")
-                .action("LEAVE_BALANCE_UPDATE")
-                .module("LEAVE")
-                .entity("EmployeeLeaveBalance")
-                .entityId(employeeId)
-                .message(truncate("Leave balance updated successfully", MESSAGE_MAX_LENGTH))
-                .serviceName("LEAVE-SERVICE")
-                .ipAddress("SYSTEM_TASK")
-                .details(truncate("Casual=" + employeeLeaveBalance.getCasualLeaveBalance() +
-                        ", Sick=" + employeeLeaveBalance.getSickLeaveBalance(), DETAILS_MAX_LENGTH))
-                .build();
-        auditFeignClient.logAudit(audit);
+        logAudit(
+                employeeId,
+                "CREATE",
+                "LEAVE_BALANCE_UPDATE",
+                "Leave balance updated successfully",
+                "Casual=" + employeeLeaveBalance.getCasualLeaveBalance()
+                        + ", Sick=" + employeeLeaveBalance.getSickLeaveBalance()
+        );
     }
 
+    // ================== FETCH ALL BALANCES ==================
     public List<LeaveBalanceDTO> getAllLeaveBalances() {
-        List<EmployeeLeaveBalance> allLeaveBalances = employeeLeaveBalanceRepository.findAll();
 
-        return allLeaveBalances.stream().map(leaveBalance -> {
-            int totalLeaveBalance = leaveBalance.getCasualLeaveBalance() + leaveBalance.getSickLeaveBalance();
-            return new LeaveBalanceDTO(leaveBalance.getEmployeeId(), totalLeaveBalance);
-        }).collect(Collectors.toList());
+        return employeeLeaveBalanceRepository.findAll()
+                .stream()
+                .map(balance -> new LeaveBalanceDTO(
+                        balance.getEmployeeId(),
+                        balance.getCasualLeaveBalance() + balance.getSickLeaveBalance()
+                ))
+                .collect(Collectors.toList());
+    }
+
+    // ================== AUDIT HELPER ==================
+    private void logAudit(
+            String user,
+            String level,
+            String action,
+            String message,
+            String details
+    ) {
+        try {
+            AuditRequest audit = AuditRequest.builder()
+                    .user(user)
+                    .role("SYSTEM")
+                    .level(level)
+                    .action(action)
+                    .module("LEAVE")
+                    .entity("EmployeeLeaveBalance")
+                    .entityId(user)
+                    .message(truncate(message, MESSAGE_MAX_LENGTH))
+                    .details(truncate(details, DETAILS_MAX_LENGTH))
+                    .serviceName("LEAVE-SERVICE")
+                    .ipAddress("SYSTEM_TASK")
+                    .build();
+
+            auditFeignClient.logAudit(audit);
+        } catch (Exception ignored) {
+        }
     }
 
     private String truncate(String input, int maxLength) {

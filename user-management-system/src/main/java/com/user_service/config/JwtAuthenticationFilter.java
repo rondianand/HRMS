@@ -54,7 +54,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
  
         // 1️⃣ Skip public endpoints
 
+//HEAD
         if (path.contains("/login") || path.contains("/refresh") ) {
+//=======
+//        if (path.contains("/login") || path.contains("/refresh") || path.contains("/register")) {
+//>>>>>>> origin/vijay
 
             filterChain.doFilter(request, response);
 

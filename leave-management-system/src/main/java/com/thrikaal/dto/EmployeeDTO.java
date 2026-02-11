@@ -1,4 +1,3 @@
-
 package com.thrikaal.dto;
 
 import java.time.LocalDate;

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -22,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.user_service.DTO.ChangePasswordRequestDTO;
+import com.user_service.DTO.EmployeeDTO;
 import com.user_service.DTO.LoginRequestDTO;
 import com.user_service.DTO.LoginResponseDTO;
 import com.user_service.DTO.UserProfileUpdateDTO;
@@ -37,6 +39,7 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 
 @RestController
 @RequestMapping("/api/users")
@@ -138,6 +141,8 @@ public class UserController {
 
 		return (String) auth.getDetails(); // ✅ employeeId
 	}
+	
+
 
 	// ✅ LOGOUT ENDPOINT
 	@PostMapping("/logout")
@@ -161,11 +166,18 @@ public class UserController {
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
 	}
 	
+//to fetch the employees created by the admin
 	@GetMapping("/admin/employees")
 	public ResponseEntity<List<UserResponseDTO>> getMyEmployees() {
 	    return ResponseEntity.ok(userService.getEmployeesCreatedByAdmin());
 	}
 	
+	// 🔑 SOURCE OF TRUTH API (FOR OTHER SERVICES)
+	@GetMapping("/admin/active-employee-ids")
+	public List<String> getActiveEmployeeIds() {
+	    return userService.getActiveEmployeeIds();
+	}
+
 	
 	@PutMapping("/admin/terminate/{employeeId}")
 	public ResponseEntity<String> terminateEmployee(
@@ -176,6 +188,7 @@ public class UserController {
 	    return ResponseEntity.ok("Employee terminated successfully");
 	}
 
+	
 	@GetMapping("/admin/{employeeId}")
 	public ResponseEntity<UserStatusDTO> getEmployeeStatus(@PathVariable String employeeId) {
 	    UserStatusDTO status = userService.getEmployeeStatusByEmployeeId(employeeId);
@@ -186,4 +199,13 @@ public class UserController {
 
 	
 	
+	
+	@GetMapping("/employees")
+	public List<EmployeeDTO> findAll() {
+		
+		List<EmployeeDTO> allEmps = userService.findAll();
+		
+		return allEmps;
+	}
+
 }

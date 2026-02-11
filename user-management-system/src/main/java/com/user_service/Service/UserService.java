@@ -20,13 +20,22 @@ public interface UserService {
 
 	User findByEmail(String email);
 	
+//<<<<<<< HEAD
 	List<UserResponseDTO> getEmployeesCreatedByAdmin();
 	
 	UserStatusDTO getEmployeeStatusByEmployeeId(String employeeId);
 
+	List<String> getActiveEmployeeIds();
 
 	
 	void terminateEmployee(String employeeId, String reason);
 	
 	
+
+	List<EmployeeDTO> findAll();
+
+	List<UserResponseDTO> getEmployees(List<String> employeeIds, List<String> departments);
+
+	//Boolean existsByEmployeeId(String employeeId);
+//>>>>>>> origin/vijay
 }

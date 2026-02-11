@@ -30,6 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -359,6 +360,63 @@ public class UserServiceImpl implements UserService {
 		return userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new UserNotFoundException("User not found with employeeId: " + employeeId));
 	}
+	
+	
+	/**
+	 * This is the method to get all the users
+	 */	
+	public List<EmployeeDTO> findAll(){
+	List<User> allEmployees =	userRepository.findAll();
+	
+	List<EmployeeDTO> employeeDTOList = allEmployees.stream()
+            .map(user -> new EmployeeDTO(
+                    user.getEmployeeId(),
+                    user.getDateOfJoining(),
+                    user.getDepartment()
+            ))
+            .collect(Collectors.toList());
+	
+	return employeeDTOList;
+	
+	}
+	
+	 @Override
+	    public List<UserResponseDTO> getEmployees(
+	            List<String> employeeIds,
+	            List<String> departments
+	    ) {
+
+	        List<User> users;
+
+	        if (employeeIds != null && !employeeIds.isEmpty()) {
+	            users = userRepository.findByEmployeeIdIn(employeeIds);
+	        } 
+	        else if (departments != null && !departments.isEmpty()) {
+	            users = userRepository.findByDepartmentIn(departments);
+	        } 
+	        else {
+	            users = userRepository.findAll();
+	        }
+
+	        return users.stream()
+	                .map(this::toResponseDTO)
+	                .toList();
+	    }
+	 
+	 private UserResponseDTO toResponseDTO(User user) {
+
+	        return UserResponseDTO.builder()
+	                .employeeId(user.getEmployeeId())
+	                .email(user.getEmail())
+	                .department(user.getDepartment())
+	                .build();
+	    }
+//	
+//	 @Override
+//	    public Boolean existsByEmployeeId(String employeeId) {
+//	        log.info("Checking existence of employeeId: {}", employeeId);
+//	        return userRepository.existsByEmployeeId(employeeId);
+//	    }
 
 	@Override
 	@Transactional(readOnly = true)
@@ -380,7 +438,10 @@ public class UserServiceImpl implements UserService {
 	    }
 
 	    // 🎯 CORE LOGIC (THIS IS THE POINT)
-	    List<User> employees = userRepository.findByCreatedBy(admin);
+	    List<User> employees =
+	    	    userRepository.findByCreatedByAndRole_NameAndActiveTrue(admin,"EMPLOYEE");
+
+
 
 	    return employees
 	            .stream()
@@ -467,6 +528,13 @@ public class UserServiceImpl implements UserService {
 
 	    return dto;
 	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<String> getActiveEmployeeIds() {
+	    return userRepository.findActiveEmployeeIds();
+	}
+
 
 
 

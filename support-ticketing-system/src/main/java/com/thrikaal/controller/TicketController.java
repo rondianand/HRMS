@@ -106,5 +106,18 @@ public class TicketController {
 	public ResponseEntity<String> putMethodName(@PathVariable String id, @RequestParam String status) {
 		return ResponseEntity.ok(ticketService.updateStatus(id, status));
 	}
+	
+	
+	// ================== NEW ENDPOINT FOR ADMIN ==================
+    @GetMapping("/admin/employee-tickets")
+    public ResponseEntity<List<TicketDTO>> getTicketsForAdminEmployees() {
+        String adminId = currentUser().getEmployeeId();
+        log.info("[DEBUG] AdminId from token/header = {}", adminId);
+
+        List<TicketDTO> tickets = ticketService.getTicketsForAdminEmployees(adminId);
+        log.info("[DEBUG] Number of tickets fetched for admin's employees = {}", tickets.size());
+
+        return ResponseEntity.ok(tickets);
+    }
 
 }

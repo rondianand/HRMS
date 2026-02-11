@@ -185,6 +185,12 @@ public class LeaveRequestService {
 		if ("REJECTED".equalsIgnoreCase(status)) {
 			restoreLeaveBalance(leaveRequest.getEmployeeId(), leaveRequest.getCategory(), leaveRequest.getDuration());
 		}
+		// deduct leaves
+		if ("PENDING".equalsIgnoreCase(status)) {
+			String duration = leaveRequest.getDuration();
+			int leaveDuration = Integer.parseInt(duration.replaceAll("[^0-9]", ""));
+			deductLeaveBalance(leaveRequest.getEmployeeId(), leaveRequest.getCategory(), leaveDuration);
+		}
 
 		leaveRequest.setStatus(status);
 		leaveRequestRepository.save(leaveRequest);

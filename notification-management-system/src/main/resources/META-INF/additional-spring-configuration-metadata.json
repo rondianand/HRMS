@@ -1,0 +1,32 @@
+{"properties": [
+  {
+    "name": "eureka.mail.properties.mail.smtp.starttls.enable",
+    "type": "java.lang.String",
+    "description": "A description for 'eureka.mail.properties.mail.smtp.starttls.enable'"
+  },
+  {
+    "name": "eureka.mail.host",
+    "type": "java.lang.String",
+    "description": "A description for 'eureka.mail.host'"
+  },
+  {
+    "name": "eureka.mail.port",
+    "type": "java.lang.String",
+    "description": "A description for 'eureka.mail.port'"
+  },
+  {
+    "name": "eureka.mail.username",
+    "type": "java.lang.String",
+    "description": "A description for 'eureka.mail.username'"
+  },
+  {
+    "name": "eureka.mail.password",
+    "type": "java.lang.String",
+    "description": "A description for 'eureka.mail.password'"
+  },
+  {
+    "name": "eureka.mail.properties.mail.smtp.auth",
+    "type": "java.lang.String",
+    "description": "A description for 'eureka.mail.properties.mail.smtp.auth'"
+  }
+]}

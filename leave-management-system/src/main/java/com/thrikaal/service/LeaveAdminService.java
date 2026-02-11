@@ -101,7 +101,8 @@ public class LeaveAdminService {
         dto.setEndDate(leave.getEndDate());
         dto.setStatus(leave.getStatus());
         dto.setDuration(leave.getDuration());
-        dto.setReason(leave.getReason());  // Fixed mapping for reason field
+        dto.setReason(leave.getReason());
+        dto.setAppliedDate(leave.getAppliedDate());
 
         // Map employee data from the map (based on employeeId)
         EmployeeDTO employee = employeeMap.get(leave.getEmployeeId());

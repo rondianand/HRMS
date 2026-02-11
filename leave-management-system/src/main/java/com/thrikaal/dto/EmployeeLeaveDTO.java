@@ -1,6 +1,7 @@
 package com.thrikaal.dto;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -23,4 +24,5 @@ public class EmployeeLeaveDTO {
 	private String duration;
 	private String reason;
 	private String status;
+	private LocalDateTime appliedDate;
 }

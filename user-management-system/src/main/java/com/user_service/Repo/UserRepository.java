@@ -43,6 +43,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	@Query("select u.employeeId from User u where u.active = true")
 
 	List<String> findActiveEmployeeIds();
+	
+	List<User> findByActiveTrue(); 
 
 	List<User> findByEmployeeIdIn(List<String> employeeIds);
 

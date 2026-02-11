@@ -29,8 +29,8 @@ public interface UserService {
 	List<String> getActiveEmployeeIds();
 
 	void terminateEmployee(String employeeId, String reason);
-
-	List<EmployeeDTO> findAll();
+	
+	List<EmployeeDTO> findByActiveTrue();
 
 	List<UserResponseDTO> getEmployees(List<String> employeeIds, List<String> departments);
 

@@ -303,13 +303,9 @@ public class UserController {
 	}
 
 	@GetMapping("/employees")
-
 	public List<EmployeeDTO> findAll() {
-
-		List<EmployeeDTO> allEmps = userService.findAll();
-
+		List<EmployeeDTO> allEmps = userService.findByActiveTrue();
 		return allEmps;
-
 	}
 
 }

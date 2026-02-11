@@ -512,15 +512,14 @@ public class UserServiceImpl implements UserService {
 	/**
 	 * This is the method to get all the users
 	 */
-	public List<EmployeeDTO> findAll() {
-		List<User> allEmployees = userRepository.findAll();
+	public List<EmployeeDTO> findByActiveTrue() {
+		List<User> allEmployees = userRepository.findByActiveTrue();
 
 		List<EmployeeDTO> employeeDTOList = allEmployees.stream()
 				.map(user -> new EmployeeDTO(user.getEmployeeId(), user.getDateOfJoining(), user.getDepartment(),user.getFirstName(),user.getLastName(),user.getProfileImage()))
 				.collect(Collectors.toList());
 
 		return employeeDTOList;
-
 	}
 
 	@Override
@@ -649,5 +648,4 @@ public class UserServiceImpl implements UserService {
 	public List<String> getActiveEmployeeIds() {
 		return userRepository.findActiveEmployeeIds();
 	}
-
 }

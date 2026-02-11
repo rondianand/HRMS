@@ -58,10 +58,16 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
 	 *
 	 * @param pending leave request status
 	 * @return list of leave requests with the given status
+	 * 
+	 * List<LeaveRequest> findByStatus(String pending);
+	 * List<LeaveRequest> findByStatusNot(String status);
 	 */
-	List<LeaveRequest> findByStatus(String pending);
 	
-    // Fetch leave requests where the status is not "PENDING"
-    List<LeaveRequest> findByStatusNot(String status);
+    // Method to find pending leave requests, sorted by the latest first
+    @Query("SELECT lr FROM LeaveRequest lr WHERE lr.status = 'PENDING' ORDER BY lr.startDate DESC")
+    List<LeaveRequest> findByStatusPendingSorted();
 
+    // Method to find leave requests that are NOT pending (approved, rejected, etc.), sorted by the latest first
+    @Query("SELECT lr FROM LeaveRequest lr WHERE lr.status != 'PENDING' ORDER BY lr.startDate DESC")
+    List<LeaveRequest> findByStatusNotPendingSorted();
 }

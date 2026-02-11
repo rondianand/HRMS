@@ -25,8 +25,6 @@ public class LeaveAdminService {
     private final UserServiceClient userServiceClient;
     private final LeaveRequestRepository leaveRequestRepository;
 
-    private static final String PENDING = "PENDING";
-
     /**
      * Fetches all pending leave requests and merges them with employee details.
      * The result is sorted by the latest leave requests first.
@@ -44,7 +42,7 @@ public class LeaveAdminService {
                 .collect(Collectors.toMap(EmployeeDTO::getEmployeeId, Function.identity(), (a, b) -> a));
 
         // 3) Fetch ONLY pending leave requests
-        List<LeaveRequest> pendingLeaves = leaveRequestRepository.findByStatus(PENDING);
+        List<LeaveRequest> pendingLeaves = leaveRequestRepository.findByStatusPendingSorted();
 
         // 4) Combine leave data and employee data into DTO, sort by latest first
         return pendingLeaves.stream()
@@ -72,7 +70,7 @@ public class LeaveAdminService {
                 .collect(Collectors.toMap(EmployeeDTO::getEmployeeId, Function.identity(), (a, b) -> a));
 
         // 3) Fetch leave requests that are not pending (using not equal to "PENDING")
-        List<LeaveRequest> nonPendingLeaves = leaveRequestRepository.findByStatusNot(PENDING);
+        List<LeaveRequest> nonPendingLeaves = leaveRequestRepository.findByStatusNotPendingSorted();
 
         // 4) Combine leave data and employee data into DTO, sort by latest first
         return nonPendingLeaves.stream()

@@ -1,7 +1,7 @@
 package com.attendance_service.controller;
 
 import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
-
+import com.attendance_service.DTOs.AttendanceDTO;
 import com.attendance_service.DTOs.AttendanceResponseDTO;
 import com.attendance_service.SecurityConfig.CurrentUser;
 import com.attendance_service.Service.AttendanceService;
@@ -70,5 +70,10 @@ public class AttendanceController {
 
 		return attendanceService.getAttendanceBetweenDates(employeeId, from, to, status);
 	}
+	
+	@GetMapping("/percentage")
+    public List<AttendanceDTO> getAttendance() {
+        return attendanceService.getAttendancePercentage();
+    }
 
 }

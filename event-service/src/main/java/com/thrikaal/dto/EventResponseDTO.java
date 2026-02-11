@@ -4,6 +4,8 @@ package com.thrikaal.dto;
 
 import com.thrikaal.enums.EventCategory;
 import com.thrikaal.enums.EventPriority;
+
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -13,6 +15,8 @@ import java.time.LocalTime;
 @Getter
 @Setter
 public class EventResponseDTO {
+	
+	private Long id;
     private String title;
     private String description;
 

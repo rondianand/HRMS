@@ -3,10 +3,13 @@ package com.thrikaal.service.impl;
 
 import com.thrikaal.dto.AdminEventRequestDTO;
 import com.thrikaal.dto.EmailRequestDTO;
+import com.thrikaal.dto.EmployeeNotificationResponseDTO;
 import com.thrikaal.dto.EventResponseDTO;
 import com.thrikaal.dto.UserDTO;
 import com.thrikaal.entity.Event;
 import com.thrikaal.entity.EventEmployee;
+import com.thrikaal.entity.EventNotification;
+import com.thrikaal.entity.EventNotificationLog;
 import com.thrikaal.enums.EventStatus;
 import com.thrikaal.enums.MeetingType;
 import com.thrikaal.exception.*;
@@ -22,12 +25,14 @@ import com.thrikaal.service.EventService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,9 +51,10 @@ public class EventServiceImpl  implements EventService {
     // =====================================================
     // CREATE EVENT
     // =====================================================
+    @Async
     @Transactional
     @Override
-    public ResponseEntity<String> createEvent(AdminEventRequestDTO request, String createdBy) {
+    public void createEvent(AdminEventRequestDTO request, String createdBy) {
 
         log.info("Creating event by [{}]", createdBy);
 
@@ -80,15 +86,15 @@ public class EventServiceImpl  implements EventService {
 
         notifyUsers(event, request, "New Event Created");
 
-        return ResponseEntity.ok("Event created successfully");
     }
 
     // =====================================================
     // UPDATE EVENT
     // =====================================================
+    @Async
     @Transactional
     @Override
-    public ResponseEntity<String> updateEvent(Long eventId, AdminEventRequestDTO request, String updatedBy) {
+    public void updateEvent(Long eventId, AdminEventRequestDTO request, String updatedBy) {
 
         log.info("Updating event [{}] by [{}]", eventId, updatedBy);
 
@@ -119,15 +125,15 @@ public class EventServiceImpl  implements EventService {
         // notify new users
         notifyUsers(event, request, "Event Updated");
 
-        return ResponseEntity.ok("Event updated successfully");
     }
 
     // =====================================================
     // DELETE EVENT
     // =====================================================
+    @Async
     @Transactional
     @Override
-    public ResponseEntity<String> deleteEvent(Long eventId) {
+    public void deleteEvent(Long eventId) {
 
         log.info("Deleting event [{}]", eventId);
 
@@ -144,7 +150,6 @@ public class EventServiceImpl  implements EventService {
 
         log.info("Event [{}] deleted successfully", eventId);
 
-        return ResponseEntity.ok("Event deleted successfully");
     }
 
 
@@ -379,6 +384,68 @@ public class EventServiceImpl  implements EventService {
             }
         }
     }
+    
+    
+//    @Override
+//    public List<EventResponseDTO> getAllEventsByEmployeeId(String employeeId) {
+//
+//    	// 1️⃣ Check employee exists in mapping table
+//        if (!eventEmployeeRepository.existsByEmployeeId(employeeId)) {
+//            log.info("Employee {} has no events mapped", employeeId);
+//            return List.of();
+//        }
+//
+//        // 2️⃣ Get eventIds from event_employee
+//        List<Long> eventIds =
+//                eventEmployeeRepository.findEventIdByEmployeeId(employeeId);
+////
+////        if (eventIds.isEmpty()) {
+////            return List.of();
+////        }
+//
+//        // 3️⃣ Fetch events using eventIds
+//        List<Event> events =
+//                eventRepository.findByIdIn(eventIds);
+//
+//        // 4️⃣ Map to response
+//        return events.stream()
+//                .map(this::mapToResponseDTO)
+//                .toList();
+//    }
+//   
+    
+    
+    
+    @Override
+    public List<EmployeeNotificationResponseDTO> getNotificationsByEmployeeId(String employeeId) {
+
+        List<Object[]> results =
+        		eventNotificationLogRepository.findNotificationsByEmployeeId(employeeId);
+
+        if (results.isEmpty()) {
+            log.info("No notifications found for employee {}", employeeId);
+            return List.of();
+        }
+
+        return results.stream()
+                .map((Object[] obj) -> {
+
+                    EventNotificationLog logEntity = (EventNotificationLog) obj[0];
+                    EventNotification notification = (EventNotification) obj[1];
+
+                    return EmployeeNotificationResponseDTO.builder()
+                            .notificationId(notification.getId())
+                            .title(notification.getTitle())
+                            .message(notification.getMessage())
+                            .eventId(notification.getEventId())
+                            .eventDate(notification.getEventDate())
+                            .readStatus(logEntity.isReadStatus())
+                            .createdAt(logEntity.getCreatedAt())
+                            .build();
+                })
+                .toList();
+
+    }
 
     // =====================================================
     // MAPPING HELPER
@@ -392,6 +459,7 @@ public class EventServiceImpl  implements EventService {
 
 
         EventResponseDTO dto = new EventResponseDTO();
+        dto.setId(event.getId());
         dto.setTitle(event.getTitle());
         dto.setDescription(event.getDescription());
         dto.setStartDate(event.getStartDate());

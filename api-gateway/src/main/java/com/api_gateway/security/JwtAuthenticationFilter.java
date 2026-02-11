@@ -146,13 +146,15 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
 		
-		if (path.startsWith("/internal/employees/**")) {
+		if (path.startsWith("/internal/**")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 		
-		if (path.startsWith("/internal/exists/**")) {
+		if (path.startsWith("/internal/**")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
+
+
 		return true; // default allow
 	}
 }

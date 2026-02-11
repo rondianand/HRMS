@@ -39,7 +39,7 @@ public class DocumentServiceImpl implements DocumentService {
         log.info("Uploading document. employeeId={}, documentType={}, createdBy={}",
                 employeeId, documentType, createdBy);
 
-        validateEmployee(employeeId);
+        //validateEmployee(employeeId);
 
         boolean exists = documentRepository
                 .existsByEmployeeIdAndDocumentType(employeeId, documentType);
@@ -80,7 +80,7 @@ public class DocumentServiceImpl implements DocumentService {
     public List<DocumentResponseDTO> getDocumentsByEmployee(String employeeId) {
 
         log.debug("Fetching all documents | employeeId={}", employeeId);
-        validateEmployee(employeeId);
+      //  validateEmployee(employeeId);
 
         List<Document> docs = documentRepository.findByEmployeeId(employeeId);
 
@@ -299,3 +299,4 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
 }
+

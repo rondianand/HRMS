@@ -179,4 +179,11 @@ public class UserController {
 	}
 	
 	
+	@GetMapping("/departments")
+	public ResponseEntity<List<String>> getAllDepartments() {
+	    return ResponseEntity.ok(userService.getAllDepartments());
+	}
+ 
+	
+	
 }

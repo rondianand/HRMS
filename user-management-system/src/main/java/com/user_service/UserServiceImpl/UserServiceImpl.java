@@ -324,6 +324,19 @@ public class UserServiceImpl implements UserService {
 	                .toList();
 	    }
 	 
+	 
+	 @Override
+	 public List<String> getAllDepartments() {
+	     // Returns distinct department names, sorted, no null/blank
+	     return userRepository.findDistinctDepartments()
+	             .stream()
+	             .filter(d -> d != null && !d.trim().isEmpty())
+	             .map(String::trim)
+	             .distinct()
+	             .sorted()
+	             .toList();
+	 }
+	 
 	 private UserResponseDTO toResponseDTO(User user) {
 
 	        return UserResponseDTO.builder()
@@ -333,6 +346,13 @@ public class UserServiceImpl implements UserService {
 	                .build();
 	    }
 	
+	 
+	 @Override
+	    public List<DepartmentEmployeeCountDTO> getDepartmentWiseEmployeeCount() {
+	        return userRepository.getDepartmentWiseEmployeeCount();
+	    }
+	 
+	 
 //	 @Override
 //	    public Boolean existsByEmployeeId(String employeeId) {
 //	        log.info("Checking existence of employeeId: {}", employeeId);

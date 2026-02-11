@@ -36,17 +36,17 @@ public class DocumentController {
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentResponseDTO> uploadDocument(
             @RequestPart("file") MultipartFile file,
-            @Valid @RequestPart("data") DocumentUploadRequestDTO request,
+            @Valid @RequestPart("data") DocumentUploadRequestDTO data,
             @AuthenticationPrincipal CurrentUser user
     ) {
         validateAuth(user);
 
         log.info("Upload API called | employeeId={}, documentType={}",
-                user.getEmployeeId(), request.getDocumentType());
+                user.getEmployeeId(), data.getDocumentType());
 
 
         DocumentResponseDTO response =
-                documentService.uploadDocument(request.getEmployeeId(), file, request.getDocumentType(), user.getEmployeeId());
+                documentService.uploadDocument(data.getEmployeeId(), file, data.getDocumentType(), user.getEmployeeId());
 
         log.info("Upload successful | employeeId={}, documentId={}",
                 user.getEmployeeId(), response.getId());
@@ -190,6 +190,27 @@ public class DocumentController {
                 documentService.getAllDocumentStatuses();
 
         return ResponseEntity.ok(statuses);
+    }
+    
+    
+    
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    @GetMapping("/my")
+    public ResponseEntity<List<DocumentResponseDTO>> getMyDocuments(
+            @AuthenticationPrincipal CurrentUser user
+    ) {
+      
+        String employeeId = user.getEmployeeId();
+
+        log.debug("Get documents API called | employeeId={}", employeeId);
+
+        List<DocumentResponseDTO> docs =
+                documentService.getDocumentsByEmployee(employeeId);
+
+        log.info("Documents fetched | employeeId={}, count={}",
+                employeeId, docs.size());
+
+        return ResponseEntity.ok(docs);
     }
 
 

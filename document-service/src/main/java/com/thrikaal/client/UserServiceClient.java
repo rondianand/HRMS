@@ -9,6 +9,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 @FeignClient(name = "user-service")
 public interface UserServiceClient {
 
-    @GetMapping("/internal/exists/{employeeId}")
+    @GetMapping("/api/users/exists/{employeeId}")
     Boolean employeeExists(@PathVariable String employeeId);
 }

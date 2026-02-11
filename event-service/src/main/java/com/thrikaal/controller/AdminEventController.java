@@ -3,6 +3,7 @@ package com.thrikaal.controller;
 
 
 import com.thrikaal.dto.AdminEventRequestDTO;
+import com.thrikaal.dto.EmployeeNotificationResponseDTO;
 import com.thrikaal.dto.EventResponseDTO;
 import com.thrikaal.exception.UnauthorizedException;
 import com.thrikaal.securityconfig.CurrentUser;
@@ -24,6 +25,7 @@ import java.util.List;
 public class AdminEventController {
 
     private final EventService eventService;
+    
 
     @PreAuthorize("hasAnyRole('ADMIN')")
     @PostMapping
@@ -80,8 +82,9 @@ public class AdminEventController {
         validateAuth(user);
 
         log.info("Update event [{}] requested by [{}]", eventId, user.getEmployeeId());
+        eventService.updateEvent(eventId, request, user.getEmployeeId());
 
-        return eventService.updateEvent(eventId, request, user.getEmployeeId());
+        return ResponseEntity.ok("Event Updated & notifications sent");
     }
 
     @PreAuthorize("hasAnyRole('ADMIN')")
@@ -91,9 +94,41 @@ public class AdminEventController {
         validateAuth(user);
 
         log.warn("Delete event [{}] requested by [{}]", eventId, user.getEmployeeId());
+        
+        eventService.deleteEvent(eventId);
 
-        return eventService.deleteEvent(eventId);
+        return ResponseEntity.ok("Event Deleted & notifications sent");
     }
+    
+    
+//    @GetMapping("/my")
+//    public ResponseEntity<List<EventResponseDTO>> getMyEvents(
+//            @AuthenticationPrincipal CurrentUser user) {
+//
+//        validateAuth(user);
+//
+//        log.info("Fetching events for employee [{}]", user.getEmployeeId());
+//
+//        List<EventResponseDTO> list =
+//                eventService.getAllEventsByEmployeeId(user.getEmployeeId());
+//
+//        return ResponseEntity.ok(list);
+//    }
+//    
+    
+    
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    @GetMapping("/my")
+    public List<EmployeeNotificationResponseDTO> getMyNotifications(
+            @AuthenticationPrincipal CurrentUser user) {
+
+        log.info("Fetching notifications for employee {}", user.getEmployeeId());
+
+        return eventService.getNotificationsByEmployeeId(
+                user.getEmployeeId()
+        );
+    }
+    
 
 
     // =====================================================

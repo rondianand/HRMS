@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -54,13 +55,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
  
         // 1️⃣ Skip public endpoints
 
-        if (path.contains("/login") || path.contains("/refresh") || path.contains("/register")) {
+        if (path.contains("/login") || path.contains("/refresh") ) {
 
             filterChain.doFilter(request, response);
 
             return;
 
         }
+        
+        if (path.startsWith("/internal/users/")) {
+            String roles = request.getHeader("roles");
+            String employeeId = request.getHeader("employeeId");
+
+            if (employeeId == null || roles == null) {
+                response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                return;
+            }
+        }
+
  
         String email = null;
 

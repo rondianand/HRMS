@@ -10,4 +10,6 @@ public interface EventRepository extends JpaRepository<Event,Long> {
     //List<Event> findAllByOrderByStartDateDescStartTimeDesc();
 
     List<Event> findAllByOrderByCreatedAtDesc();
+    
+    List<Event> findByIdIn(List<Long> ids);
 }

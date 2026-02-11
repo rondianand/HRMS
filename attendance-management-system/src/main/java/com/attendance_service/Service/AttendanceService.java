@@ -1,6 +1,7 @@
 package com.attendance_service.Service;
 
 import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
+import com.attendance_service.DTOs.AttendanceDTO;
 import com.attendance_service.DTOs.AttendanceResponseDTO;
 
 import java.time.LocalDate;
@@ -18,5 +19,7 @@ public interface AttendanceService {
 
 	List<AttendanceResponseDTO> getAttendanceBetweenDates(String employeeId, LocalDate start, LocalDate end,
 			String status);
+
+	List<AttendanceDTO> getAttendancePercentage();
 
 }

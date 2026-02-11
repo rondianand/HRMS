@@ -60,4 +60,8 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
 	 * @return list of leave requests with the given status
 	 */
 	List<LeaveRequest> findByStatus(String pending);
+	
+    // Fetch leave requests where the status is not "PENDING"
+    List<LeaveRequest> findByStatusNot(String status);
+
 }

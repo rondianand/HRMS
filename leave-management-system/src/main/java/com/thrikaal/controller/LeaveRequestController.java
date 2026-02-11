@@ -143,4 +143,15 @@ public class LeaveRequestController {
 		List<EmployeeLeaveDTO> pendingLeaves = leaveAdminService.getPendingEmployeeLeaveDetails();
 		return pendingLeaves;
 	}
+	
+	 /**
+     * Endpoint to get all non-pending leave requests for all employees.
+     *
+     * @return List of non-pending leave requests with employee details.
+     */
+    @GetMapping("/non-pending")
+    public List<EmployeeLeaveDTO> getNonPendingLeaves() {
+    	List<EmployeeLeaveDTO> nonPendingLeaves = leaveAdminService.getNonPendingEmployeeLeaveDetails();
+    	return nonPendingLeaves;
+    }
 }

@@ -54,6 +54,35 @@ public class LeaveAdminService {
                         .reversed())
                 .collect(Collectors.toList());
     }
+    
+    /**
+     * Fetches leave requests that are NOT in "Pending" status.
+     * This method fetches leave requests that are approved, rejected, etc.
+     * 
+     * @return List of EmployeeLeaveDTO with employee and leave details.
+     */
+    public List<EmployeeLeaveDTO> getNonPendingEmployeeLeaveDetails() {
+
+        // 1) Fetch employees safely (ensure not null)
+        List<EmployeeDTO> employees = Optional.ofNullable(userServiceClient.getMyEmployees())
+                .orElse(Collections.emptyList());
+
+        // 2) Map employees by employeeId (duplicate-safe)
+        Map<String, EmployeeDTO> employeeMap = employees.stream()
+                .collect(Collectors.toMap(EmployeeDTO::getEmployeeId, Function.identity(), (a, b) -> a));
+
+        // 3) Fetch leave requests that are not pending (using not equal to "PENDING")
+        List<LeaveRequest> nonPendingLeaves = leaveRequestRepository.findByStatusNot(PENDING);
+
+        // 4) Combine leave data and employee data into DTO, sort by latest first
+        return nonPendingLeaves.stream()
+                .map(leave -> mapToEmployeeLeaveDTO(leave, employeeMap))
+                .sorted(Comparator
+                        .comparing(EmployeeLeaveDTO::getStartDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .reversed())
+                .collect(Collectors.toList());
+    }
+
 
     /**
      * Maps the LeaveRequest and Employee data to an EmployeeLeaveDTO.

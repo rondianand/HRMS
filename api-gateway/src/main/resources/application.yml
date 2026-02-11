@@ -67,10 +67,6 @@ spring:
           uri: lb://audit-service
           predicates:
             - Path=/api/audit-log/**
-  security:
-    user:
-      name: chandrabose
-      password: chandra@143
 
         # NOTIFICATION SERVICE
         - id: notification-service

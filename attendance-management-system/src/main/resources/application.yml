@@ -16,6 +16,10 @@ spring:
       ddl-auto: update
     show-sql: true
     open-in-view: false
+  security:
+    user:
+      name: chandrabose
+      password: chandra@143
 
 eureka:
   instance:

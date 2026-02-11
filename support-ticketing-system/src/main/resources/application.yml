@@ -4,7 +4,6 @@ server:
 spring:
   application:
     name: support-ticketing-system
-
   datasource:
     url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
     username: root
@@ -21,6 +20,10 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 10MB
+  security:
+    user:
+      name: chandrabose
+      password: chandra@143
 
 file:
   upload-dir: /path/to/upload/directory

@@ -58,6 +58,10 @@ spring:
           uri: lb://audit-service
           predicates:
             - Path=/api/audit-log/**
+  security:
+    user:
+      name: chandrabose
+      password: chandra@143
 
 jwt:
   secret: my-super-secret-key-which-is-at-least-32-bytes-long

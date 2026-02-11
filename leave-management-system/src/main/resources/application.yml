@@ -4,7 +4,6 @@ server:
 spring:
   application:
     name: leave-management-system
-
   datasource:
     url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
     username: root
@@ -16,7 +15,10 @@ spring:
       ddl-auto: update
     show-sql: true
     open-in-view: false
-
+  security:
+    user:
+      name: chandrabose
+      password: chandra@143
 eureka:
   client:
     service-url:

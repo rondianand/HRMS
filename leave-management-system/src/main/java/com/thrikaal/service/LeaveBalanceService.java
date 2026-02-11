@@ -63,15 +63,15 @@ public class LeaveBalanceService {
 
 		for (EmployeeDTO employee : employees) {
 			try {
-				// Generate or update leave balance for an employee
+				/** Generate or update leave balance for an employee */
 				generateLeaveBalance(employee.getEmployeeId(), employee.getDateOfJoining());
 
-				// Audit success case
+				/** Audit success case */
 				logAudit(employee.getEmployeeId(), "CREATE", "LEAVE_BALANCE_GENERATION",
 						"Leave balance generated successfully", "Scheduled accrual completed");
 
 			} catch (Exception ex) {
-				// Audit failure case without interrupting the batch
+				/** Audit failure case without interrupting the batch */
 				logAudit(employee.getEmployeeId(), "ERROR", "LEAVE_BALANCE_GENERATION_FAILED", ex.getMessage(),
 						"Accrual failed");
 			}
@@ -91,13 +91,13 @@ public class LeaveBalanceService {
 
 		LocalDate today = LocalDate.now();
 
-		// Fetch existing balance or create a new one for first-time employees
+		/** Fetch existing balance or create a new one for first-time employees */
 		EmployeeLeaveBalance balance = repository.findByEmployeeId(employeeId)
 				.orElseGet(() -> new EmployeeLeaveBalance(employeeId, 0, 0, dateOfJoining));
 
 		// ---------- CASUAL LEAVE CALCULATION ----------
 
-		// Start accrual from last accrued date or date of joining
+		/** Start accrual from last accrued date or date of joining */
 		LocalDate casualFrom = balance.getLastCasualAccruedDate() != null ? balance.getLastCasualAccruedDate()
 				: dateOfJoining;
 
@@ -111,7 +111,7 @@ public class LeaveBalanceService {
 
 		// ---------- SICK LEAVE CALCULATION ----------
 
-		// Start accrual from last accrued date or date of joining
+		/** Start accrual from last accrued date or date of joining */
 		LocalDate sickFrom = balance.getLastSickAccruedDate() != null ? balance.getLastSickAccruedDate()
 				: dateOfJoining;
 
@@ -123,7 +123,7 @@ public class LeaveBalanceService {
 			balance.setLastSickAccruedDate(sickFrom.plusDays((long) newSickLeaves * SICK_ACCRUAL_DAYS));
 		}
 
-		// Persist updated leave balance
+		/** Persist updated leave balance */
 		repository.save(balance);
 	}
 
@@ -158,8 +158,10 @@ public class LeaveBalanceService {
 
 			auditFeignClient.logAudit(audit);
 		} catch (Exception ignored) {
-			// Intentionally ignored to prevent audit failures
-			// from affecting main application flow
+			/**
+			 * Intentionally ignored to prevent audit failures from affecting main
+			 * application flow
+			 */
 		}
 	}
 

@@ -72,14 +72,14 @@ public class LeaveRequestService {
 			throw new IllegalArgumentException("Start date and end date are required");
 		}
 
-		// Calculate leave duration (inclusive of start and end date)
+		/** Calculate leave duration (inclusive of start and end date) */
 		long duration = ChronoUnit.DAYS.between(leaveRequestDTO.getStartDate(), leaveRequestDTO.getEndDate()) + 1;
 
 		if (duration <= 0) {
 			throw new IllegalArgumentException("End date must be after or equal to start date");
 		}
 
-		// Prevent overlapping leave requests for the same employee
+		/** Prevent overlapping leave requests for the same employee */
 		boolean exists = leaveRequestRepository.existsByEmployeeIdAndDateOverlap(employeeId,
 				leaveRequestDTO.getStartDate(), leaveRequestDTO.getEndDate());
 
@@ -87,14 +87,14 @@ public class LeaveRequestService {
 			throw new IllegalArgumentException("You already have a leave request overlapping with these dates");
 		}
 
-		// Check if employee has sufficient leave balance
+		/** Check if employee has sufficient leave balance */
 		String balanceStatus = checkLeaveBalance(employeeId, leaveRequestDTO.getCategory(), duration);
 
 		if (!"Sufficient balance".equals(balanceStatus)) {
 			return balanceStatus;
 		}
 
-		// Build and persist leave request entity
+		/** Build and persist leave request entity */
 		LeaveRequest leaveRequest = new LeaveRequest();
 		leaveRequest.setEmployeeId(employeeId);
 		leaveRequest.setCategory(leaveRequestDTO.getCategory());
@@ -105,17 +105,17 @@ public class LeaveRequestService {
 		leaveRequest.setStatus("Pending");
 		leaveRequest.setDuration(duration + " Days");
 
-		// Store attachment only if provided
+		/** Store attachment only if provided */
 		if (attachment != null && !attachment.isEmpty()) {
 			leaveRequest.setAttachment(attachment.getBytes());
 		}
 
 		leaveRequestRepository.save(leaveRequest);
 
-		// Deduct leave balance after successful submission
+		/** Deduct leave balance after successful submission */
 		deductLeaveBalance(employeeId, leaveRequestDTO.getCategory(), duration);
 
-		// Audit logging (non-blocking)
+		/** Audit logging (non-blocking) */
 		try {
 			CurrentUser currentUser = CurrentUser.getCurrentUser();
 			AuditRequest audit = AuditRequest.builder().user(employeeId).role(currentUser.getRole()).level("CREATE")
@@ -127,7 +127,7 @@ public class LeaveRequestService {
 
 			auditFeignClient.logAudit(audit);
 		} catch (Exception e) {
-			// Audit failures should never block business flow
+			/** Audit failures should never block business flow */
 			log.warn("Audit logging failed for applyForLeave: {}", e.getMessage());
 		}
 
@@ -147,7 +147,7 @@ public class LeaveRequestService {
 				? leaveRequestRepository.findByEmployeeIdAndStatusIgnoreCase(employeeId, status.trim())
 				: leaveRequestRepository.findByEmployeeId(employeeId);
 
-		// Audit read operation
+		/** Audit read operation */
 		try {
 			AuditRequest audit = AuditRequest.builder().user(employeeId).role(currentUser.getRole()).level("READ")
 					.action("FETCH_LEAVE_REQUESTS").module("LEAVE").entity("LeaveRequest").entityId("ALL")
@@ -160,7 +160,7 @@ public class LeaveRequestService {
 			log.warn("Audit logging failed for getLeaveRequestsForUser: {}", e.getMessage());
 		}
 
-		// Convert entity list to response DTOs
+		/** Convert entity list to response DTOs */
 		return leaveRequests
 				.stream().map(lr -> new LeaveResponseDTO(lr.getCategory(), lr.getReason(), lr.getDuration(),
 						lr.getStartDate(), lr.getEndDate(), lr.getAppliedDate(), lr.getStatus()))
@@ -181,11 +181,11 @@ public class LeaveRequestService {
 			return "Leave request not found!";
 		}
 
-		// Restore leave balance if rejected
+		/** Restore leave balance if rejected */
 		if ("REJECTED".equalsIgnoreCase(status)) {
 			restoreLeaveBalance(leaveRequest.getEmployeeId(), leaveRequest.getCategory(), leaveRequest.getDuration());
 		}
-		// deduct leaves
+		/** deduct leaves */
 		if ("PENDING".equalsIgnoreCase(status)) {
 			String duration = leaveRequest.getDuration();
 			int leaveDuration = Integer.parseInt(duration.replaceAll("[^0-9]", ""));
@@ -195,7 +195,7 @@ public class LeaveRequestService {
 		leaveRequest.setStatus(status);
 		leaveRequestRepository.save(leaveRequest);
 
-		// Audit admin update
+		/** Audit admin update */
 		try {
 			CurrentUser currentUser = CurrentUser.getCurrentUser();
 			AuditRequest audit = AuditRequest.builder().user(currentUser.getEmployeeId()).role(currentUser.getRole())
@@ -271,7 +271,7 @@ public class LeaveRequestService {
 
 		boolean isSickLeave = isSickLeave(leaveType);
 
-		// Useful for production debugging
+		/** Useful for production debugging */
 		log.info("Deducting balance: employeeId={}, leaveType='{}', isSickLeave={}, duration={}", employeeId, leaveType,
 				isSickLeave, duration);
 

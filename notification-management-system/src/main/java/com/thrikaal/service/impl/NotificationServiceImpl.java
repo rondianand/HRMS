@@ -1,31 +1,281 @@
 package com.thrikaal.service.impl;
 
-import java.time.LocalDateTime;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 
-import com.thrikaal.dto.NotificationDTO;
+import com.thrikaal.dto.NotificationRequestDTO;
+import com.thrikaal.dto.NotificationResponseDTO;
+import com.thrikaal.dto.NotificationUserStatusDTO;
+import com.thrikaal.dto.UserDTO;
 import com.thrikaal.entity.Notification;
-import com.thrikaal.repository.NotificationRepository;
+import com.thrikaal.entity.NotificationLog;
+import com.thrikaal.enums.TargetSelection;
+import com.thrikaal.exception.InvalidNotificationTargetException;
+import com.thrikaal.exception.NotificationNotFoundException;
+import com.thrikaal.feign.UserServiceClient;
+import com.thrikaal.repo.NotificationLogRepository;
+import com.thrikaal.repo.NotificationRepository;
+import com.thrikaal.service.NotificationService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
-//@RequiredArgsConstructor
-public class NotificationServiceImpl {
+@RequiredArgsConstructor
+@Slf4j
+public class NotificationServiceImpl implements NotificationService {
 
-	@Autowired
-	private NotificationRepository notificationRepository;
+    private final NotificationRepository notificationRepository;
+    private final NotificationLogRepository notificationLogRepository;
+    private final UserServiceClient userServiceClient;
 
-	// Method to generate and save the notification
-	public NotificationDTO saveNotification(String employeeId, String message) {
-		Notification notification = new Notification(employeeId, message, LocalDateTime.now());
-		notificationRepository.save(notification);
 
-		NotificationDTO notificationDTO = new NotificationDTO();
-		notificationDTO.setEmployeeId(employeeId);
-		notificationDTO.setMessage(message);
-		notificationDTO.setTimestamp(notification.getTimestamp());
+    @Transactional
+    @Override
+    public void createNotification(NotificationRequestDTO request, String createdBy) {
 
-		return notificationDTO;
-	}
+        validateTargetSelection(request);
+
+        // 1. Save master notification
+        Notification notification = notificationRepository.save(
+                Notification.builder()
+                        .title(request.getTitle())
+                        .message(request.getMessage())
+                        .createdBy(createdBy)
+                        .priority(request.getPriority())          // NORMAL / HIGH / URGENT
+                        .targetSelection(request.getTargetSelection()) // GLOBAL / STAFF / TARGET
+                        .active(true)
+                        .createdAt(LocalDateTime.now())
+                        .targetEmployeeIds(request.getEmployeeIds())
+                        .build()
+        );
+
+        // 2. Resolve users (🔥 your method)
+        List<UserDTO> users = resolveTargetUsers(request);
+
+        // 3. Create user-wise notification logs
+        for (UserDTO user : users) {
+
+            notificationLogRepository.save(
+                    NotificationLog.builder()
+                            .notificationId(notification.getId())
+                            .employeeId(user.getEmployeeId())
+                            .readStatus(false)   // 👈 required field
+                            .createdAt(LocalDateTime.now())
+                            .build()
+            );
+        }
+    }
+
+
+    @Override
+    public ResponseEntity<NotificationResponseDTO> getNotificationById(Long id) {
+
+        Notification notification = notificationRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Notification not found"));
+
+        NotificationResponseDTO dto = mapToResponse(notification);
+
+        return ResponseEntity.ok(dto);
+    }
+
+    // =====================================================
+    // READ ALL
+    // =====================================================
+    @Override
+    public List<NotificationResponseDTO> getAllNotifications() {
+
+        log.debug("Fetching all notifications");
+
+        List<Notification> notifications =
+                notificationRepository.findAllByOrderByCreatedAtDesc();
+
+        log.info("Fetched {} notifications", notifications.size());
+
+        return notifications.stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    // =====================================================
+    // UPDATE
+    // =====================================================
+    @Transactional
+    @Override
+    public ResponseEntity<String> updateNotification(
+            Long notificationId,
+            NotificationRequestDTO request,
+            String updatedBy
+    ) {
+
+        log.info("Updating notification | id={}, updatedBy={}", notificationId, updatedBy);
+
+        validateTargetSelection(request);
+
+
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> {
+                    log.warn("Notification not found for update | id={}", notificationId);
+                    return new NotificationNotFoundException(
+                            "Notification not found: " + notificationId);
+                });
+
+        notification.setTitle(request.getTitle());
+        notification.setMessage(request.getMessage());
+        notification.setPriority(request.getPriority());
+        notification.setTargetSelection(request.getTargetSelection());
+        notification.setTargetEmployeeIds(request.getEmployeeIds());
+        notification.setCreatedBy(updatedBy);
+
+        notificationRepository.save(notification);
+
+        log.info("Notification updated | id={}", notificationId);
+
+        notificationLogRepository.deleteByNotificationId(notificationId);
+        log.debug("Old notification logs deleted | notificationId={}", notificationId);
+
+        List<UserDTO> users = resolveTargetUsers(request);
+
+        users.forEach(user ->
+                notificationLogRepository.save(
+                        NotificationLog.builder()
+                                .notificationId(notificationId)
+                                .employeeId(user.getEmployeeId())
+                                .readStatus(false)
+                                .createdAt(LocalDateTime.now())
+                                .build()
+                )
+        );
+
+        log.info("New notification logs created | notificationId={}, userCount={}",
+                notificationId, users.size());
+
+        return ResponseEntity.ok("Notification updated successfully");
+    }
+
+
+    // =====================================================
+    // DELETE
+    // =====================================================
+    @Transactional
+    @Override
+    public ResponseEntity<String> deleteNotification(Long notificationId) {
+
+        log.warn("Deleting notification | id={}", notificationId);
+
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> {
+                    log.warn("Notification not found for delete | id={}", notificationId);
+                    return new NotificationNotFoundException(
+                            "Notification not found: " + notificationId);
+                });
+
+        notificationLogRepository.deleteByNotificationId(notificationId);
+        notificationRepository.delete(notification);
+
+        log.info("Notification deleted | id={}", notificationId);
+
+        return ResponseEntity.ok("Notification deleted successfully");
+    }
+
+    // =====================================================
+    // USER STATUS
+    // =====================================================
+    @Override
+    public ResponseEntity<List<NotificationUserStatusDTO>> getNotificationUserStatus(
+            Long notificationId
+    ) {
+
+        log.debug("Fetching notification user status | id={}", notificationId);
+
+        List<NotificationLog> logs =
+                notificationLogRepository.findByNotificationId(notificationId);
+
+        List<NotificationUserStatusDTO> response = logs.stream()
+                .map(log -> {
+                    NotificationUserStatusDTO dto = new NotificationUserStatusDTO();
+                    dto.setEmployeeId(log.getEmployeeId());
+                    dto.setReadStatus(log.isReadStatus());
+                    return dto;
+                })
+                .toList();
+
+        log.info("User status fetched | notificationId={}, count={}",
+                notificationId, response.size());
+
+        return ResponseEntity.ok(response);
+    }
+
+
+
+    private NotificationResponseDTO mapToResponse(Notification notification) {
+
+        NotificationResponseDTO dto = new NotificationResponseDTO();
+
+        dto.setId(notification.getId());
+        dto.setTitle(notification.getTitle());
+        dto.setMessage(notification.getMessage());
+        dto.setPriority(notification.getPriority());
+        dto.setTargetSelection(notification.getTargetSelection());
+        dto.setActive(notification.isActive());
+        dto.setCreatedAt(notification.getCreatedAt());
+
+        // 🔥 derived value from second table
+        long employeeCount =
+                notificationLogRepository.countByNotificationId(notification.getId());
+
+        dto.setEmployeeCount(employeeCount);
+
+        return dto;
+    }
+
+    private void validateTargetSelection(NotificationRequestDTO request) {
+
+        if (request.getTargetSelection() == TargetSelection.TARGET) {
+
+            if (request.getEmployeeIds() == null || request.getEmployeeIds().isEmpty()) {
+                throw new InvalidNotificationTargetException(
+                        "Employee IDs are required when target selection is TARGET"
+                );
+            }
+        }
+    }
+
+    // =====================================================
+    // TARGET USER RESOLUTION
+    // =====================================================
+
+    private List<UserDTO> resolveTargetUsers(NotificationRequestDTO request) {
+
+        log.debug("Resolving target users | targetSelection={}",
+                request.getTargetSelection());
+
+        switch (request.getTargetSelection()) {
+
+            case GLOBAL:
+                return userServiceClient.getEmployees(null, null);
+
+            case TARGET:
+                if (request.getEmployeeIds() == null ||
+                        request.getEmployeeIds().isEmpty()) {
+                    throw new InvalidNotificationTargetException(
+                            "Employee IDs required for TARGET selection");
+                }
+                return userServiceClient.getEmployees(request.getEmployeeIds(), null);
+
+            default:
+                log.error("Invalid target selection: {}", request.getTargetSelection());
+                throw new InvalidNotificationTargetException(
+                        "Invalid target selection");
+        }
+    }
+
+
+
+
+
 }

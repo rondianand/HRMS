@@ -1,0 +1,17 @@
+package com.thrikaal.repo;
+import com.thrikaal.entity.Team;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface TeamRepository extends JpaRepository<Team, UUID> {
+
+//	
+//	 Optional<Team> findByNameIgnoreCase(String name); 
+//	 List<Team> findByDepartmentAndActiveTrue(String department); 
+	// List<Team> findByActiveTrue();
+	 
+}

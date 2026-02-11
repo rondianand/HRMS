@@ -34,5 +34,7 @@ public interface UserService {
 
 	List<UserResponseDTO> getEmployees(List<String> employeeIds, List<String> departments);
 
-	// Boolean existsByEmployeeId(String employeeId);
+	List<String> getAllDepartments();
+	
+	List<DepartmentEmployeeCountDTO> getDepartmentWiseEmployeeCount();
 }

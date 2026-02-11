@@ -2,6 +2,7 @@ package com.attendance_service.ServiceImpl;
 
 import com.attendance_service.DTOs.AdminEmployeeAttendanceDTO;
 import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
+import com.attendance_service.DTOs.AttendanceDTO;
 import com.attendance_service.DTOs.AttendanceResponseDTO;
 import com.attendance_service.DTOs.AuditRequest;
 import com.attendance_service.DTOs.UserResponse;
@@ -282,6 +283,26 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 		return result.stream().sorted(Comparator.comparing(AttendanceResponseDTO::getDate).reversed()).toList();
 	}
+	
+	
+
+    public List<AttendanceDTO> getAttendancePercentage() {
+
+        return repository.findAll().stream()
+            .collect(Collectors.groupingBy(Attendance::getEmployeeId))
+            .entrySet().stream()
+            .map(entry -> {
+                long total = entry.getValue().size();
+                long present = entry.getValue().stream()
+                        .filter(a -> a.getStatus().equals("PRESENT"))
+                        .count();
+
+                AttendanceDTO dto = new AttendanceDTO();
+                dto.setEmployeeId(entry.getKey());
+                dto.setAttendancePercentage((present * 100.0) / total);
+                return dto;
+            }).toList();
+    }
 
 	@Override
 	@Transactional(readOnly = true)

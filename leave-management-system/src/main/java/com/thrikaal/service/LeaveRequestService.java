@@ -310,4 +310,24 @@ public class LeaveRequestService {
 			return null;
 		return input.length() <= maxLength ? input : input.substring(0, maxLength);
 	}
+	
+	 /**
+     * Delete a LeaveRequest by its ID
+     *
+     * @param leaveId the ID of the leave request to delete
+     * @return a success or failure message
+     */
+    @Transactional
+    public String deleteLeaveRequest(Long leaveId) {
+
+        // Check if the LeaveRequest exists before deleting
+        if (!leaveRequestRepository.existsById(leaveId)) {
+            return "Leave Request not found!";
+        }
+
+        // Delete the LeaveRequest
+        leaveRequestRepository.deleteByLeaveId(leaveId);
+        
+        return "Leave Request deleted successfully!";
+    }
 }

@@ -154,4 +154,17 @@ public class LeaveRequestController {
     	List<EmployeeLeaveDTO> nonPendingLeaves = leaveAdminService.getNonPendingEmployeeLeaveDetails();
     	return nonPendingLeaves;
     }
+    
+    /**
+     * DELETE /api/leave-requests/{leaveId}
+     * Delete a leave request by its ID
+     */
+    @DeleteMapping("delete/{leaveId}")
+    public ResponseEntity<String> deleteLeaveRequest(@PathVariable Long leaveId) {
+        String response = leaveRequestService.deleteLeaveRequest(leaveId);
+        if (response.equals("Leave Request not found!")) {
+            return ResponseEntity.status(404).body(response);
+        }
+        return ResponseEntity.ok(response);
+    }
 }

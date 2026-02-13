@@ -18,6 +18,11 @@ import com.thrikaal.dto.LeaveRequestDTO;
 import com.thrikaal.dto.LeaveResponseDTO;
 import com.thrikaal.entity.EmployeeLeaveBalance;
 import com.thrikaal.entity.LeaveRequest;
+import com.thrikaal.exception.InsufficientLeaveBalanceException;
+import com.thrikaal.exception.LeaveDatesNotFoundException;
+import com.thrikaal.exception.LeaveDatesOverlapedException;
+import com.thrikaal.exception.LeaveEndDateException;
+import com.thrikaal.exception.LeaveRequestNotFoundException;
 import com.thrikaal.repo.EmployeeLeaveBalanceRepository;
 import com.thrikaal.repo.LeaveRequestRepository;
 
@@ -65,18 +70,18 @@ public class LeaveRequestService {
 			throws IOException {
 
 		if (leaveRequestDTO == null) {
-			throw new IllegalArgumentException("Leave request is required");
+			throw new LeaveRequestNotFoundException("Leave request is required");
 		}
 
 		if (leaveRequestDTO.getStartDate() == null || leaveRequestDTO.getEndDate() == null) {
-			throw new IllegalArgumentException("Start date and end date are required");
+			throw new LeaveDatesNotFoundException("Start date and end date are required");
 		}
 
 		/** Calculate leave duration (inclusive of start and end date) */
 		long duration = ChronoUnit.DAYS.between(leaveRequestDTO.getStartDate(), leaveRequestDTO.getEndDate()) + 1;
 
 		if (duration <= 0) {
-			throw new IllegalArgumentException("End date must be after or equal to start date");
+			throw new LeaveEndDateException("End date must be after or equal to start date");
 		}
 
 		/** Prevent overlapping leave requests for the same employee */
@@ -84,14 +89,14 @@ public class LeaveRequestService {
 				leaveRequestDTO.getStartDate(), leaveRequestDTO.getEndDate());
 
 		if (exists) {
-			throw new IllegalArgumentException("You already have a leave request overlapping with these dates");
+			throw new LeaveDatesOverlapedException("You already have a leave request overlapping with these dates");
 		}
 
 		/** Check if employee has sufficient leave balance */
 		String balanceStatus = checkLeaveBalance(employeeId, leaveRequestDTO.getCategory(), duration);
 
 		if (!"Sufficient balance".equals(balanceStatus)) {
-			return balanceStatus;
+			throw new InsufficientLeaveBalanceException(balanceStatus);
 		}
 
 		/** Build and persist leave request entity */
@@ -178,7 +183,7 @@ public class LeaveRequestService {
 		LeaveRequest leaveRequest = leaveRequestRepository.findById(leaveId).orElse(null);
 
 		if (leaveRequest == null) {
-			return "Leave request not found!";
+			throw new LeaveRequestNotFoundException("Leave request not found!");
 		}
 
 		/** Restore leave balance if rejected */
@@ -322,7 +327,7 @@ public class LeaveRequestService {
 
         // Check if the LeaveRequest exists before deleting
         if (!leaveRequestRepository.existsById(leaveId)) {
-            return "Leave Request not found!";
+            throw new LeaveRequestNotFoundException("Leave Request not found!");
         }
 
         // Delete the LeaveRequest

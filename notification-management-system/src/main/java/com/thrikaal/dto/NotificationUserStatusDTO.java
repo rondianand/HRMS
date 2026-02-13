@@ -7,6 +7,6 @@ import lombok.Setter;
 @Setter
 public class NotificationUserStatusDTO {
 
-    private String employeeId;
-    private boolean readStatus;
+	private String employeeId;
+	private boolean readStatus;
 }

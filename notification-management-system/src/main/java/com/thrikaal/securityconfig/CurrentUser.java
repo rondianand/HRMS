@@ -1,7 +1,5 @@
 package com.thrikaal.securityconfig;
 
-
-
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -47,6 +45,3 @@ public class CurrentUser {
 		throw new RuntimeException("No authenticated user found in context");
 	}
 }
-
-
-

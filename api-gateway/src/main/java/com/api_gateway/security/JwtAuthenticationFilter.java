@@ -91,8 +91,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 
 			// 7️⃣ Forward headers to downstream services
 			exchange = exchange.mutate()
-					.request(exchange.getRequest().mutate()
-							.header("email", email)
+					.request(exchange.getRequest().mutate().header("email", email)
 							.header("roles", String.join(",", roles)).header("employeeId", employeeId)
 							.header("department", department).build())
 					.build();
@@ -152,15 +151,56 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/tickets/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
-		
-		if (path.startsWith("/internal/**")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+
+		if (path.startsWith("/api/notifications/getAllNotifications")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
-		
-		if (path.startsWith("/internal/**")) {
+
+		if (path.startsWith("/api/notifications/") || path.startsWith("/api/notifications/users")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
+		if (path.startsWith("/api/events/getAllEvents")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
+		}
+		
+		if (path.startsWith("/api/events/my")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
+		}
+
+
+		if (path.startsWith("/api/events/")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
+
+		if (path.startsWith("/api/tasks/mytasks") || path.startsWith("/api/tasks/selftasks")
+				|| path.startsWith("/api/tasks/self") || path.startsWith("/api/tasks/reviews")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
+		}
+
+		if (path.startsWith("/api/tasks/") || path.startsWith("/api/tasks/tasks/")
+				|| path.startsWith("/api/tasks/allReviews/") || path.startsWith("/api/tasks/task/")
+				|| path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
+				|| path.startsWith("/api/tasks/summary")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
+
+		if (path.startsWith("/api/teams/myteams")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
+		}
+
+		if (path.startsWith("/api/teams/")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
+
+		if (path.startsWith("/api/documents/download") || path.startsWith("/api/documents/my")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
+		}
+
+		if (path.startsWith("/api/documents/upload") || path.startsWith("/api/documents/")
+				|| path.startsWith("/api/documents/status/")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
 
 		return true; // default allow
 	}

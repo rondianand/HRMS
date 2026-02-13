@@ -70,4 +70,7 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
     // Method to find leave requests that are NOT pending (approved, rejected, etc.), sorted by the latest first
     @Query("SELECT lr FROM LeaveRequest lr WHERE lr.status != 'PENDING' ORDER BY lr.startDate DESC")
     List<LeaveRequest> findByStatusNotPendingSorted();
+    
+ // Method to delete a LeaveRequest by its ID
+    void deleteByLeaveId(Long leaveId);
 }

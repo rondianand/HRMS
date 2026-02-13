@@ -45,6 +45,3 @@ public class CurrentUser {
 		throw new RuntimeException("No authenticated user found in context");
 	}
 }
-
-
-

@@ -74,4 +74,6 @@ public class Task extends AuditableEntity {
 
     @Column(name = "active", nullable = false)
     private boolean active = true;
+    
+    private String createdBy;
 }

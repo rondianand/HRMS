@@ -5,16 +5,19 @@ import lombok.*;
 
 @Entity
 @Table(name = "event_employees")
-@Getter @Setter
-@NoArgsConstructor @AllArgsConstructor @Builder
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class EventEmployee {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
 
-    private Long eventId;
-    private String employeeId; // STRING as you requested
-    private String email;
-    private String department;
+	private Long eventId;
+	private String employeeId;
+	private String email;
+	private String department;
 }

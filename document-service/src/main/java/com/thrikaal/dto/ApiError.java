@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 @Getter
 @AllArgsConstructor
 public class ApiError {
-    private int status;
-    private String message;
-    private LocalDateTime timestamp;
+	private int status;
+	private String message;
+	private LocalDateTime timestamp;
 }

@@ -9,7 +9,6 @@ import com.thrikaal.dto.TaskPerformanceDTO;
 
 @FeignClient(name = "task-service")
 public interface TaskClient {
-    @GetMapping("/api/tasks/summary")
-    List<TaskPerformanceDTO> getTaskPerformance();
+	@GetMapping("/api/tasks/summary")
+	List<TaskPerformanceDTO> getTaskPerformance();
 }
-

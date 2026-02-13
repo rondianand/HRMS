@@ -1,26 +1,36 @@
-package com.thrikaal.service;
+package com.thrikaal.service.impl;
 
 
+import com.thrikaal.client.NotificationClient;
 import com.thrikaal.dto.AddTaskReviewRequestDTO;
 import com.thrikaal.dto.CreateTaskRequestDTO;
+import com.thrikaal.dto.NotificationDto;
 import com.thrikaal.dto.SelfTaskDTO;
 import com.thrikaal.dto.TaskPerformanceDTO;
 import com.thrikaal.dto.TaskResponseDTO;
 import com.thrikaal.dto.TaskReviewResponseDTO;
 import com.thrikaal.dto.UpdateTaskRequestDTO;
+import com.thrikaal.entity.SelfTask;
 import com.thrikaal.entity.Task;
 import com.thrikaal.entity.TaskReview;
 import com.thrikaal.enums.AssigneeType;
 import com.thrikaal.enums.RatingValue;
 import com.thrikaal.enums.TaskStatus;
+import com.thrikaal.exception.DepartmentRequiredException;
+import com.thrikaal.exception.InvalidAssignmentException;
+import com.thrikaal.exception.TaskNotFoundException;
+import com.thrikaal.exception.TeamNotFoundException;
+import com.thrikaal.repo.SelfTaskRepository;
 import com.thrikaal.repo.TaskRepository;
 import com.thrikaal.repo.TaskReviewRepository;
 import com.thrikaal.repo.TeamRepository;
+import com.thrikaal.service.TaskService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -35,23 +45,25 @@ public class TaskServiceImpl implements TaskService {
     private final TaskRepository taskRepository;
     private final TeamRepository teamRepository;
     private final TaskReviewRepository taskReviewRepository;
+    private final NotificationClient notificationClient;
+    private final SelfTaskRepository selfTaskRepository;
 
     @Override
-    public TaskResponseDTO createTask(CreateTaskRequestDTO request) {
+    public TaskResponseDTO createTask(CreateTaskRequestDTO request,String createdBy) {
 
         // ---- Assignment validation ----
      
         if (request.getAssigneeType() == AssigneeType.TEAM) {
             if (request.getTeamId() == null)
-                throw new IllegalArgumentException("TeamId required");
+                throw new InvalidAssignmentException("TeamId is required for TEAM assignment");
 
             teamRepository.findById(request.getTeamId())
-                    .orElseThrow(() -> new IllegalArgumentException("Team not found"));
+                    .orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + request.getTeamId()));
         }
 
         if (request.getAssigneeType() == AssigneeType.DEPARTMENT) {
             if (request.getDepartment() == null)
-                throw new IllegalArgumentException("Department required");
+                throw new DepartmentRequiredException("DepartmentId is required for DEPARTMENT assignment");
         }
 
         OffsetDateTime now = OffsetDateTime.now();
@@ -66,12 +78,24 @@ public class TaskServiceImpl implements TaskService {
                 .assigneeDepartment(request.getDepartment())
                 .priority(request.getPriority())
                 .slaDueAt(slaDueAt)
+                .createdBy(createdBy)
                 .deadlineAt(request.getDeadlineAt())
                 .status(TaskStatus.PENDING)
                 .active(true)
                 .build();
 
         taskRepository.save(task);
+        
+        String title="Task Assigned "+request.getTitle();
+		
+		
+		NotificationDto dto=new NotificationDto();
+		dto.setCreatedBy(createdBy);
+		dto.setEmployeeId(request.getEmployeeId());
+		dto.setMessage(request.getDescription());
+		dto.setTitle(title);
+		notificationClient.createNotificationForServices(dto);
+        
         return mapToResponse(task);
     }
     
@@ -79,23 +103,26 @@ public class TaskServiceImpl implements TaskService {
     
     @Override
 	public TaskResponseDTO selfTask(@Valid SelfTaskDTO request, String employeeId) {
-    	 OffsetDateTime now = OffsetDateTime.now();
-         OffsetDateTime slaDueAt = now.plus(request.getPriority().getSlaDuration());
-
-         Task task = Task.builder()
+    	
+         SelfTask task = SelfTask.builder()
                  .title(request.getTitle())
                  .description(request.getDescription())
-                 .assigneeType(request.getAssigneeType())
-                 .assigneeEmployeeId(employeeId)
-                 .priority(request.getPriority())
-                 .slaDueAt(slaDueAt)
-                 .deadlineAt(request.getDeadlineAt())
-                 .status(TaskStatus.PENDING)
                  .active(true)
                  .build();
-
-         taskRepository.save(task);
-         return mapToResponse(task);
+         
+         selfTaskRepository.save(task);
+         
+         String title="Self Task Created "+request.getTitle();
+ 		
+ 		
+ 		NotificationDto dto=new NotificationDto();
+ 		dto.setCreatedBy(employeeId);
+ 		dto.setEmployeeId(employeeId);
+ 		dto.setMessage(request.getDescription());
+ 		dto.setTitle(title);
+ 		notificationClient.createNotificationForServices(dto);
+ 		
+         return mapToSelfResponse(task);
 	}
 
     @Override
@@ -103,39 +130,52 @@ public class TaskServiceImpl implements TaskService {
         return taskRepository.findByActiveTrueOrderByCreatedAtDesc()
                 .stream().map(this::mapToResponse).toList();
     }
+    
+    @Override
+    public List<TaskResponseDTO> getAllSelfTasks() {
+        return selfTaskRepository.findByActiveTrueOrderByCreatedAtDesc()
+                .stream().map(this::mapToSelfResponse).toList();
+    }
 
     @Override
     public TaskResponseDTO getTaskById(UUID taskId) {
         Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new IllegalArgumentException("Task not found"));
+                .orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + taskId));
         return mapToResponse(task);
     }
     
-    
-    
-
     @Override
     public void deleteTaskById(UUID taskId) {
         Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new IllegalArgumentException("Task not found"));
+                .orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + taskId));
         task.setActive(false);
         taskRepository.delete(task);
+        
+        String title="Task Deleted "+task.getTitle();
+		
+		NotificationDto dto=new NotificationDto();
+		dto.setCreatedBy(task.getCreatedBy());
+		dto.setEmployeeId(task.getAssigneeEmployeeId());
+		dto.setMessage(task.getDescription());
+		dto.setTitle(title);
+		
+		notificationClient.createNotificationForServices(dto);     
     }
     
     
     @Override
-    public TaskResponseDTO updateTask(UUID taskId, UpdateTaskRequestDTO request) {
+    public TaskResponseDTO updateTask(UUID taskId, UpdateTaskRequestDTO request,String createdBy) {
 
         Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new IllegalArgumentException("Task not found"));
+                .orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + taskId));
 
        
         if (request.getAssigneeType() == AssigneeType.TEAM) {
             if (request.getTeamId() == null)
-                throw new IllegalArgumentException("TeamId required");
+                throw new InvalidAssignmentException("TeamId is required for TEAM assignment");
 
             teamRepository.findById(request.getTeamId())
-                    .orElseThrow(() -> new IllegalArgumentException("Team not found"));
+                    .orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + request.getTeamId()));
 
             task.setAssigneeTeamId(request.getTeamId());
             task.setAssigneeEmployeeId(null);
@@ -144,7 +184,7 @@ public class TaskServiceImpl implements TaskService {
 
         if (request.getAssigneeType() == AssigneeType.DEPARTMENT) {
             if (request.getDepartment() == null)
-                throw new IllegalArgumentException("Department required");
+                throw new DepartmentRequiredException("DepartmentId is required for DEPARTMENT assignment");
 
             task.setAssigneeDepartment(request.getDepartment());
             task.setAssigneeEmployeeId(null);
@@ -170,6 +210,18 @@ public class TaskServiceImpl implements TaskService {
         }
 
         taskRepository.save(task);
+        
+        String title="Task Updated "+request.getTitle();
+ 		
+ 		
+ 		NotificationDto dto=new NotificationDto();
+ 		dto.setCreatedBy(createdBy);
+ 		dto.setEmployeeId(request.getEmployeeId());
+ 		dto.setMessage(request.getDescription());
+ 		dto.setTitle(title);
+ 		notificationClient.createNotificationForServices(dto);
+ 		
+ 		
         return mapToResponse(task);
     }
 
@@ -190,6 +242,13 @@ public class TaskServiceImpl implements TaskService {
                 .build();
     }
 
+    private TaskResponseDTO mapToSelfResponse(SelfTask task) {
+        return TaskResponseDTO.builder()
+                .taskId(task.getTaskId())
+                .title(task.getTitle())
+                .description(task.getDescription())
+                .build();
+    }
 
 
 	@Override
@@ -200,31 +259,11 @@ public class TaskServiceImpl implements TaskService {
 
 	    return tasks.stream()
 	            .map(this::mapToResponse)
-	            .toList();
+	            .toList()
+	            .reversed();
 	}
 	
-	
-//	public List<TaskPerformanceDTO> getPerformance() {
-//
-//        return taskRepository.findAll().stream()
-//            .collect(Collectors.groupingBy(Task::getAssigneeEmployeeId))
-//            .entrySet().stream()
-//            .map(entry -> {
-//                int total = entry.getValue().size();
-//                int completed = (int) entry.getValue().stream()
-//                        .filter(Task::isActive)
-//                        .count();
-//
-//                TaskPerformanceDTO dto = new TaskPerformanceDTO();
-//                dto.setEmployeeId(entry.getKey());
-//                dto.setCompletedTasks(completed);
-//                dto.setTotalTasks(total);
-//                dto.setKpiPercentage((completed * 100.0) / total);
-//                return dto;
-//            }).toList();
-//    }
-	
-	
+
 	@Override
 	public List<TaskPerformanceDTO> getPerformance() {
 
@@ -334,8 +373,22 @@ public class TaskServiceImpl implements TaskService {
  
         review.setRating(request.getRating());
         review.setComments(request.getComments());
+        
+        Task task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + taskId));
  
         TaskReview saved = taskReviewRepository.save(review);
+        
+        String title="Review From Admin "+task.getTitle();
+		
+		
+		NotificationDto dto=new NotificationDto();
+		dto.setCreatedBy(reviewerEmployeeId);
+		dto.setEmployeeId(request.getEmployeeId());
+		dto.setMessage(request.getComments());
+		dto.setTitle(title);
+		notificationClient.createNotificationForServices(dto);
+        
  
         return TaskReviewResponseDTO.builder()
                 .reviewId(saved.getReviewId())
@@ -412,6 +465,61 @@ public class TaskServiceImpl implements TaskService {
 	    return bottom5;
 	}
 
+	
+	
+	@Override
+	public List<TaskReviewResponseDTO> getReviewsByEmployeeId(String employeeId) {
 
+	    List<TaskReview> reviews = taskReviewRepository.findByEmployeeId(employeeId);
+
+	    if (reviews.isEmpty()) {
+	        return List.of();
+	    }
+
+	    return reviews.stream()
+	            .map(review -> TaskReviewResponseDTO.builder()
+	                    .reviewId(review.getReviewId())
+	                    .taskId(review.getTaskId())
+	                    .employeeId(review.getEmployeeId())
+	                    .rating(review.getRating())
+	                    .comments(review.getComments())
+	                    .reviewedBy(review.getReviewedBy())
+	                    .createdAt(review.getCreatedAt())
+	                    .updatedAt(review.getUpdatedAt())
+	                    .build()
+	            )
+	            .toList();
+	}
+
+
+	
+	@Override
+	public List<TaskReviewResponseDTO> getAllReviews() {
+
+	    List<TaskReview> reviews =
+	            taskReviewRepository.findAllByOrderByCreatedAtDesc();
+
+	    if (reviews.isEmpty()) {
+	        return List.of();
+	    }
+
+	    return reviews.stream()
+	            .map(this::mapToResponseDTO)
+	            .toList();
+	}
+
+	 
+	 private TaskReviewResponseDTO mapToResponseDTO(TaskReview taskReview) {
+	        return TaskReviewResponseDTO.builder()
+	                .comments(taskReview.getComments())
+	                .createdAt(taskReview.getCreatedAt())
+	                .employeeId(taskReview.getEmployeeId())
+	                .taskId(taskReview.getTaskId())
+	                .rating(taskReview.getRating())
+	                .reviewedBy(taskReview.getReviewedBy())
+	                .reviewId(taskReview.getReviewId())
+	                .updatedAt(taskReview.getUpdatedAt())
+	                .build();
+	    }
 	
 }

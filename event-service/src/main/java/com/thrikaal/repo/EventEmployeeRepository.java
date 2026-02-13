@@ -9,23 +9,22 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 
-public interface EventEmployeeRepository extends JpaRepository<EventEmployee,Long> {
-    void deleteByEventId(Long eventId);
+public interface EventEmployeeRepository extends JpaRepository<EventEmployee, Long> {
+	void deleteByEventId(Long eventId);
 
-    List<EventEmployee> findByEventId(Long id);
+	List<EventEmployee> findByEventId(Long id);
 
-    @Query("select e.employeeId from EventEmployee e where e.eventId = :eventId")
-    List<String> findEmployeeIdsByEventId(Long eventId);
+	@Query("select e.employeeId from EventEmployee e where e.eventId = :eventId")
+	List<String> findEmployeeIdsByEventId(Long eventId);
 
-    @Query("select distinct e.department from EventEmployee e where e.eventId = :eventId")
-    List<String> findDepartmentsByEventId(Long eventId);
-    // 1️⃣ Check if employee exists
-    boolean existsByEmployeeId(String employeeId);
+	@Query("select distinct e.department from EventEmployee e where e.eventId = :eventId")
+	List<String> findDepartmentsByEventId(Long eventId);
 
-    // 2️⃣ Fetch eventIds list
-    @Query("SELECT ee.eventId FROM EventEmployee ee WHERE ee.employeeId = :employeeId")
-    List<Long> findEventIdByEmployeeId(@Param("employeeId") String employeeId);
-    
-   
+	// 1️⃣ Check if employee exists
+	boolean existsByEmployeeId(String employeeId);
+
+	// 2️⃣ Fetch eventIds list
+	@Query("SELECT ee.eventId FROM EventEmployee ee WHERE ee.employeeId = :employeeId")
+	List<Long> findEventIdByEmployeeId(@Param("employeeId") String employeeId);
 
 }

@@ -9,7 +9,6 @@ import com.thrikaal.dto.AttendanceDTO;
 
 @FeignClient(name = "attendance-service")
 public interface AttendanceClient {
-    @GetMapping("/api/employee_attend/percentage")
-    List<AttendanceDTO> getAttendance();
+	@GetMapping("/api/employee_attend/percentage")
+	List<AttendanceDTO> getAttendance();
 }
-

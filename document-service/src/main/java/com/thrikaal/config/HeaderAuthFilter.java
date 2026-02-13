@@ -25,7 +25,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 			throws ServletException, IOException {
 
-		log.info("[support-ticket-SERVICE] {} {}", request.getMethod(), request.getRequestURI());
+		log.info("[DOCUMENT-SERVICE] {} {}", request.getMethod(), request.getRequestURI());
 
 		String email = request.getHeader("email");
 		String rolesHeader = request.getHeader("roles");
@@ -43,7 +43,7 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
 
 			SecurityContextHolder.getContext().setAuthentication(auth);
 
-			log.info("[ATTENDANCE-SERVICE] Authenticated email={}, employeeId={}, roles={}", email, employeeId,
+			log.info("[DOCUMENT-SERVICE] Authenticated email={}, employeeId={}, roles={}", email, employeeId,
 					rolesHeader);
 		}
 

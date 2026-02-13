@@ -7,8 +7,7 @@ import lombok.Data;
 @Data
 public class DocumentUpdateRequestDTO {
 
-    @NotNull
-    private String employeeId;   // optional – see security note below
-
-    private DocumentType documentType;
+	@NotNull
+	private String employeeId;
+	private DocumentType documentType;
 }

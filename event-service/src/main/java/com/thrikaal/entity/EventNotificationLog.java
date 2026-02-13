@@ -14,17 +14,17 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class EventNotificationLog {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
 
-    private Long eventNotificationId;
+	private Long eventNotificationId;
 
-    private String employeeId;
+	private String employeeId;
 
-    private boolean readStatus;   // 👈 REQUIRED FIELD
+	private boolean readStatus;
 
-    private LocalDateTime createdAt;
-    private Long eventId;
+	private LocalDateTime createdAt;
+	private Long eventId;
 
 }

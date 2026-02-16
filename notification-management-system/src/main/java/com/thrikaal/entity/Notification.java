@@ -36,13 +36,5 @@ public class Notification {
 	@Enumerated(EnumType.STRING)
 	private NotificationPriority priority;
 
-	/**
-	 * Used only when targetSelection = TARGET
-	 */
-	@ElementCollection
-	@CollectionTable(name = "notification_targets", joinColumns = @JoinColumn(name = "notification_id"))
-	@Column(name = "employee_id")
-	private List<String> targetEmployeeIds;
-
 	private String createdBy;
 }

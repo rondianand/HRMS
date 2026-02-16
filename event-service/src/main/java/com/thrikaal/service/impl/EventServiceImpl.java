@@ -5,23 +5,17 @@ import com.thrikaal.dto.AuditRequest;
 import com.thrikaal.dto.EmailRequestDTO;
 import com.thrikaal.dto.EmployeeNotificationResponseDTO;
 import com.thrikaal.dto.EventResponseDTO;
+import com.thrikaal.dto.NotificationTeamDto;
 import com.thrikaal.dto.UserDTO;
 import com.thrikaal.entity.Event;
-import com.thrikaal.entity.EventEmployee;
-import com.thrikaal.entity.EventNotification;
-import com.thrikaal.entity.EventNotificationLog;
 import com.thrikaal.entity.EventRecipient;
 import com.thrikaal.enums.EventStatus;
 import com.thrikaal.enums.MeetingType;
 import com.thrikaal.exception.*;
-import com.thrikaal.feign.AuditFeignClient;
+import com.thrikaal.feign.NotificationClient;
 import com.thrikaal.feign.UserServiceClient;
 import com.thrikaal.notify.EmailService;
 import com.thrikaal.notify.EventEmailTemplate;
-import com.thrikaal.notify.EventNotificationService;
-import com.thrikaal.repo.EventEmployeeRepository;
-import com.thrikaal.repo.EventNotificationLogRepository;
-import com.thrikaal.repo.EventNotificationRepository;
 import com.thrikaal.repo.EventRecepientRepository;
 import com.thrikaal.repo.EventRepository;
 import com.thrikaal.securityconfig.CurrentUser;
@@ -36,7 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -44,7 +40,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class EventServiceImpl implements EventService {
 
-	private final EventRepository eventRepository;
+   private final EventRepository eventRepository;
 	private final EmailService emailService;
 	private final UserServiceClient userServiceClient;
 	private final EventRecepientRepository eventRecepientRepository;

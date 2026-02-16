@@ -8,10 +8,15 @@ import java.util.UUID;
 
 public interface TeamService {
 
-    TeamResponseDTO createTeam(TeamRequestDTO request, String createdBy);
-    TeamResponseDTO updateTeam(UUID teamId, TeamRequestDTO request, String createdBy);
-    List<TeamResponseDTO> getTeamsList();
-    void deleteTeamById(UUID teamId, String createdBy);
+	TeamResponseDTO createTeam(TeamRequestDTO request, String createdBy);
+
+	TeamResponseDTO updateTeam(UUID teamId, TeamRequestDTO request, String string);
+
+	List<TeamResponseDTO> getTeamsList();
+
+	void deleteTeamById(UUID teamId, String createdBy);
+
 	TeamResponseDTO getTeamById(UUID teamId);
+
 	List<TeamResponseDTO> getMyTeams(String employeeId);
 }

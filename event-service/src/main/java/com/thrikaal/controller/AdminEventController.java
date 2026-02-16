@@ -22,9 +22,9 @@ import java.util.List;
 @Slf4j
 public class AdminEventController {
 
-	private final EventService eventService;
-
-	@PostMapping
+    private final EventService eventService;
+    
+@PostMapping("/create")
 	public ResponseEntity<String> createEvent(@Valid @RequestBody AdminEventRequestDTO request,
 			@AuthenticationPrincipal CurrentUser user) {
 
@@ -39,7 +39,7 @@ public class AdminEventController {
 		return ResponseEntity.ok("Event created & notifications sent");
 	}
 
-	@GetMapping
+	@GetMapping("/getAll")
 	public ResponseEntity<List<EventResponseDTO>> getAllEvents(@AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
 
@@ -52,7 +52,7 @@ public class AdminEventController {
 		return ResponseEntity.ok(list);
 	}
 
-	@GetMapping("/{eventId}")
+	@GetMapping("/getEvent/{eventId}")
 	public ResponseEntity<EventResponseDTO> getById(@PathVariable Long eventId,
 			@AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
@@ -62,7 +62,7 @@ public class AdminEventController {
 		return eventService.getEventById(eventId);
 	}
 
-	@PutMapping("/{eventId}")
+	@PutMapping("/update/{eventId}")
 	public ResponseEntity<String> update(@PathVariable Long eventId, @Valid @RequestBody AdminEventRequestDTO request,
 			@AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
@@ -73,28 +73,21 @@ public class AdminEventController {
 		return ResponseEntity.ok("Event Updated & notifications sent");
 	}
 
-	@DeleteMapping("/{eventId}")
+	@DeleteMapping("/deleteEvent/{eventId}")
 	public ResponseEntity<String> delete(@PathVariable Long eventId, @AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
 
 		log.warn("Delete event [{}] requested by [{}]", eventId, user.getEmployeeId());
 
-		eventService.deleteEvent(eventId);
+		eventService.deleteEvent(eventId,user.getEmployeeId());
 
 		return ResponseEntity.ok("Event Deleted & notifications sent");
 	}
+	
 
 	@GetMapping("/getAllEvents")
 	public List<EventResponseDTO> getMyEvents(@AuthenticationPrincipal CurrentUser user) {
 		return eventService.getMyEvents(user.getEmployeeId());
-	}
-
-	@GetMapping("/my")
-	public List<EmployeeNotificationResponseDTO> getMyNotifications(@AuthenticationPrincipal CurrentUser user) {
-
-		log.info("Fetching notifications for employee {}", user.getEmployeeId());
-
-		return eventService.getNotificationsByEmployeeId(user.getEmployeeId());
 	}
 
 	private void validateAuth(CurrentUser user) {
@@ -103,5 +96,4 @@ public class AdminEventController {
 			throw new UnauthorizedException("Authentication required");
 		}
 	}
-
 }

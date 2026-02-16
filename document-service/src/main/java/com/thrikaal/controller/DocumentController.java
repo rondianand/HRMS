@@ -25,7 +25,8 @@ public class DocumentController {
 
 	private final DocumentService documentService;
 
-	@PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+ 
+    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<DocumentResponseDTO> uploadDocument(@RequestPart("file") MultipartFile file,
 			@Valid @RequestPart("data") DocumentUploadRequestDTO data, @AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
@@ -53,6 +54,7 @@ public class DocumentController {
 		log.info("Documents fetched | employeeId={}, count={}", user.getEmployeeId(), docs.size());
 
 		return ResponseEntity.ok(docs);
+
 	}
 
 	@GetMapping("/get/{employeeId}/{documentId}")
@@ -83,9 +85,6 @@ public class DocumentController {
 				.body(dto.getFileData());
 	}
 
-
-
-	
 	@DeleteMapping("/delete/{employeeId}/{documentId}")
 	public ResponseEntity<Void> deleteDocument(@PathVariable String employeeId, @PathVariable Long documentId,
 			@AuthenticationPrincipal CurrentUser user) {

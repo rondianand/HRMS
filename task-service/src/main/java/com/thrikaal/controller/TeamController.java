@@ -21,52 +21,52 @@ import java.util.UUID;
 @Slf4j
 public class TeamController {
 
-    private final TeamService teamService;
+	 private final TeamService teamService;
 
-    @PostMapping
-    public TeamResponseDTO createTeam(@Valid @RequestBody TeamRequestDTO request,@AuthenticationPrincipal CurrentUser user) {
-        validateAuth(user);
-    	return teamService.createTeam(request,user.getEmployeeId());
-    }
+	    @PostMapping("/create")
+	    public TeamResponseDTO createTeam(@Valid @RequestBody TeamRequestDTO request,@AuthenticationPrincipal CurrentUser user) {
+	        validateAuth(user);
+	    	return teamService.createTeam(request,user.getEmployeeId());
+	    }
 
-    @PutMapping("/{teamId}")
-    public TeamResponseDTO updateTeam(
-            @PathVariable UUID teamId,
-            @Valid @RequestBody TeamRequestDTO request,
-            @AuthenticationPrincipal CurrentUser user
-    ) {
-    	  validateAuth(user);
-        return teamService.updateTeam(teamId, request,user.getEmployeeId());
-    }
+	    @PutMapping("/update/{teamId}")
+	    public TeamResponseDTO updateTeam(
+	            @PathVariable UUID teamId,
+	            @Valid @RequestBody TeamRequestDTO request,
+	            @AuthenticationPrincipal CurrentUser user
+	    ) {
+	    	  validateAuth(user);
+	        return teamService.updateTeam(teamId, request,user.getEmployeeId());
+	    }
 
-    @GetMapping
-    public List<TeamResponseDTO> getTeamsList() {
-        return teamService.getTeamsList();
-    }
-    
-    
-    @GetMapping("/{teamId}")
-    public TeamResponseDTO getTeamById(@PathVariable UUID teamId) {
-        return teamService.getTeamById(teamId);
-    }
+	    @GetMapping("/getTeams")
+	    public List<TeamResponseDTO> getTeamsList() {
+	        return teamService.getTeamsList();
+	    }
+	    
+	    
+	    @GetMapping("/get/{teamId}")
+	    public TeamResponseDTO getTeamById(@PathVariable UUID teamId) {
+	        return teamService.getTeamById(teamId);
+	    }
 
 
-    @DeleteMapping("/{teamId}")
-    public void deleteTeam(@PathVariable UUID teamId,@AuthenticationPrincipal CurrentUser user) {
-    	  validateAuth(user);
-        teamService.deleteTeamById(teamId,user.getEmployeeId());
-    }
-    
-    
-    @GetMapping("/myteams")
-    public List<TeamResponseDTO> getMyTeams(@AuthenticationPrincipal CurrentUser user) {
-        return teamService.getMyTeams(user.getEmployeeId());
-    }
-    
-    private void validateAuth(CurrentUser user) {
-        if (user == null || user.getEmployeeId() == null) {
-            log.error("Unauthorized access attempt");
-            throw new UnauthorizedException("Authentication required");
-        }
-    }
+	    @DeleteMapping("/delete/{teamId}")
+	    public void deleteTeam(@PathVariable UUID teamId,@AuthenticationPrincipal CurrentUser user) {
+	    	  validateAuth(user);
+	        teamService.deleteTeamById(teamId,user.getEmployeeId());
+	    }
+	    
+	    
+	    @GetMapping("/myteams")
+	    public List<TeamResponseDTO> getMyTeams(@AuthenticationPrincipal CurrentUser user) {
+	        return teamService.getMyTeams(user.getEmployeeId());
+	    }
+	    
+	    private void validateAuth(CurrentUser user) {
+	        if (user == null || user.getEmployeeId() == null) {
+	            log.error("Unauthorized access attempt");
+	            throw new UnauthorizedException("Authentication required");
+	        }
+	    }
 }

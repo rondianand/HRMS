@@ -30,7 +30,7 @@ public class TaskController {
     private final TaskService taskService;
 
    
-    @PostMapping
+    @PostMapping("/create")
     public TaskResponseDTO createTask(@Valid @RequestBody CreateTaskRequestDTO request,
     		@AuthenticationPrincipal CurrentUser user) {
     	validateAuth(user);
@@ -47,7 +47,7 @@ public class TaskController {
     
     
    
-    @PutMapping("/{taskId}")
+    @PutMapping("/update/{taskId}")
     public TaskResponseDTO updateTask(
             @PathVariable UUID taskId,
             @Valid @RequestBody UpdateTaskRequestDTO request,
@@ -58,12 +58,12 @@ public class TaskController {
     }
 
 
-    @GetMapping
+    @GetMapping("/getAll")
     public List<TaskResponseDTO> getAllTasks() {
         return taskService.getAllTasks();
     }
 
-    @GetMapping("/{taskId}")
+    @GetMapping("/get/{taskId}")
     public TaskResponseDTO getTaskById(@PathVariable UUID taskId) {
         return taskService.getTaskById(taskId);
     }
@@ -84,7 +84,7 @@ public class TaskController {
         return taskService.getAllSelfTasks();
     }
 
-    @DeleteMapping("/{taskId}")
+    @DeleteMapping("/delete/{taskId}")
     public void deleteTask(@PathVariable UUID taskId) {
         taskService.deleteTaskById(taskId);
     }
@@ -116,7 +116,7 @@ public class TaskController {
     
     
    
-    @PostMapping("/tasks/{taskId}")
+    @PostMapping("/review/{taskId}")
     public TaskReviewResponseDTO addReviewForTask(
             @PathVariable UUID taskId,
             @AuthenticationPrincipal CurrentUser user,

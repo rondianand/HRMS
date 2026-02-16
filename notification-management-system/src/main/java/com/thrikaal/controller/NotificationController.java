@@ -26,7 +26,8 @@ public class NotificationController {
 
 	private final NotificationService notificationService;
 
-	@PostMapping
+
+	@PostMapping("/create")
 	public ResponseEntity<String> createNotification(@Valid @RequestBody NotificationRequestDTO request,
 			@AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
@@ -40,7 +41,7 @@ public class NotificationController {
 		return ResponseEntity.ok("Notification created successfully");
 	}
 
-	@GetMapping("/{id}")
+	@GetMapping("/get/{id}")
 	public ResponseEntity<NotificationResponseDTO> getById(@PathVariable Long id,
 			@AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
@@ -50,7 +51,7 @@ public class NotificationController {
 		return notificationService.getNotificationById(id);
 	}
 
-	@GetMapping
+	@GetMapping("/getAll")
 	public ResponseEntity<List<NotificationResponseDTO>> getAll(@AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
 
@@ -63,12 +64,12 @@ public class NotificationController {
 		return ResponseEntity.ok(list);
 	}
 
-	@GetMapping("/getAllNotifications")
+	@GetMapping("/getMyNotifications")
 	public List<NotificationResponseDTO> getMyNotifications(@AuthenticationPrincipal CurrentUser user) {
 		return notificationService.getMyNotifications(user.getEmployeeId());
 	}
 
-	@PutMapping("/{id}")
+	@PutMapping("/update/{id}")
 	public ResponseEntity<String> update(@PathVariable Long id, @Valid @RequestBody NotificationRequestDTO request,
 			@AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
@@ -78,7 +79,7 @@ public class NotificationController {
 		return notificationService.updateNotification(id, request, user.getEmployeeId());
 	}
 
-	@DeleteMapping("/{id}")
+	@DeleteMapping("/delete/{id}")
 	public ResponseEntity<String> delete(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
 
@@ -117,5 +118,4 @@ public class NotificationController {
 			throw new UnauthorizedException("Authentication required");
 		}
 	}
-	
 }

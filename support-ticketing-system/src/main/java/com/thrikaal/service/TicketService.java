@@ -15,7 +15,9 @@ import com.thrikaal.SecurityConfig.CurrentUser;
 import com.thrikaal.dto.RecordDTO;
 import com.thrikaal.dto.TicketDTO;
 import com.thrikaal.dto.AuditRequest;
+import com.thrikaal.dto.NotificationDto;
 import com.thrikaal.dto.feignclient.AuditFeignClient;
+import com.thrikaal.dto.feignclient.NotificationClient;
 import com.thrikaal.dto.feignclient.UserClient;
 import com.thrikaal.entity.Attachment;
 import com.thrikaal.entity.Ticket;
@@ -31,6 +33,9 @@ import jakarta.transaction.Transactional;
  */
 @Service
 public class TicketService {
+	
+	@Autowired
+	private NotificationClient notificationClient;
 
 	@Autowired
 	private TicketRepository ticketRepository;
@@ -128,6 +133,7 @@ public class TicketService {
 		return new TicketDTO(savedTicket.getTicketId(), savedTicket.getCategory(), savedTicket.getType(),
 				savedTicket.getSubject(), savedTicket.getIssueDetails(), savedTicket.getPriority(),
 				savedTicket.getEmployeeId(), null);
+		
 	}
 
 	// ================== UPDATE STATUS ==================
@@ -147,8 +153,16 @@ public class TicketService {
 
 			logAudit("UPDATE_STATUS", "Updated ticketId=" + ticketId + " to status=" + status, "Ticket", ticketId);
 
+			NotificationDto dto=new NotificationDto();
+			
+			dto.setEmployeeId(existed.getEmployeeId());
+			dto.setMessage(existed.getIssueDetails());
+			dto.setTitle("Ticket Status Updated For: "+existed.getStatus()+"/n "+existed.getSubject());
+			
+			notificationClient.createNotificationForServices(dto);
+			
 			return "status updated successfully";
-
+			
 		} else {
 			throw new RuntimeException("ticket with this ticket id " + ticketId + " is not present");
 		}

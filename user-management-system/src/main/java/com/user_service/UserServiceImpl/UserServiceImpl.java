@@ -76,329 +76,158 @@ public class UserServiceImpl implements UserService {
 	private final TerminatedEmployeeRepository terminatedEmployeeRepository;
 
 	// ========================= REGISTER =========================
-
 	@Override
-
 	@Transactional
-
 	public UserResponseDTO register(UserRegisterRequestDTO request, MultipartFile image) {
 
-		// 🔐 Authenticated creator EMAIL from JWT
-
+		// Authenticated creator EMAIL from JWT
 		String creatorEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 
 		log.info("Authenticated creator email: {}", creatorEmail);
 
 		User creator = userRepository.findByEmail(creatorEmail)
-
 				.orElseThrow(() -> new UserNotFoundException("Creator not found with email: " + creatorEmail));
 
 		String creatorRole = creator.getRole().getName();
-
 		String targetRole = request.getRole().toUpperCase();
 
 		log.info("CreatorRole={}, TargetRole={}", creatorRole, targetRole);
 
 		// 🔐 Role-based creation rules
-
 		if ("ADMIN".equalsIgnoreCase(creatorRole)) {
-
 			if (!List.of("HR", "EMPLOYEE", "MANAGER").contains(targetRole)) {
-
 				throw new AuthenticationServiceException("ADMIN can create only HR or MANAGER");
-
 			}
-
 		} else {
-
 			throw new AuthenticationServiceException("Permission denied");
-
 		}
 
 		// 🔁 Uniqueness checks
-
 		if (userRepository.existsByEmail(request.getEmail())) {
-
 			throw new EmailAlreadyExistsException(request.getEmail());
-
 		}
 
 		if (userRepository.existsByEmployeeId(request.getEmployeeId())) {
-
 			throw new EmployeeIdAlreadyExistsException(request.getEmployeeId());
-
 		}
 
 		// 🔐 Role fetch or create
-
 		Role role = roleRepository.findByName(targetRole).orElseGet(() -> {
-
 			Role r = new Role();
-
 			r.setName(targetRole);
-
 			return roleRepository.save(r);
-
 		});
 
 		// 👤 Create user
-
 		User user = new User();
-
 		user.setEmail(request.getEmail());
-
 		user.setFirstName(request.getFirstName());
-
 		user.setLastName(request.getLastName());
-
 		user.setPassword(passwordEncoder.encode(request.getPassword()));
-
 		user.setRole(role);
-
 		user.setEmployeeId(request.getEmployeeId());
-
 		user.setPhoneNumber(request.getPhoneNumber());
-
 		user.setDepartment(request.getDepartment());
-
 		user.setUserType(request.getUserType());
-
 		user.setActive(true);
-
 		user.setDesignation(request.getDesignation());
-
 		user.setDateOfJoining(request.getDateOfJoining());
-
 		user.setDateOfBirth(request.getDateOfBirth());
-
 		user.setCreatedBy(creator);
-
 		user.setUsername(request.getUsername() != null ? request.getUsername()
-
 				: request.getFirstName() + " " + request.getLastName());
-
 		// ✅ Save profile image
-
 		if (image != null && !image.isEmpty()) {
-
 			try {
-
 				if (image.getSize() > 2 * 1024 * 1024) {
-
 					throw new RuntimeException("Image size must be less than 2MB");
-
 				}
-
 				user.setProfileImage(image.getBytes());
-
 			} catch (Exception e) {
-
 				throw new RuntimeException("Image upload failed");
-
 			}
-
 		}
 
 		if ("HR".equalsIgnoreCase(creatorRole)) {
-
 			user.setHr(creator);
-
 		}
 
 		user.setCreatedAt(LocalDateTime.now());
-
 		user.setUpdatedAt(LocalDateTime.now());
-
 		user.setAddress(request.getAddress());
-
 		User savedUser = userRepository.save(user);
-
 		log.info("User created: {} with role {}", savedUser.getEmail(), savedUser.getRole().getName());
 
 		// 🧾 AUDIT: USER CREATED
-
 		auditFeignClient.logAudit(
-
-				AuditRequest.builder()
-
-						.level("CREATE")
-
-						.user(creator.getEmployeeId())
-
-						.role(creator.getRole().getName())
-
-						.action("CREATE_USER")
-
-						.message("User created with employeeId " + savedUser.getEmployeeId())
-
-						.module("USER")
-
-						.entity("User")
-
-						.entityId(savedUser.getEmployeeId())
-
-						.serviceName("user-service")
-
-						.details("{\"role\":\"" + savedUser.getRole().getName() + "\"}")
-
-						.build()
-
-		);
-
+				AuditRequest.builder().level("CREATE").user(creator.getEmployeeId()).role(creator.getRole().getName())
+						.action("CREATE_USER").message("User created with employeeId " + savedUser.getEmployeeId())
+						.module("USER").entity("User").entityId(savedUser.getEmployeeId()).serviceName("user-service")
+						.details("{\"role\":\"" + savedUser.getRole().getName() + "\"}").build());
 		return userMapper.toResponse(savedUser);
-
 	}
 
 	// ========================= LOGIN =========================
-
 	@Override
-
 	public LoginResponseDTO login(LoginRequestDTO request) {
-
 		log.info("Login attempt started for email={}", request.getEmail());
-
-		// 1️⃣ Authenticate credentials (Spring Security)
-
+		// 1️) Authenticate credentials (Spring Security)
 		try {
-
-			authenticationManager.authenticate(
-
-					new UsernamePasswordAuthenticationToken(
-
-							request.getEmail(), // EMAIL as username
-
-							request.getPassword()
-
-					)
-
-			);
-
+			authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(request.getEmail(), // EMAIL as
+																											// username
+					request.getPassword()));
 			log.info("Authentication successful for email={}", request.getEmail());
 
 		} catch (BadCredentialsException ex) {
-
 			log.warn("Authentication failed: Bad credentials for email={}", request.getEmail());
-
 			throw new InvalidCredentialsException(null);
-
 		} catch (DisabledException ex) {
-
 			log.warn("Authentication failed: Account disabled for email={}", request.getEmail());
-
 			throw new AccountDisabledException(request.getEmail());
-
 		} catch (LockedException ex) {
-
 			log.warn("Authentication failed: Account locked for email={}", request.getEmail());
-
 			throw new AccountLockedException("Account locked: " + request.getEmail());
-
 		}
 
-		// 2️⃣ Fetch user from DB
-
-		User user = userRepository.findByEmail(request.getEmail())
-
-				.orElseThrow(() -> {
-
-					log.error("User not found in database: email={}", request.getEmail());
-
-					return new UserNotFoundException("User not found");
-
-				});
-
+		// 2️) Fetch user from DB
+		User user = userRepository.findByEmail(request.getEmail()).orElseThrow(() -> {
+			log.error("User not found in database: email={}", request.getEmail());
+			return new UserNotFoundException("User not found");
+		});
 		log.info("User found: email={}, employeeId={}", user.getEmail(), user.getEmployeeId());
 
-		// 3️⃣ Business rule: active user only
-
+		// 3️) Business rule: active user only
 		if (!user.isActive()) {
-
 			throw new RuntimeException("Your account has been terminated. Contact Admin.");
-
 		}
 
-		// 4️⃣ Generate JWT tokens
-
-		String accessToken = jwtUtil.generateAccessToken(
-
-				user.getEmail(),
-
-				List.of(user.getRole().getName()),
-
-				user.getDepartment(),
-
-				user.getEmployeeId()
-
-		);
-
+		// 4️) Generate JWT tokens
+		String accessToken = jwtUtil.generateAccessToken(user.getEmail(), List.of(user.getRole().getName()),
+				user.getDepartment(), user.getEmployeeId());
 		log.info("Access token generated for email={} with employeeId={}",
 
 				user.getEmail(), user.getEmployeeId());
-
 		String refreshToken = jwtUtil.generateRefreshToken(user.getEmail());
-
 		log.info("Refresh token generated for email={}", user.getEmail());
 
-		// 5️⃣ 🔍 AUDIT LOG (NON-BLOCKING, SAFE)
-
+		// 5️) 🔍 AUDIT LOG (NON-BLOCKING, SAFE)
 		try {
-
-			auditFeignClient.logAudit(
-
-					AuditRequest.builder()
-
-							.level("LOGIN")
-
-							.user(user.getEmployeeId())
-
-							.role(user.getRole().getName())
-
-							.action("LOGIN_SUCCESS")
-
-							.message("User logged in successfully")
-
-							.module("AUTH")
-
-							.entity("User")
-
-							.entityId(user.getEmployeeId())
-
-							.serviceName("user-service")
-
-							.details("{\"email\":\"" + user.getEmail() + "\"}")
-
-							.build()
-
-			);
-
+			auditFeignClient.logAudit(AuditRequest.builder().level("LOGIN").user(user.getEmployeeId())
+					.role(user.getRole().getName()).action("LOGIN_SUCCESS").message("User logged in successfully")
+					.module("AUTH").entity("User").entityId(user.getEmployeeId()).serviceName("user-service")
+					.details("{\"email\":\"" + user.getEmail() + "\"}").build());
 		} catch (Exception ex) {
-
 			// 🚨 NEVER break login because of audit
-
 			log.warn("Audit service unavailable. Skipping audit log. Reason={}", ex.getMessage());
-
 		}
 
-		// 6️⃣ Return response
+		// 6️) Return response
+		LoginResponseDTO responseDTO = new LoginResponseDTO(accessToken, refreshToken, user.getEmail(),
+				user.getRole().getName());
 
-		LoginResponseDTO responseDTO = new LoginResponseDTO(
-
-				accessToken,
-
-				refreshToken,
-
-				user.getEmail(),
-
-				user.getRole().getName()
-
-		);
-
-		log.info("Login successful for email={}, role={}",
-
-				user.getEmail(), user.getRole().getName());
+		log.info("Login successful for email={}, role={}", user.getEmail(), user.getRole().getName());
 
 		return responseDTO;
-
 	}
 	// ========================= FIND =========================
 
@@ -479,17 +308,17 @@ public class UserServiceImpl implements UserService {
 
 		User user = findByEmployeeId(employeeId);
 
-		// 1️⃣ Validate current password
+		// 1️) Validate current password
 		if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
 			throw new InvalidCredentialsException("Current password incorrect");
 		}
 
-		// 2️⃣ Prevent reuse
+		// 2️) Prevent reuse
 		if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
 			throw new InvalidCredentialsException("New password cannot be same");
 		}
 
-		// 3️⃣ Update
+		// 3️) Update
 		user.setPassword(passwordEncoder.encode(request.getNewPassword()));
 		user.setUpdatedAt(LocalDateTime.now());
 
@@ -515,29 +344,25 @@ public class UserServiceImpl implements UserService {
 	public List<EmployeeDTO> findByActiveTrue() {
 		List<User> allEmployees = userRepository.findByActiveTrue();
 
-		List<EmployeeDTO> employeeDTOList = allEmployees.stream()
-				.map(user -> new EmployeeDTO(user.getEmployeeId(), user.getDateOfJoining(), user.getDepartment(),user.getFirstName(),user.getLastName(),user.getProfileImage()))
+		List<EmployeeDTO> employeeDTOList = allEmployees
+				.stream().map(user -> new EmployeeDTO(user.getEmployeeId(), user.getDateOfJoining(),
+						user.getDepartment(), user.getFirstName(), user.getLastName(), user.getProfileImage()))
 				.collect(Collectors.toList());
 
 		return employeeDTOList;
 	}
-	 
-	 @Override
-	 public List<String> getAllDepartments() {
-	     // Returns distinct department names, sorted, no null/blank
-	     return userRepository.findDistinctDepartments()
-	             .stream()
-	             .filter(d -> d != null && !d.trim().isEmpty())
-	             .map(String::trim)
-	             .distinct()
-	             .sorted()
-	             .toList();
-	 }
-	  
-	 @Override
-	    public List<DepartmentEmployeeCountDTO> getDepartmentWiseEmployeeCount() {
-	        return userRepository.getDepartmentWiseEmployeeCount();
-	    }
+
+	@Override
+	public List<String> getAllDepartments() {
+		// Returns distinct department names, sorted, no null/blank
+		return userRepository.findDistinctDepartments().stream().filter(d -> d != null && !d.trim().isEmpty())
+				.map(String::trim).distinct().sorted().toList();
+	}
+
+	@Override
+	public List<DepartmentEmployeeCountDTO> getDepartmentWiseEmployeeCount() {
+		return userRepository.getDepartmentWiseEmployeeCount();
+	}
 
 	@Override
 	public List<UserResponseDTO> getEmployees(List<String> employeeIds, List<String> departments) {
@@ -585,7 +410,7 @@ public class UserServiceImpl implements UserService {
 	@Override
 	@Transactional
 	public void terminateEmployee(String employeeId, String reason) {
-		// 1️⃣ Get logged-in admin
+		// 1️) Get logged-in admin
 		String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 		User admin = userRepository.findByEmail(adminEmail).orElseThrow(() -> new RuntimeException("Admin not found"));
 
@@ -593,32 +418,32 @@ public class UserServiceImpl implements UserService {
 			throw new RuntimeException("Only ADMIN can terminate employees");
 		}
 
-		// 2️⃣ Get employee
+		// 2️) Get employee
 		User employee = userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new RuntimeException("Employee not found"));
 
-		// 3️⃣ Check that employee was created by this admin
+		// 3️) Check that employee was created by this admin
 		if (!employee.getCreatedBy().getId().equals(admin.getId())) {
 			throw new RuntimeException("You can only terminate employees created by you");
 		}
 
-		// 4️⃣ Prevent terminating other admins
+		// 4️) Prevent terminating other admins
 		if ("ADMIN".equalsIgnoreCase(employee.getRole().getName())) {
 			throw new RuntimeException("Cannot terminate another admin");
 		}
 
-		// 5️⃣ Mark inactive
+		// 5️) Mark inactive
 		employee.setActive(false);
 		userRepository.save(employee);
 
-		// 6️⃣ Save to terminated table
+		// 6️) Save to terminated table
 		TerminatedEmployee terminated = new TerminatedEmployee();
 		terminated.setEmployeeId(employee.getEmployeeId());
 		terminated.setUsername(employee.getUsername());
 		terminated.setEmail(employee.getEmail());
 		terminated.setDepartment(employee.getDepartment());
 		terminated.setTerminatedBy(admin.getEmployeeId());
-		terminated.setTerminationReason(reason); // ✅ use parameter
+		terminated.setTerminationReason(reason);
 		terminated.setTerminatedAt(LocalDateTime.now());
 
 		terminatedEmployeeRepository.save(terminated);
@@ -647,7 +472,7 @@ public class UserServiceImpl implements UserService {
 		if (!user.isActive()) {
 			terminatedEmployeeRepository.findByEmployeeId(user.getEmployeeId()).ifPresent(term -> {
 				dto.setTerminatedAt(term.getTerminatedAt());
-				dto.setTerminationReason(term.getTerminationReason()); // ✅ from TerminatedEmployee
+				dto.setTerminationReason(term.getTerminationReason());
 			});
 		}
 
@@ -658,5 +483,43 @@ public class UserServiceImpl implements UserService {
 	@Transactional(readOnly = true)
 	public List<String> getActiveEmployeeIds() {
 		return userRepository.findActiveEmployeeIds();
+	}
+
+	@Override
+	public UserResponseDTO updateAdminProfileImage(String employeeId, MultipartFile image) {
+
+		User user = userRepository.findByEmployeeId(employeeId)
+				.orElseThrow(() -> new RuntimeException("User not found"));
+
+		if (!user.getRole().getName().equals("ADMIN")) {
+			throw new RuntimeException("Only admin can update profile image");
+		}
+
+		try {
+			user.setProfileImage(image.getBytes()); // if byte[]
+			// OR
+			// user.setImageUrl(savedPath);
+
+		} catch (Exception e) {
+			throw new RuntimeException("Failed to upload image");
+		}
+
+		userRepository.save(user);
+
+		return userMapper.toResponse(user);
+	}
+
+	@Override
+	public void removeAdminProfileImage(String employeeId) {
+
+		User user = userRepository.findByEmployeeId(employeeId)
+				.orElseThrow(() -> new RuntimeException("User not found"));
+
+		if (!user.getRole().getName().equals("ADMIN")) {
+			throw new RuntimeException("Only admin can remove profile image");
+		}
+
+		user.setProfileImage(null);
+		userRepository.save(user);
 	}
 }

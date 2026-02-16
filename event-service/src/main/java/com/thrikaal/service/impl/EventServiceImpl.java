@@ -1,6 +1,7 @@
 package com.thrikaal.service.impl;
 
 import com.thrikaal.dto.AdminEventRequestDTO;
+import com.thrikaal.dto.AuditRequest;
 import com.thrikaal.dto.EmailRequestDTO;
 import com.thrikaal.dto.EmployeeNotificationResponseDTO;
 import com.thrikaal.dto.EventResponseDTO;
@@ -12,6 +13,7 @@ import com.thrikaal.entity.EventNotificationLog;
 import com.thrikaal.enums.EventStatus;
 import com.thrikaal.enums.MeetingType;
 import com.thrikaal.exception.*;
+import com.thrikaal.feign.AuditFeignClient;
 import com.thrikaal.feign.UserServiceClient;
 import com.thrikaal.notify.EmailService;
 import com.thrikaal.notify.EventEmailTemplate;
@@ -20,6 +22,7 @@ import com.thrikaal.repo.EventEmployeeRepository;
 import com.thrikaal.repo.EventNotificationLogRepository;
 import com.thrikaal.repo.EventNotificationRepository;
 import com.thrikaal.repo.EventRepository;
+import com.thrikaal.securityconfig.CurrentUser;
 import com.thrikaal.service.EventService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,13 +45,20 @@ public class EventServiceImpl implements EventService {
 	private final EventEmployeeRepository eventEmployeeRepository;
 	private final EventNotificationService notificationService;
 	private final EmailService emailService;
+	private final AuditFeignClient auditFeignClient;
 	private final UserServiceClient userServiceClient;
 	private final EventNotificationRepository eventNotificationRepository;
 	private final EventNotificationLogRepository eventNotificationLogRepository;
 
-	// =====================================================
-	// CREATE EVENT
-	// =====================================================
+	CurrentUser user = CurrentUser.getCurrentUser();
+
+	String role = user.getAuthorities().stream().findFirst().map(a -> a.getAuthority()).orElse("UNKNOWN");
+
+	/**
+	 * =====================================================
+	 * CREATE EVENT
+	 * =====================================================
+	 */
 	@Async
 	@Transactional
 	@Override
@@ -68,18 +78,31 @@ public class EventServiceImpl implements EventService {
 
 		// 🔥 Calculate initial status
 		event.setStatus(calculateStatus(event));
-
+		
 		event = eventRepository.save(event);
 
 		log.info("Event [{}] created with id [{}]", event.getTitle(), event.getId());
 
 		notifyUsers(event, request, "New Event Created");
+		// ================= AUDIT =================
+		try {
+
+			auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(user.getEmployeeId()).role(role)
+					.action("CREATE_EVENT").message("Event created successfully").module("EVENT").entity("Event")
+					.entityId(String.valueOf(event.getId())).serviceName("event-service")
+					.details("{\"title\":\"" + event.getTitle() + "\"}").build());
+
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (CREATE_EVENT): {}", ex.getMessage());
+		}
 
 	}
 
-	// =====================================================
-	// UPDATE EVENT
-	// =====================================================
+	/**
+	 * =====================================================
+	 * UPDATE EVENT
+	 * =====================================================
+	 */
 	@Async
 	@Transactional
 	@Override
@@ -112,12 +135,25 @@ public class EventServiceImpl implements EventService {
 
 		// notify new users
 		notifyUsers(event, request, "Event Updated");
+		// ================= AUDIT =================
+		try {
+
+			auditFeignClient.logAudit(AuditRequest.builder().level("UPDATE").user(user.getEmployeeId()).role(role)
+					.action("UPDATE_EVENT").message("Event updated successfully").module("EVENT").entity("Event")
+					.entityId(String.valueOf(eventId)).serviceName("event-service")
+					.details("{\"title\":\"" + event.getTitle() + "\"}").build());
+
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (UPDATE_EVENT): {}", ex.getMessage());
+		}
 
 	}
 
-	// =====================================================
-	// DELETE EVENT
-	// =====================================================
+	/**
+	 * =====================================================
+	 * DELETE EVENT
+	 * =====================================================
+	 */
 	@Async
 	@Transactional
 	@Override
@@ -137,11 +173,24 @@ public class EventServiceImpl implements EventService {
 
 		log.info("Event [{}] deleted successfully", eventId);
 
+		// ================= AUDIT =================
+		try {
+
+			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(user.getEmployeeId()).role(role)
+					.action("DELETE_EVENT").message("Event deleted successfully").module("EVENT").entity("Event")
+					.entityId(String.valueOf(eventId)).serviceName("event-service").details("{}").build());
+
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (DELETE_EVENT): {}", ex.getMessage());
+		}
+
 	}
 
-	// =====================================================
-	// GET EVENT BY ID
-	// =====================================================
+    /**
+	 * =====================================================
+	 * GET EVENT BY ID
+	 * =====================================================
+	 */
 	@Override
 	public ResponseEntity<EventResponseDTO> getEventById(Long eventId) {
 
@@ -150,9 +199,11 @@ public class EventServiceImpl implements EventService {
 		return ResponseEntity.ok(mapToResponseDTO(event));
 	}
 
-	// =====================================================
-	// GET ALL EVENTS (LATEST FIRST)
-	// =====================================================
+	/**
+	 * =====================================================
+	 * GET ALL EVENTS (LATEST FIRST)
+	 * =====================================================
+	 */
 	@Override
 	public List<EventResponseDTO> getEvents() {
 
@@ -161,9 +212,11 @@ public class EventServiceImpl implements EventService {
 		return events.stream().map(this::mapToResponseDTO).collect(Collectors.toList());
 	}
 
-	// =====================================================
-	// STATUS CALCULATION
-	// =====================================================
+	/**
+	 * =====================================================
+	 * STATUS CALCULATION
+	 * =====================================================
+	 */
 	private EventStatus calculateStatus(Event event) {
 
 		if (event.getStartDate() == null || event.getEndDate() == null || event.getStartTime() == null
@@ -185,9 +238,11 @@ public class EventServiceImpl implements EventService {
 			return EventStatus.COMPLETED;
 	}
 
-	// =====================================================
-	// NOTIFY USERS (COMMON LOGIC)
-	// =====================================================
+	/**
+	 * =====================================================
+	 * NOTIFY USERS (COMMON LOGIC)
+	 * =====================================================
+	 */
 	private void notifyUsers(Event event, AdminEventRequestDTO request, String messagePrefix) {
 
 		log.info("Resolving users for event [{}]", event.getId());
@@ -270,10 +325,12 @@ public class EventServiceImpl implements EventService {
 
 		log.info("Event [{}] cancellation sent to [{}] users", event.getId(), users.size());
 	}
-
-	// =====================================================
-	// TARGET USERS
-	// =====================================================
+	
+	/**
+	 * =====================================================
+	 * TARGET USERS
+	 * =====================================================
+	 */
 	private List<UserDTO> resolveTargetUsers(AdminEventRequestDTO request) {
 
 		switch (request.getTargetType()) {
@@ -287,10 +344,12 @@ public class EventServiceImpl implements EventService {
 			throw new UserServiceException("Failed to fetch users from user-service");
 		}
 	}
-
-	// =====================================================
-	// VALIDATION
-	// =====================================================
+	
+	/**
+	 * =====================================================
+	 * VALIDATION
+	 * =====================================================
+	 */
 	private void validateEvent(AdminEventRequestDTO request) {
 
 		if (request.getStartDate().isAfter(request.getEndDate())) {
@@ -316,10 +375,12 @@ public class EventServiceImpl implements EventService {
 			throw new InvalidEventException("Location is required for physical meetings");
 		}
 	}
-
-	// =====================================================
-	// SCHEDULER TO UPDATE STATUS
-	// =====================================================
+	
+	/**
+	 * =====================================================
+	 * SCHEDULER TO UPDATE STATUS
+	 * =====================================================
+	 */
 	@Scheduled(fixedRate = 60000) // every 1 min
 	@Transactional
 	public void updateEventStatus() {
@@ -337,34 +398,6 @@ public class EventServiceImpl implements EventService {
 			}
 		}
 	}
-
-//    @Override
-//    public List<EventResponseDTO> getAllEventsByEmployeeId(String employeeId) {
-//
-//    	// 1️⃣ Check employee exists in mapping table
-//        if (!eventEmployeeRepository.existsByEmployeeId(employeeId)) {
-//            log.info("Employee {} has no events mapped", employeeId);
-//            return List.of();
-//        }
-//
-//        // 2️⃣ Get eventIds from event_employee
-//        List<Long> eventIds =
-//                eventEmployeeRepository.findEventIdByEmployeeId(employeeId);
-////
-////        if (eventIds.isEmpty()) {
-////            return List.of();
-////        }
-//
-//        // 3️⃣ Fetch events using eventIds
-//        List<Event> events =
-//                eventRepository.findByIdIn(eventIds);
-//
-//        // 4️⃣ Map to response
-//        return events.stream()
-//                .map(this::mapToResponseDTO)
-//                .toList();
-//    }
-//   
 
 	@Override
 	public List<EmployeeNotificationResponseDTO> getNotificationsByEmployeeId(String employeeId) {
@@ -388,10 +421,12 @@ public class EventServiceImpl implements EventService {
 		}).toList();
 
 	}
-
-	// =====================================================
-	// MAPPING HELPER
-	// =====================================================
+	
+	/**
+	 * =====================================================
+	 * MAPPING HELPER
+	 * =====================================================
+	 */
 	private EventResponseDTO mapToResponseDTO(Event event) {
 
 		if (event == null) {

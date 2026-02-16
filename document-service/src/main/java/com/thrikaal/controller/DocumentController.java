@@ -25,7 +25,7 @@ public class DocumentController {
 
 	private final DocumentService documentService;
 
-	// ✅ CREATE (UPLOAD)
+	// CREATE (UPLOAD)
 	@PreAuthorize("hasRole('ADMIN')")
 	@PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<DocumentResponseDTO> uploadDocument(@RequestPart("file") MultipartFile file,
@@ -42,7 +42,7 @@ public class DocumentController {
 		return ResponseEntity.ok(response);
 	}
 
-	// ✅ READ ALL
+	// READ ALL
 	@PreAuthorize("hasRole('ADMIN')")
 	@GetMapping("/{employeeId}")
 	public ResponseEntity<List<DocumentResponseDTO>> getDocuments(@PathVariable String employeeId,
@@ -57,7 +57,6 @@ public class DocumentController {
 		log.info("Documents fetched | employeeId={}, count={}", user.getEmployeeId(), docs.size());
 
 		return ResponseEntity.ok(docs);
-
 	}
 
 	// ✅ READ ONE
@@ -75,7 +74,7 @@ public class DocumentController {
 		return ResponseEntity.ok(dto);
 	}
 
-	// ✅ DOWNLOAD
+	// DOWNLOAD
 	@PreAuthorize("hasRole('ADMIN')")
 	@GetMapping("/download/{employeeId}/{documentId}")
 	public ResponseEntity<byte[]> downloadDocument(@PathVariable String employeeId, @PathVariable Long documentId,
@@ -92,7 +91,7 @@ public class DocumentController {
 				.body(dto.getFileData());
 	}
 
-	// ✅ UPDATE (Replace file or documentType)
+	// UPDATE (Replace file or documentType)
 	@PreAuthorize("hasRole('ADMIN')")
 	@PutMapping(value = "/{employeeId}/{documentId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<DocumentResponseDTO> updateDocument(@PathVariable Long documentId,
@@ -108,7 +107,7 @@ public class DocumentController {
 		return ResponseEntity.ok(response);
 	}
 
-	// ✅ DELETE
+	// DELETE
 	@PreAuthorize("hasRole('ADMIN')")
 	@DeleteMapping("/{employeeId}/{documentId}")
 	public ResponseEntity<Void> deleteDocument(@PathVariable String employeeId, @PathVariable Long documentId,
@@ -123,7 +122,7 @@ public class DocumentController {
 		return ResponseEntity.noContent().build();
 	}
 
-	// ✅ STATUS
+	// STATUS
 	@PreAuthorize("hasRole('ADMIN')")
 	@GetMapping("/status/{employeeId}")
 	public ResponseEntity<DocumentStatusResponseDTO> getStatus(@PathVariable String employeeId,

@@ -29,12 +29,16 @@ public interface UserService {
 	List<String> getActiveEmployeeIds();
 
 	void terminateEmployee(String employeeId, String reason);
-	
+
 	List<EmployeeDTO> findByActiveTrue();
 
 	List<UserResponseDTO> getEmployees(List<String> employeeIds, List<String> departments);
 
 	List<String> getAllDepartments();
-	
+
 	List<DepartmentEmployeeCountDTO> getDepartmentWiseEmployeeCount();
+
+	UserResponseDTO updateAdminProfileImage(String employeeId, MultipartFile image);
+
+	void removeAdminProfileImage(String employeeId);
 }

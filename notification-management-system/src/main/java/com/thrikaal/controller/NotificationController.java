@@ -24,16 +24,10 @@ public class NotificationController {
 
     private final NotificationService notificationService;
 
-    // =====================================================
-    // CREATE
-    // =====================================================
-    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
-    @PostMapping
-    public ResponseEntity<String> createNotification(
-            @Valid @RequestBody NotificationRequestDTO request,
-            @AuthenticationPrincipal CurrentUser user
-    ) {
-        validateAuth(user);
+	@PostMapping("/create")
+	public ResponseEntity<String> createNotification(@Valid @RequestBody NotificationRequestDTO request,
+			@AuthenticationPrincipal CurrentUser user) {
+		validateAuth(user);
 
         log.info("Create notification requested by [{}]", user.getEmployeeId());
 
@@ -44,31 +38,19 @@ public class NotificationController {
         return ResponseEntity.ok("Notification created successfully");
     }
 
-    // =====================================================
-    // READ BY ID
-    // =====================================================
-    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN','EMPLOYEE')")
-    @GetMapping("/{id}")
-    public ResponseEntity<NotificationResponseDTO> getById(
-            @PathVariable Long id,
-            @AuthenticationPrincipal CurrentUser user
-    ) {
-        validateAuth(user);
+	@GetMapping("/get/{id}")
+	public ResponseEntity<NotificationResponseDTO> getById(@PathVariable Long id,
+			@AuthenticationPrincipal CurrentUser user) {
+		validateAuth(user);
 
         log.info("Fetch notification [{}] requested by [{}]", id, user.getEmployeeId());
 
         return notificationService.getNotificationById(id);
     }
 
-    // =====================================================
-    // READ ALL
-    // =====================================================
-    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
-    @GetMapping
-    public ResponseEntity<List<NotificationResponseDTO>> getAll(
-            @AuthenticationPrincipal CurrentUser user
-    ) {
-        validateAuth(user);
+	@GetMapping("/getAll")
+	public ResponseEntity<List<NotificationResponseDTO>> getAll(@AuthenticationPrincipal CurrentUser user) {
+		validateAuth(user);
 
         log.info("Fetch all notifications requested by [{}]", user.getEmployeeId());
 
@@ -79,35 +61,23 @@ public class NotificationController {
         return ResponseEntity.ok(list);
     }
 
-    // =====================================================
-    // UPDATE
-    // =====================================================
-    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
-    @PutMapping("/{id}")
-    public ResponseEntity<String> update(
-            @PathVariable Long id,
-            @Valid @RequestBody NotificationRequestDTO request,
-            @AuthenticationPrincipal CurrentUser user
-    ) {
-        validateAuth(user);
+	@GetMapping("/getMyNotifications")
+	public List<NotificationResponseDTO> getMyNotifications(@AuthenticationPrincipal CurrentUser user) {
+		return notificationService.getMyNotifications(user.getEmployeeId());
+	}
 
-        log.info("Update notification [{}] requested by [{}]", id, user.getEmployeeId());
+	@PutMapping("/update/{id}")
+	public ResponseEntity<String> update(@PathVariable Long id, @Valid @RequestBody NotificationRequestDTO request,
+			@AuthenticationPrincipal CurrentUser user) {
+		validateAuth(user);
 
         return notificationService.updateNotification(id, request, user.getEmployeeId());
     }
 
-    // =====================================================
-    // DELETE
-    // =====================================================
-    @PreAuthorize("hasAnyRole('ADMIN','SUPERADMIN')")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<String> delete(
-            @PathVariable Long id,
-            @AuthenticationPrincipal CurrentUser user
-    ) {
-        validateAuth(user);
 
-        log.warn("Delete notification [{}] requested by [{}]", id, user.getEmployeeId());
+	@DeleteMapping("/delete/{id}")
+	public ResponseEntity<String> delete(@PathVariable Long id, @AuthenticationPrincipal CurrentUser user) {
+		validateAuth(user);
 
         return notificationService.deleteNotification(id);
     }

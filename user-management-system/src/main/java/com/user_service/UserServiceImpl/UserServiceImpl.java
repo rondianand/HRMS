@@ -549,7 +549,7 @@ public class UserServiceImpl implements UserService {
 		} else if (departments != null && !departments.isEmpty()) {
 			users = userRepository.findByDepartmentIn(departments);
 		} else {
-			users = userRepository.findAll();
+			users = userRepository.findByActiveTrue();
 		}
 
 		return users.stream().map(this::toResponseDTO).toList();

@@ -17,12 +17,13 @@ public class TeamController {
 
     private final TeamService teamService;
 
-    @PostMapping
-    public TeamResponseDTO createTeam(@Valid @RequestBody TeamRequestDTO request) {
-        return teamService.createTeam(request);
+    @PostMapping("/create")
+    public TeamResponseDTO createTeam(@Valid @RequestBody TeamRequestDTO request,@AuthenticationPrincipal CurrentUser user) {
+        validateAuth(user);
+    	return teamService.createTeam(request,user.getEmployeeId());
     }
 
-    @PutMapping("/{teamId}")
+    @PutMapping("/update/{teamId}")
     public TeamResponseDTO updateTeam(
             @PathVariable UUID teamId,
             @Valid @RequestBody TeamRequestDTO request
@@ -30,20 +31,34 @@ public class TeamController {
         return teamService.updateTeam(teamId, request);
     }
 
-    @GetMapping
+    @GetMapping("/getTeams")
     public List<TeamResponseDTO> getTeamsList() {
         return teamService.getTeamsList();
     }
     
     
-    @GetMapping("/{teamId}")
+    @GetMapping("/get/{teamId}")
     public TeamResponseDTO getTeamById(@PathVariable UUID teamId) {
         return teamService.getTeamById(teamId);
     }
 
 
-    @DeleteMapping("/{teamId}")
-    public void deleteTeam(@PathVariable UUID teamId) {
-        teamService.deleteTeamById(teamId);
+    @DeleteMapping("/delete/{teamId}")
+    public void deleteTeam(@PathVariable UUID teamId,@AuthenticationPrincipal CurrentUser user) {
+    	  validateAuth(user);
+        teamService.deleteTeamById(teamId,user.getEmployeeId());
+    }
+    
+    
+    @GetMapping("/myteams")
+    public List<TeamResponseDTO> getMyTeams(@AuthenticationPrincipal CurrentUser user) {
+        return teamService.getMyTeams(user.getEmployeeId());
+    }
+    
+    private void validateAuth(CurrentUser user) {
+        if (user == null || user.getEmployeeId() == null) {
+            log.error("Unauthorized access attempt");
+            throw new UnauthorizedException("Authentication required");
+        }
     }
 }

@@ -16,7 +16,7 @@ public interface EventService {
 
     void updateEvent(Long eventId, AdminEventRequestDTO request, String employeeId);
 
-    void deleteEvent(Long eventId);
+	void deleteEvent(Long eventId,String createdBy);
 
 	//List<EventResponseDTO> getAllEventsByEmployeeId(String employeeId);
     

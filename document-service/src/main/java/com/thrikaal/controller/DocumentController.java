@@ -31,8 +31,7 @@ public class DocumentController {
 
     private final DocumentService documentService;
 
-    // ✅ CREATE (UPLOAD)
-    @PreAuthorize("hasRole('ADMIN')")
+ 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentResponseDTO> uploadDocument(
             @RequestPart("file") MultipartFile file,
@@ -53,13 +52,11 @@ public class DocumentController {
 
         return ResponseEntity.ok(response);
     }
-
-    // ✅ READ ALL
-    @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/{employeeId}")
-    public ResponseEntity<List<DocumentResponseDTO>> getDocuments(
-           @PathVariable String employeeId,
-           @AuthenticationPrincipal CurrentUser user) {
+    
+    
+	@GetMapping("/getAll/{employeeId}")
+	public ResponseEntity<List<DocumentResponseDTO>> getDocuments(@PathVariable String employeeId,
+			@AuthenticationPrincipal CurrentUser user) {
 
         validateAuth(user);
 
@@ -74,14 +71,11 @@ public class DocumentController {
         return ResponseEntity.ok(docs);
 
     }
-
-    // ✅ READ ONE
-    @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/{employeeId}/{documentId}")
-    public ResponseEntity<DocumentGetResponseDTO> getDocument(
-            @PathVariable String employeeId,
-            @PathVariable Long documentId,
-            @AuthenticationPrincipal CurrentUser user) {
+	
+	
+	@GetMapping("/get/{employeeId}/{documentId}")
+	public ResponseEntity<DocumentGetResponseDTO> getDocument(@PathVariable String employeeId,
+			@PathVariable Long documentId, @AuthenticationPrincipal CurrentUser user) {
 
         log.debug("Get document API called | employeeId={}, documentId={}",
                 user.getEmployeeId(), documentId);
@@ -94,20 +88,16 @@ public class DocumentController {
 
         return ResponseEntity.ok(dto);
     }
-
-    // ✅ DOWNLOAD
-    @PreAuthorize("hasRole('ADMIN')")
-    @GetMapping("/download/{employeeId}/{documentId}")
-    public ResponseEntity<byte[]> downloadDocument(
-            @PathVariable String employeeId,
-            @PathVariable Long documentId,
-            @AuthenticationPrincipal CurrentUser user) {
+	
+	@GetMapping("/download/{documentId}")
+	public ResponseEntity<byte[]> downloadDocument(@PathVariable Long documentId,
+			@AuthenticationPrincipal CurrentUser user) {
 
         log.info("Download API called | employeeId={}, documentId={}",
                 user.getEmployeeId(), documentId);
 
         DocumentDownloadDTO dto =
-                documentService.downloadDocument(documentId, employeeId);
+                documentService.downloadDocument(documentId, user.getEmployeeId());
 
         log.info("Download ready | documentId={}, size={} bytes",
                 documentId, dto.getFileData().length);
@@ -119,8 +109,8 @@ public class DocumentController {
                 .body(dto.getFileData());
     }
 
-    // ✅ UPDATE (Replace file or documentType)
-    @PreAuthorize("hasRole('ADMIN')")
+
+ 
     @PutMapping(value = "/{employeeId}/{documentId}",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentResponseDTO> updateDocument(
@@ -143,13 +133,9 @@ public class DocumentController {
         return ResponseEntity.ok(response);
     }
 
-    // ✅ DELETE
-    @PreAuthorize("hasRole('ADMIN')")
-    @DeleteMapping("/{employeeId}/{documentId}")
-    public ResponseEntity<Void> deleteDocument(
-            @PathVariable String employeeId,
-            @PathVariable Long documentId,
-            @AuthenticationPrincipal CurrentUser user) {
+	@DeleteMapping("/delete/{employeeId}/{documentId}")
+	public ResponseEntity<Void> deleteDocument(@PathVariable String employeeId, @PathVariable Long documentId,
+			@AuthenticationPrincipal CurrentUser user) {
 
         log.warn("Delete API called | employeeId={}, documentId={}",
                 user.getEmployeeId(), documentId);
@@ -161,8 +147,7 @@ public class DocumentController {
         return ResponseEntity.noContent().build();
     }
 
-    // ✅ STATUS
-    @PreAuthorize("hasRole('ADMIN')")
+
     @GetMapping("/status/{employeeId}")
     public ResponseEntity<DocumentStatusResponseDTO> getStatus(
             @PathVariable String employeeId,
@@ -179,7 +164,7 @@ public class DocumentController {
         return ResponseEntity.ok(status);
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
+  
     @GetMapping("/status")
     public ResponseEntity<List<DocumentStatusResponseDTO>> getAllStatuses(
             @AuthenticationPrincipal CurrentUser user) {
@@ -194,7 +179,6 @@ public class DocumentController {
     
     
     
-    @PreAuthorize("hasRole('EMPLOYEE')")
     @GetMapping("/my")
     public ResponseEntity<List<DocumentResponseDTO>> getMyDocuments(
             @AuthenticationPrincipal CurrentUser user

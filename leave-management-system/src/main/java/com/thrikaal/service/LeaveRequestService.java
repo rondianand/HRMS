@@ -13,9 +13,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.thrikaal.SecurityConfig.CurrentUser;
 import com.thrikaal.client.AuditFeignClient;
+import com.thrikaal.client.NotificationClient;
 import com.thrikaal.dto.AuditRequest;
 import com.thrikaal.dto.LeaveRequestDTO;
 import com.thrikaal.dto.LeaveResponseDTO;
+import com.thrikaal.dto.NotificationDto;
 import com.thrikaal.entity.EmployeeLeaveBalance;
 import com.thrikaal.entity.LeaveRequest;
 import com.thrikaal.repo.EmployeeLeaveBalanceRepository;
@@ -37,6 +39,9 @@ public class LeaveRequestService {
 	/** Max lengths to safely store audit messages */
 	private static final int MESSAGE_MAX_LENGTH = 255;
 	private static final int DETAILS_MAX_LENGTH = 2000;
+	
+	@Autowired
+	private NotificationClient notificationClient;
 
 	/** Repository for leave request persistence */
 	@Autowired
@@ -111,6 +116,7 @@ public class LeaveRequestService {
 		}
 
 		leaveRequestRepository.save(leaveRequest);
+		
 
 		/** Deduct leave balance after successful submission */
 		deductLeaveBalance(employeeId, leaveRequestDTO.getCategory(), duration);
@@ -131,6 +137,13 @@ public class LeaveRequestService {
 			log.warn("Audit logging failed for applyForLeave: {}", e.getMessage());
 		}
 
+		NotificationDto dto=new NotificationDto();
+		
+		dto.setEmployeeId(leaveRequestDTO.getEmployeeId());
+		dto.setMessage(leaveRequestDTO.getReason());
+		dto.setTitle("Leave Applied For: "+leaveRequestDTO.getCategory());
+		
+		notificationClient.createNotificationForServices(dto);
 		return "Your Leave Request Sent Successfully";
 	}
 
@@ -209,6 +222,14 @@ public class LeaveRequestService {
 		} catch (Exception e) {
 			log.warn("Audit logging failed for updateLeaveStatus: {}", e.getMessage());
 		}
+		
+		NotificationDto dto=new NotificationDto();
+		
+		dto.setEmployeeId(leaveRequest.getEmployeeId());
+		dto.setMessage(leaveRequest.getReason());
+		dto.setTitle("Leave Status Updated For: "+leaveRequest.getCategory());
+		
+		notificationClient.createNotificationForServices(dto);
 
 		return "Leave request status updated successfully!";
 	}

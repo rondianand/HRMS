@@ -29,7 +29,7 @@ import lombok.extern.slf4j.Slf4j;
 public class PerformanceController {
 
 	
-    private final PerformanceService service;
+	private final PerformanceService service;
 
 	@GetMapping("/dashboard")
 	public ResponseEntity<PerformanceDashboardDTO> getDashboard(
@@ -46,15 +46,5 @@ public class PerformanceController {
 			throw new RuntimeException("Authentication required");
 		}
 	}
-
-    
-    
-    private void validateAuth(CurrentUser user) {
-        if (user == null || user.getEmployeeId() == null) {
-            log.error("Unauthorized access attempt");
-            throw new RuntimeException("Authentication required");
-        }
-    }
-    
     
 }

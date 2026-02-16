@@ -18,4 +18,7 @@ public interface NotificationRecipientRepository extends JpaRepository<Notificat
 	@Query("DELETE FROM NotificationRecipient nr WHERE nr.notification.id = :notificationId")
 	void deleteByNotificationId(@Param("notificationId") Long notificationId);
 
+	List<NotificationRecipient> findByNotificationId(Long notificationId);
+
+	long countByNotificationId(Long notificationId);
 }

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import com.thrikaal.entity.Event;
 import com.thrikaal.entity.EventRecipient;
 
 import feign.Param;
@@ -27,5 +28,9 @@ public interface EventRecepientRepository extends JpaRepository<EventRecipient, 
 		       """)
 		List<Object[]> findNotificationsByEmployeeId(@Param("employeeId") String employeeId);
 
+
+    List<EventRecipient> findByEventId(Long id);
+
+	void deleteAllByEvent(Event event);
 
 }

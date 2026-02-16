@@ -18,7 +18,9 @@ public interface EventService {
 
 	void deleteEvent(Long eventId,String createdBy);
 
-	//List<EventResponseDTO> getAllEventsByEmployeeId(String employeeId);
+	
     
     List<EmployeeNotificationResponseDTO> getNotificationsByEmployeeId(String employeeId);
+
+	List<EventResponseDTO> getMyEvents(String employeeId);
 }

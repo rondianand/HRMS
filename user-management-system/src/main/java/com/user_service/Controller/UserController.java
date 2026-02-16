@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -59,17 +60,15 @@ public class UserController {
 	public ResponseEntity<LoginResponseDTO> login(@RequestBody LoginRequestDTO request, HttpServletResponse response) {
 		LoginResponseDTO login = userService.login(request);
 		ResponseCookie accessCookie = ResponseCookie.from("ACCESS_TOKEN", login.getAccessToken()).httpOnly(true)
-				.secure(false) // ✅ localhost
-				.path("/").sameSite("Lax") // ✅ REQUIRED
-				.maxAge(15 * 60).build();
+				.secure(false).path("/").sameSite("Lax").maxAge(15 * 60).build();
 		ResponseCookie refreshCookie = ResponseCookie.from("REFRESH_TOKEN", login.getRefreshToken()).httpOnly(true)
 				.secure(false).path("/").sameSite("Lax").maxAge(7 * 24 * 60 * 60).build();
 		response.addHeader("Set-Cookie", accessCookie.toString());
 		response.addHeader("Set-Cookie", refreshCookie.toString());
 		return ResponseEntity.ok(login);
 	}
-	// ---------------- REFRESH ----------------
 
+	// ---------------- REFRESH ----------------
 	@PostMapping("/refresh")
 	public ResponseEntity<?> refresh(@CookieValue(name = "REFRESH_TOKEN", required = false) String refreshToken,
 			HttpServletResponse response) {
@@ -89,8 +88,8 @@ public class UserController {
 		response.addCookie(access);
 		return ResponseEntity.ok(Map.of("message", "Access token refreshed"));
 	}
-	// ---------------- CURRENT USER ----------------
 
+	// ---------------- CURRENT USER ----------------
 	@GetMapping("/me")
 	public ResponseEntity<UserResponseDTO> getCurrentUser() {
 		var auth = SecurityContextHolder.getContext().getAuthentication();
@@ -120,11 +119,10 @@ public class UserController {
 		if (auth == null || !auth.isAuthenticated()) {
 			throw new RuntimeException("Unauthorized");
 		}
-		return (String) auth.getDetails(); // ✅ employeeId
+		return (String) auth.getDetails();
 	}
 
 	// ✅ LOGOUT ENDPOINT
-
 	@PostMapping("/logout")
 	public ResponseEntity<?> logout(HttpServletResponse response) {
 		log.info("Logging out user");
@@ -132,17 +130,17 @@ public class UserController {
 		Cookie access = new Cookie("ACCESS_TOKEN", null);
 		access.setHttpOnly(true);
 		access.setPath("/");
-		access.setMaxAge(0); // Expire immediately
+		access.setMaxAge(0);
 		Cookie refresh = new Cookie("REFRESH_TOKEN", null);
 		refresh.setHttpOnly(true);
 		refresh.setPath("/");
-		refresh.setMaxAge(0); // Expire immediately
+		refresh.setMaxAge(0);
 		response.addCookie(access);
 		response.addCookie(refresh);
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
 	}
 
-//to fetch the employees created by the admin
+	// to fetch the employees created by the admin
 	@GetMapping("/admin/employees")
 	public ResponseEntity<List<UserResponseDTO>> getMyEmployees() {
 		return ResponseEntity.ok(userService.getEmployeesCreatedByAdmin());
@@ -177,4 +175,23 @@ public class UserController {
 	public ResponseEntity<List<String>> getAllDepartments() {
 		return ResponseEntity.ok(userService.getAllDepartments());
 	}
+
+	// UPDATE ADMIN PROFILE IMAGE
+	@PutMapping(value = "/admin/profile-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public ResponseEntity<UserResponseDTO> updateAdminProfileImage(@RequestPart("image") MultipartFile image) {
+
+		String employeeId = getEmployeeId();
+		UserResponseDTO response = userService.updateAdminProfileImage(employeeId, image);
+		return ResponseEntity.ok(response);
+	}
+
+	// REMOVE ADMIN PROFILE IMAGE
+	@DeleteMapping("/admin/profile-image")
+	public ResponseEntity<?> removeAdminProfileImage() {
+
+		String employeeId = getEmployeeId();
+		userService.removeAdminProfileImage(employeeId);
+		return ResponseEntity.ok(Map.of("message", "Profile image removed successfully"));
+	}
+
 }

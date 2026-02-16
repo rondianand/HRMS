@@ -39,16 +39,16 @@ public class JwtAuthenticationFilter implements WebFilter {
 
 		log.info("[API-GATEWAY] Incoming request: {} {}", method, path);
 
-		// 1️⃣ Skip public endpoints
+		/** 1️) Skip public endpoints */
 		if (path.equals("/api/users/login") || path.equals("/api/users/refresh") || path.equals("/api/audit-log/log")) {
 			return chain.filter(exchange);
 		}
 
-		// 2️⃣ Read JWT from cookie
+		// 2️) Read JWT from cookie
 		HttpCookie cookie = exchange.getRequest().getCookies().getFirst("ACCESS_TOKEN");
 		String token = cookie != null ? cookie.getValue() : null;
 
-		// 3️⃣ Fallback to Authorization header
+		// 3️) Fallback to Authorization header
 		if (token == null) {
 			String authHeader = exchange.getRequest().getHeaders().getFirst("Authorization");
 			if (authHeader != null && authHeader.startsWith("Bearer ")) {
@@ -56,7 +56,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 			}
 		}
 
-		// 4️⃣ Reject if no token
+		// 4️) Reject if no token
 		if (token == null) {
 			log.warn("[API-GATEWAY] Missing token for {} {}", method, path);
 			exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
@@ -64,7 +64,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		try {
-			// 5️⃣ Validate JWT
+			// 5️) Validate JWT
 			Claims claims = jwtUtil.validateToken(token);
 			String email = claims.getSubject();
 			List<String> roles = claims.get("roles", List.class);
@@ -78,7 +78,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 			log.info("[API-GATEWAY] Authenticated email={}, roles={}, method={}", email, roles, method);
 			;
 
-			// 6️⃣ Role-based API authorization
+			// 6️) Role-based API authorization
 			if (!isAuthorized(path, roles)) {
 				log.warn("[API-GATEWAY] FORBIDDEN: path={}, roles={}", path, roles);
 				exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
@@ -89,14 +89,14 @@ public class JwtAuthenticationFilter implements WebFilter {
 																		// token
 			String department = claims.get("department", String.class);
 
-			// 7️⃣ Forward headers to downstream services
+			// 7️) Forward headers to downstream services
 			exchange = exchange.mutate()
 					.request(exchange.getRequest().mutate().header("email", email)
 							.header("roles", String.join(",", roles)).header("employeeId", employeeId)
 							.header("department", department).build())
 					.build();
 
-			// 8️⃣ Set Spring Security context
+			// 8️) Set Spring Security context
 			var authorities = roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role))
 					.collect(Collectors.toList());
 			var authentication = new UsernamePasswordAuthenticationToken(email, null, authorities);
@@ -202,6 +202,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
-		return true; // default allow
+		return true;
 	}
 }

@@ -1,30 +1,3 @@
-//package com.api_gateway.security;
-//
-//import io.jsonwebtoken.*;
-//import io.jsonwebtoken.security.Keys;
-//import org.springframework.beans.factory.annotation.Value;
-//import org.springframework.stereotype.Component;
-//
-//import java.nio.charset.StandardCharsets;
-//import java.security.Key;
-//
-//@Component
-//public class JwtUtil {
-//
-//    private final Key key;
-//
-//    public JwtUtil(@Value("${jwt.secret:default-secret-for-local}") String secret) {
-//        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-//    }
-//
-//    public Claims validateToken(String token) {
-//        return Jwts.parserBuilder()
-//                .setSigningKey(key)
-//                .build()
-//                .parseClaimsJws(token)
-//                .getBody();
-//    }
-//}
 package com.api_gateway.security;
 
 import io.jsonwebtoken.Claims;
@@ -41,7 +14,7 @@ import java.security.Key;
 public class JwtUtil {
 
 	@Value("${jwt.secret}")
-	private String secret; // injected from local yml or Config Server
+	private String secret;
 
 	private Key key;
 

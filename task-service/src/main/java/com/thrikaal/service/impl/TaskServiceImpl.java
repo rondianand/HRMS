@@ -2,6 +2,7 @@ package com.thrikaal.service.impl;
 
 
 import com.thrikaal.client.NotificationClient;
+import com.thrikaal.client.AuditFeignClient;
 import com.thrikaal.dto.AddTaskReviewRequestDTO;
 import com.thrikaal.dto.CreateTaskRequestDTO;
 import com.thrikaal.dto.NotificationDto;
@@ -25,9 +26,11 @@ import com.thrikaal.repo.TaskRepository;
 import com.thrikaal.repo.TaskReviewRepository;
 import com.thrikaal.repo.TeamRepository;
 import com.thrikaal.service.TaskService;
+import com.thrikaal.securityconfig.CurrentUser;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -37,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.thrikaal.dto.AuditRequest;
 
 @Service
 @RequiredArgsConstructor
@@ -47,6 +51,7 @@ public class TaskServiceImpl implements TaskService {
     private final TaskReviewRepository taskReviewRepository;
     private final NotificationClient notificationClient;
     private final SelfTaskRepository selfTaskRepository;
+	private final AuditFeignClient auditFeignClient;
 
     @Override
     public TaskResponseDTO createTask(CreateTaskRequestDTO request,String createdBy) {
@@ -95,6 +100,37 @@ public class TaskServiceImpl implements TaskService {
 		dto.setMessage(request.getDescription());
 		dto.setTitle(title);
 		notificationClient.createNotificationForServices(dto);
+
+		  // ================= AUDIT =================
+    try
+    {
+
+            CurrentUser user = CurrentUser.getCurrentUser();
+
+            String role = user.getAuthorities().stream()
+                    .findFirst()
+                    .map(a -> a.getAuthority())
+                    .orElse("UNKNOWN");
+
+            auditFeignClient.logAudit(
+                    AuditRequest.builder()
+                            .level("CREATE")
+                            .user(user.getEmployeeId())
+                            .role(role)
+                            .action("CREATE_TASK")
+                            .message("Task created successfully")
+                            .module("TASK")
+                            .entity("Task")
+                            .entityId(task.getTaskId().toString())
+                            .serviceName("task-service")
+                            .details("{\"title\":\"" + task.getTitle() + "\"}")
+                            .build()
+            );
+
+        } catch (Exception ex) {
+            System.out.println("Audit failed (CREATE_TASK): " + ex.getMessage());
+        }
+
         
         return mapToResponse(task);
     }
@@ -121,6 +157,35 @@ public class TaskServiceImpl implements TaskService {
  		dto.setMessage(request.getDescription());
  		dto.setTitle(title);
  		notificationClient.createNotificationForServices(dto);
+
+		// ================= AUDIT =================
+         try {
+
+             CurrentUser user = CurrentUser.getCurrentUser();
+
+             String role = user.getAuthorities().stream()
+                     .findFirst()
+                     .map(a -> a.getAuthority())
+                     .orElse("UNKNOWN");
+
+             auditFeignClient.logAudit(
+                     AuditRequest.builder()
+                             .level("CREATE")
+                             .user(user.getEmployeeId())
+                             .role(role)
+                             .action("CREATE_SELF_TASK")
+                             .message("Self task created")
+                             .module("TASK")
+                             .entity("Task")
+                             .entityId(task.getTaskId().toString())
+                             .serviceName("task-service")
+                             .details("{\"title\":\"" + task.getTitle() + "\"}")
+                             .build()
+             );
+
+         } catch (Exception ex) {
+             System.out.println("Audit failed (CREATE_SELF_TASK): " + ex.getMessage());
+         }
  		
          return mapToSelfResponse(task);
 	}
@@ -150,6 +215,35 @@ public class TaskServiceImpl implements TaskService {
                 .orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + taskId));
         task.setActive(false);
         taskRepository.delete(task);
+
+		 // ================= AUDIT =================
+        try {
+
+            CurrentUser user = CurrentUser.getCurrentUser();
+
+            String role = user.getAuthorities().stream()
+                    .findFirst()
+                    .map(a -> a.getAuthority())
+                    .orElse("UNKNOWN");
+
+            auditFeignClient.logAudit(
+                    AuditRequest.builder()
+                            .level("DELETE")
+                            .user(user.getEmail())
+                            .role(role)
+                            .action("DELETE_TASK")
+                            .message("Task deleted")
+                            .module("TASK")
+                            .entity("Task")
+                            .entityId(taskId.toString())
+                            .serviceName("task-service")
+                            .details("{}")
+                            .build()
+            );
+
+        } catch (Exception ex) {
+            System.out.println("Audit failed (DELETE_TASK): " + ex.getMessage());
+        }
         
         String title="Task Deleted "+task.getTitle();
 		
@@ -220,6 +314,35 @@ public class TaskServiceImpl implements TaskService {
  		dto.setMessage(request.getDescription());
  		dto.setTitle(title);
  		notificationClient.createNotificationForServices(dto);
+
+		  // ================= AUDIT =================
+        try {
+
+            CurrentUser user = CurrentUser.getCurrentUser();
+
+            String role = user.getAuthorities().stream()
+                    .findFirst()
+                    .map(a -> a.getAuthority())
+                    .orElse("UNKNOWN");
+
+            auditFeignClient.logAudit(
+                    AuditRequest.builder()
+                            .level("UPDATE")
+                            .user(user.getEmployeeId())
+                            .role(role)
+                            .action("UPDATE_TASK")
+                            .message("Task updated")
+                            .module("TASK")
+                            .entity("Task")
+                            .entityId(taskId.toString())
+                            .serviceName("task-service")
+                            .details("{\"title\":\"" + task.getTitle() + "\"}")
+                            .build()
+            );
+
+        } catch (Exception ex) {
+            System.out.println("Audit failed (UPDATE_TASK): " + ex.getMessage());
+        }
  		
  		
         return mapToResponse(task);

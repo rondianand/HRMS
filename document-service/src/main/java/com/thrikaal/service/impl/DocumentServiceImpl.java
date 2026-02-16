@@ -1,5 +1,8 @@
 package com.thrikaal.service.impl;
 
+import com.thrikaal.client.AuditFeignClient;
+import com.thrikaal.client.UserServiceClient;
+import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.*;
 import com.thrikaal.entity.Document;
 import com.thrikaal.enums.DocumentStatus;
@@ -7,6 +10,7 @@ import com.thrikaal.enums.DocumentType;
 import com.thrikaal.exception.*;
 import com.thrikaal.feign.NotificationClient;
 import com.thrikaal.repository.DocumentRepository;
+
 import com.thrikaal.service.DocumentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +29,14 @@ public class DocumentServiceImpl implements DocumentService {
 
 	private final DocumentRepository documentRepository;
 	private final NotificationClient notificationClient;
+	private final AuditFeignClient auditFeignClient;
+
+	 CurrentUser user = CurrentUser.getCurrentUser();
+
+    String role = user.getAuthorities().stream()
+            .findFirst()
+            .map(a -> a.getAuthority())
+            .orElse("UNKNOWN");
 
 	@Override
 	public DocumentResponseDTO uploadDocument(String employeeId, MultipartFile file, DocumentType documentType,
@@ -47,6 +59,21 @@ public class DocumentServiceImpl implements DocumentService {
 
 			documentRepository.save(doc);
 			log.info("Document uploaded successfully. documentId={}", doc.getId());
+
+			// ================= AUDIT =================
+			try {
+				user = CurrentUser.getCurrentUser();
+				role = user.getAuthorities().stream().findFirst().map(a -> a.getAuthority()).orElse("UNKNOWN");
+
+				auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(user.getEmployeeId()).role(role)
+						.action("UPLOAD_DOCUMENT").message("Document uploaded successfully").module("DOCUMENT")
+						.entity("Document").entityId(String.valueOf(doc.getId())).serviceName("document-service")
+						.details("{\"employeeId\":\"" + employeeId + "\",\"documentType\":\"" + documentType + "\"}")
+						.build());
+
+			} catch (Exception ex) {
+				log.warn("Audit logging failed (UPLOAD_DOCUMENT): {}", ex.getMessage());
+			}
 			
 			String message="Document uploaded successfully for "+employeeId;
 			String title="Document Uploaded: "+documentType;
@@ -92,6 +119,18 @@ public class DocumentServiceImpl implements DocumentService {
 		}
 
 		String base64Data = Base64.getEncoder().encodeToString(document.getFileData());
+
+		// ================= AUDIT =================
+		try {
+			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(user.getEmployeeId()).role(role)
+					.action("VIEW_DOCUMENT").message("Document viewed").module("DOCUMENT").entity("Document")
+					.entityId(String.valueOf(documentId)).serviceName("document-service")
+					.details("{\"employeeId\":\"" + employeeId + "\"}").build());
+
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (VIEW_DOCUMENT): {}", ex.getMessage());
+		}
+
 		return DocumentGetResponseDTO.builder().documentId(document.getId()).employeeId(document.getEmployeeId())
 				.fileName(document.getFileName()).fileType(document.getFileType()).fileSize(document.getFileSize())
 				.documentType(document.getDocumentType()).createdBy(document.getCreatedBy())
@@ -110,6 +149,17 @@ public class DocumentServiceImpl implements DocumentService {
 		
 		String message="Document Downloaded successfully";
 		String title="Document Downloaded: "+type;
+
+		// ================= AUDIT =================
+		try {
+			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(user.getEmployeeId()).role(role)
+					.action("DOWNLOAD_DOCUMENT").message("Document downloaded").module("DOCUMENT").entity("Document")
+					.entityId(String.valueOf(documentId)).serviceName("document-service")
+					.details("{\"employeeId\":\"" + employeeId + "\"}").build());
+
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (DOWNLOAD_DOCUMENT): {}", ex.getMessage());
+		}
 		
 		NotificationDto dto=new NotificationDto();
 		dto.setEmployeeId(employeeId);
@@ -118,10 +168,26 @@ public class DocumentServiceImpl implements DocumentService {
 		notificationClient.createNotificationForServices(dto);
 		return new DocumentDownloadDTO(doc.getFileName(), doc.getFileType(), doc.getFileData(), doc.getDocumentType());
 	}
+	
 
+	CurrentUser user = null;
+	String role = null;
 
 	@Override
 	public void deleteDocument(Long documentId, String employeeId) {
+
+		// ================= AUDIT =================
+		try {
+
+			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(user.getEmployeeId()).role(role)
+					.action("DELETE_DOCUMENT").message("Document deleted successfully").module("DOCUMENT")
+					.entity("Document").entityId(String.valueOf(documentId)).serviceName("document-service")
+					.details("{\"employeeId\":\"" + employeeId + "\"}").build());
+
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (DELETE_DOCUMENT): {}", ex.getMessage());
+		}
+
 
 		log.warn("Delete document request received | documentId={}, employeeId={}", documentId, employeeId);
 
@@ -175,6 +241,17 @@ public class DocumentServiceImpl implements DocumentService {
 		Map<String, List<Document>> groupedByEmployee = allDocuments.stream()
 				.collect(Collectors.groupingBy(Document::getEmployeeId));
 
+					// ================= AUDIT =================
+		try {
+
+			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(user.getEmployeeId()).role(role)
+					.action("VIEW_ALL_DOCUMENT_STATUS").message("All document statuses fetched").module("DOCUMENT")
+					.entity("Document").entityId("BULK").serviceName("document-service").details("{}").build());
+
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (VIEW_ALL_DOCUMENT_STATUS): {}", ex.getMessage());
+		}
+
 		return groupedByEmployee.entrySet().stream().map(entry -> buildStatusResponse(entry.getKey(), entry.getValue()))
 				.toList();
 	}
@@ -196,6 +273,7 @@ public class DocumentServiceImpl implements DocumentService {
 		});
 	}
 
+	
 	private DocumentResponseDTO mapToResponse(Document doc) {
 		return new DocumentResponseDTO(doc.getId(), doc.getEmployeeId(), doc.getFileName(), doc.getFileType(),
 				doc.getDocumentType(), doc.getUploadedAt());

@@ -11,16 +11,11 @@ import org.springframework.stereotype.Service;
 import com.examployee_hub.DTO.EmployeeHubResponse;
 
 import com.examployee_hub.DTO.LeaveBalanceDTO;
-
-import com.examployee_hub.DTO.AttendanceResponse;
+import com.examployee_hub.DTO.UserResponse;
 
 import com.examployee_hub.DTO.AuditRequest;
 
-import com.examployee_hub.DTO.AttendanceDetailDTO;
-
 import com.examployee_hub.DTO.UserStatusDTO;
-
-import com.examployee_hub.feignclients.AttendanceClient;
 
 import com.examployee_hub.feignclients.AuditFeignClient;
 
@@ -35,9 +30,6 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class EmployeeHubService {
-
-	private final AttendanceClient attendanceClient;
-
 	private final LeaveBalanceClient leaveServiceClient;
 
 	private final UserClient userClient;
@@ -47,7 +39,7 @@ public class EmployeeHubService {
 	public List<EmployeeHubResponse> getEmployeesForAdmin() {
 
 		/** 1) Fetch attendance info from attendance-service */
-		List<AttendanceResponse> attendanceList = attendanceClient.adminAttendance(null, null, null);
+		List<UserResponse> use = userClient.getAdminEmployeees();
 
 		/** 2️) Fetch leave balances from leave-service */
 		List<LeaveBalanceDTO> leaveBalances = leaveServiceClient.getAllLeaveBalances();
@@ -57,7 +49,7 @@ public class EmployeeHubService {
 				.collect(Collectors.toMap(LeaveBalanceDTO::getEmployeeId, LeaveBalanceDTO::getTotalLeaveBalance));
 
 		/** 4️) Aggregate EmployeeHubResponse */
-		List<EmployeeHubResponse> employees = attendanceList.stream().map(att -> {
+		List<EmployeeHubResponse> employees = use.stream().map(att -> {
 			EmployeeHubResponse emp = new EmployeeHubResponse();
 
 			emp.setEmployeeId(att.getEmployeeId());
@@ -70,15 +62,6 @@ public class EmployeeHubService {
 			emp.setCreatedByRole(att.getCreatedByRole());
 			emp.setCreatedByName(att.getCreatedByName());
 			emp.setUserType(att.getUserType());
-
-			String latestLocation = null;
-
-			if (att.getAttendance() != null && !att.getAttendance().isEmpty()) {
-				latestLocation = att.getAttendance().stream().max((a1, a2) -> a1.getDate().compareTo(a2.getDate()))
-						.map(AttendanceDetailDTO::getLocationName).orElse(null);
-			}
-
-			emp.setLocationName(latestLocation);
 			emp.setTotalLeaveBalance(leaveMap.getOrDefault(att.getEmployeeId(), 0));
 
 			try {

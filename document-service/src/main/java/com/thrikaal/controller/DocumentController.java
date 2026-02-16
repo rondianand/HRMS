@@ -40,7 +40,7 @@ public class DocumentController {
 		return ResponseEntity.ok(response);
 	}
 
-	@GetMapping("/{employeeId}")
+	@GetMapping("/getAll/{employeeId}")
 	public ResponseEntity<List<DocumentResponseDTO>> getDocuments(@PathVariable String employeeId,
 			@AuthenticationPrincipal CurrentUser user) {
 
@@ -53,10 +53,9 @@ public class DocumentController {
 		log.info("Documents fetched | employeeId={}, count={}", user.getEmployeeId(), docs.size());
 
 		return ResponseEntity.ok(docs);
-
 	}
 
-	@GetMapping("/{employeeId}/{documentId}")
+	@GetMapping("/get/{employeeId}/{documentId}")
 	public ResponseEntity<DocumentGetResponseDTO> getDocument(@PathVariable String employeeId,
 			@PathVariable Long documentId, @AuthenticationPrincipal CurrentUser user) {
 
@@ -69,7 +68,7 @@ public class DocumentController {
 		return ResponseEntity.ok(dto);
 	}
 
-	@GetMapping("/download/{employeeId}/{documentId}")
+	@GetMapping("/download/{documentId}")
 	public ResponseEntity<byte[]> downloadDocument(@PathVariable Long documentId,
 			@AuthenticationPrincipal CurrentUser user) {
 
@@ -84,7 +83,10 @@ public class DocumentController {
 				.body(dto.getFileData());
 	}
 
-	@DeleteMapping("/{employeeId}/{documentId}")
+
+
+	
+	@DeleteMapping("/delete/{employeeId}/{documentId}")
 	public ResponseEntity<Void> deleteDocument(@PathVariable String employeeId, @PathVariable Long documentId,
 			@AuthenticationPrincipal CurrentUser user) {
 

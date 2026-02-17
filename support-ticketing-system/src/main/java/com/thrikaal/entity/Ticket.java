@@ -38,6 +38,7 @@ public class Ticket {
 	private String status;
 	private String employeeId;
 	private LocalDateTime creationDate;
+	private String adminId;
 
 	@OneToMany(mappedBy = "ticket", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
 	private List<Attachment> attachments;

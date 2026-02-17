@@ -43,4 +43,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	        GROUP BY u.department
 	    """)
 	List<DepartmentEmployeeCountDTO> getDepartmentWiseEmployeeCount();
+	Optional<User> findByRole_NameIgnoreCase(String normalized);
+
 }

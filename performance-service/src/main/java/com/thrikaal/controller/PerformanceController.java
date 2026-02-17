@@ -3,10 +3,8 @@ package com.thrikaal.controller;
 
 import java.util.List;
 
-<<<<<<< HEAD
-=======
+
 import org.springframework.http.ResponseEntity;
->>>>>>> vijay
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;

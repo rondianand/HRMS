@@ -32,6 +32,7 @@ public class LeaveRequest {
 	private String status;
 	private String duration;
 	private LocalDateTime appliedDate;
+	private String adminId;
 
 	@Lob
 	@Column(columnDefinition = "LONGBLOB")

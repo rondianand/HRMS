@@ -1,7 +1,6 @@
 package com.thrikaal.service.impl;
 
 import com.thrikaal.client.AuditFeignClient;
-import com.thrikaal.client.UserServiceClient;
 import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.*;
 import com.thrikaal.entity.Document;
@@ -31,12 +30,18 @@ public class DocumentServiceImpl implements DocumentService {
 	private final NotificationClient notificationClient;
 	private final AuditFeignClient auditFeignClient;
 
-	 CurrentUser user = CurrentUser.getCurrentUser();
+	 private String getCurrentEmployeeId() {
+		    return CurrentUser.getCurrentUser().getEmployeeId();
+		}
 
-    String role = user.getAuthorities().stream()
-            .findFirst()
-            .map(a -> a.getAuthority())
-            .orElse("UNKNOWN");
+		private String getCurrentUserRole() {
+		    return CurrentUser.getCurrentUser()
+		            .getAuthorities()
+		            .stream()
+		            .findFirst()
+		            .map(a -> a.getAuthority())
+		            .orElse("UNKNOWN");
+		}
 
 	@Override
 	public DocumentResponseDTO uploadDocument(String employeeId, MultipartFile file, DocumentType documentType,
@@ -62,10 +67,11 @@ public class DocumentServiceImpl implements DocumentService {
 
 			// ================= AUDIT =================
 			try {
-				user = CurrentUser.getCurrentUser();
-				role = user.getAuthorities().stream().findFirst().map(a -> a.getAuthority()).orElse("UNKNOWN");
+			
 
-				auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(user.getEmployeeId()).role(role)
+				auditFeignClient.logAudit(AuditRequest.builder().level("CREATE")        
+						.user(getCurrentEmployeeId())
+                        .role(getCurrentUserRole())
 						.action("UPLOAD_DOCUMENT").message("Document uploaded successfully").module("DOCUMENT")
 						.entity("Document").entityId(String.valueOf(doc.getId())).serviceName("document-service")
 						.details("{\"employeeId\":\"" + employeeId + "\",\"documentType\":\"" + documentType + "\"}")
@@ -122,7 +128,9 @@ public class DocumentServiceImpl implements DocumentService {
 
 		// ================= AUDIT =================
 		try {
-			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(user.getEmployeeId()).role(role)
+			auditFeignClient.logAudit(AuditRequest.builder().level("READ")        
+					.user(getCurrentEmployeeId())
+                    .role(getCurrentUserRole())
 					.action("VIEW_DOCUMENT").message("Document viewed").module("DOCUMENT").entity("Document")
 					.entityId(String.valueOf(documentId)).serviceName("document-service")
 					.details("{\"employeeId\":\"" + employeeId + "\"}").build());
@@ -152,7 +160,9 @@ public class DocumentServiceImpl implements DocumentService {
 
 		// ================= AUDIT =================
 		try {
-			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(user.getEmployeeId()).role(role)
+			auditFeignClient.logAudit(AuditRequest.builder().level("READ")        
+					.user(getCurrentEmployeeId())
+                    .role(getCurrentUserRole())
 					.action("DOWNLOAD_DOCUMENT").message("Document downloaded").module("DOCUMENT").entity("Document")
 					.entityId(String.valueOf(documentId)).serviceName("document-service")
 					.details("{\"employeeId\":\"" + employeeId + "\"}").build());
@@ -170,8 +180,7 @@ public class DocumentServiceImpl implements DocumentService {
 	}
 	
 
-	CurrentUser user = null;
-	String role = null;
+	
 
 	@Override
 	public void deleteDocument(Long documentId, String employeeId) {
@@ -179,7 +188,9 @@ public class DocumentServiceImpl implements DocumentService {
 		// ================= AUDIT =================
 		try {
 
-			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(user.getEmployeeId()).role(role)
+			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE")        
+					.user(getCurrentEmployeeId())
+                    .role(getCurrentUserRole())
 					.action("DELETE_DOCUMENT").message("Document deleted successfully").module("DOCUMENT")
 					.entity("Document").entityId(String.valueOf(documentId)).serviceName("document-service")
 					.details("{\"employeeId\":\"" + employeeId + "\"}").build());
@@ -244,7 +255,9 @@ public class DocumentServiceImpl implements DocumentService {
 					// ================= AUDIT =================
 		try {
 
-			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(user.getEmployeeId()).role(role)
+			auditFeignClient.logAudit(AuditRequest.builder().level("READ")        
+					.user(getCurrentEmployeeId())
+                    .role(getCurrentUserRole())
 					.action("VIEW_ALL_DOCUMENT_STATUS").message("All document statuses fetched").module("DOCUMENT")
 					.entity("Document").entityId("BULK").serviceName("document-service").details("{}").build());
 

@@ -45,7 +45,7 @@ public class EmployeeHubController {
 	@PutMapping("/terminate/{employeeId}")
 	public String terminateEmployee(@PathVariable String employeeId, @RequestParam(required = false) String reason) {
 		userClient.terminateEmployee(employeeId, reason);
-
+			
 		return "Employee terminated successfully";
 	}
 

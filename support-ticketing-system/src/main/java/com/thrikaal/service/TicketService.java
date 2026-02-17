@@ -128,6 +128,28 @@ public class TicketService {
 		logAudit("CREATE_TICKET",
 				"Created ticket with ID " + savedTicket.getTicketId() + " and subject " + ticketDTO.getSubject(),
 				"Ticket", savedTicket.getTicketId());
+		
+		List<UserResponse> admins = userClient.getEmployeesByRole("ADMIN");
+
+		if (admins == null || admins.isEmpty()) {
+		    throw new IllegalStateException("No ADMIN found to assign ticket");
+		}
+
+		// pick first admin (simple). Later you can do round-robin/least-loaded.
+		String adminEmployeeId = admins.get(0).getEmployeeId();
+
+		// assign ticket
+		ticket.setAdminId(adminEmployeeId);
+
+		// send notification to that admin
+		NotificationDto dto = new NotificationDto();
+		dto.setCreatedBy(adminEmployeeId);
+		dto.setTitle("Ticket Created: " + ticketDTO.getSubject());
+		dto.setMessage(ticketDTO.getIssueDetails());
+		dto.setEmployeeId(employeeId); // ✅ this is the ADMIN employeeId
+
+		notificationClient.createNotificationForServices(dto);
+
 
 		// Return response DTO
 		return new TicketDTO(savedTicket.getTicketId(), savedTicket.getCategory(), savedTicket.getType(),
@@ -150,15 +172,29 @@ public class TicketService {
 			Ticket existed = ticket.get();
 			existed.setStatus(status);
 			ticketRepository.save(existed);
+			
 
 			logAudit("UPDATE_STATUS", "Updated ticketId=" + ticketId + " to status=" + status, "Ticket", ticketId);
+			
+			List<UserResponse> admins = userClient.getEmployeesByRole("ADMIN");
+
+			if (admins == null || admins.isEmpty()) {
+			    throw new IllegalStateException("No ADMIN found to assign ticket");
+			}
+
+			// pick first admin (simple). Later you can do round-robin/least-loaded.
+			String adminEmployeeId = admins.get(0).getEmployeeId();
+
+			// assign ticket
+			existed.setAdminId(adminEmployeeId);
+
 
 			NotificationDto dto=new NotificationDto();
 			
 			dto.setEmployeeId(existed.getEmployeeId());
 			dto.setMessage(existed.getIssueDetails());
 			dto.setTitle("Ticket Status Updated For: "+existed.getStatus()+"/n "+existed.getSubject());
-			
+			dto.setCreatedBy(adminEmployeeId);
 			notificationClient.createNotificationForServices(dto);
 			
 			return "status updated successfully";

@@ -52,6 +52,21 @@ public class TaskServiceImpl implements TaskService {
     private final NotificationClient notificationClient;
     private final SelfTaskRepository selfTaskRepository;
 	private final AuditFeignClient auditFeignClient;
+	
+	
+	private String getCurrentEmployeeId() {
+	    return CurrentUser.getCurrentUser().getEmployeeId();
+	}
+
+	private String getCurrentUserRole() {
+	    return CurrentUser.getCurrentUser()
+	            .getAuthorities()
+	            .stream()
+	            .findFirst()
+	            .map(a -> a.getAuthority())
+	            .orElse("UNKNOWN");
+	}
+
 
     @Override
     public TaskResponseDTO createTask(CreateTaskRequestDTO request,String createdBy) {
@@ -105,18 +120,11 @@ public class TaskServiceImpl implements TaskService {
     try
     {
 
-            CurrentUser user = CurrentUser.getCurrentUser();
-
-            String role = user.getAuthorities().stream()
-                    .findFirst()
-                    .map(a -> a.getAuthority())
-                    .orElse("UNKNOWN");
-
             auditFeignClient.logAudit(
                     AuditRequest.builder()
                             .level("CREATE")
-                            .user(user.getEmployeeId())
-                            .role(role)
+                            .user(getCurrentEmployeeId())
+                            .role(getCurrentUserRole())
                             .action("CREATE_TASK")
                             .message("Task created successfully")
                             .module("TASK")
@@ -161,18 +169,12 @@ public class TaskServiceImpl implements TaskService {
 		// ================= AUDIT =================
          try {
 
-             CurrentUser user = CurrentUser.getCurrentUser();
-
-             String role = user.getAuthorities().stream()
-                     .findFirst()
-                     .map(a -> a.getAuthority())
-                     .orElse("UNKNOWN");
 
              auditFeignClient.logAudit(
                      AuditRequest.builder()
                              .level("CREATE")
-                             .user(user.getEmployeeId())
-                             .role(role)
+                             .user(getCurrentEmployeeId())
+                             .role(getCurrentUserRole())
                              .action("CREATE_SELF_TASK")
                              .message("Self task created")
                              .module("TASK")
@@ -219,18 +221,13 @@ public class TaskServiceImpl implements TaskService {
 		 // ================= AUDIT =================
         try {
 
-            CurrentUser user = CurrentUser.getCurrentUser();
 
-            String role = user.getAuthorities().stream()
-                    .findFirst()
-                    .map(a -> a.getAuthority())
-                    .orElse("UNKNOWN");
 
             auditFeignClient.logAudit(
                     AuditRequest.builder()
                             .level("DELETE")
-                            .user(user.getEmail())
-                            .role(role)
+                            .user(getCurrentEmployeeId())
+                            .role(getCurrentUserRole())
                             .action("DELETE_TASK")
                             .message("Task deleted")
                             .module("TASK")
@@ -318,18 +315,13 @@ public class TaskServiceImpl implements TaskService {
 		  // ================= AUDIT =================
         try {
 
-            CurrentUser user = CurrentUser.getCurrentUser();
 
-            String role = user.getAuthorities().stream()
-                    .findFirst()
-                    .map(a -> a.getAuthority())
-                    .orElse("UNKNOWN");
 
             auditFeignClient.logAudit(
                     AuditRequest.builder()
                             .level("UPDATE")
-                            .user(user.getEmployeeId())
-                            .role(role)
+                            .user(getCurrentEmployeeId())
+                            .role(getCurrentUserRole())
                             .action("UPDATE_TASK")
                             .message("Task updated")
                             .module("TASK")

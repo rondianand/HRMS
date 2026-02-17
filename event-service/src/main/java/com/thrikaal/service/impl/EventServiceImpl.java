@@ -12,6 +12,7 @@ import com.thrikaal.entity.EventRecipient;
 import com.thrikaal.enums.EventStatus;
 import com.thrikaal.enums.MeetingType;
 import com.thrikaal.exception.*;
+import com.thrikaal.feign.AuditFeignClient;
 import com.thrikaal.feign.NotificationClient;
 import com.thrikaal.feign.UserServiceClient;
 import com.thrikaal.notify.EmailService;
@@ -47,12 +48,19 @@ public class EventServiceImpl implements EventService {
 	private final NotificationClient notificationClient;
 	private final AuditFeignClient auditFeignClient;
 
-	CurrentUser user = CurrentUser.getCurrentUser();
+	
+	private String getCurrentEmployeeId() {
+	    return CurrentUser.getCurrentUser().getEmployeeId();
+	}
 
-    String role = user.getAuthorities().stream()
-            .findFirst()
-            .map(a -> a.getAuthority())
-            .orElse("UNKNOWN");
+	private String getCurrentUserRole() {
+	    return CurrentUser.getCurrentUser()
+	            .getAuthorities()
+	            .stream()
+	            .findFirst()
+	            .map(a -> a.getAuthority())
+	            .orElse("UNKNOWN");
+	}
 
 
 	@Transactional
@@ -85,8 +93,8 @@ public class EventServiceImpl implements EventService {
             auditFeignClient.logAudit(
                     AuditRequest.builder()
                             .level("CREATE")
-                            .user(user.getEmployeeId())
-                            .role(role)
+                            .user(getCurrentEmployeeId())
+                            .role(getCurrentUserRole())
                             .action("CREATE_EVENT")
                             .message("Event created successfully")
                             .module("EVENT")
@@ -139,8 +147,8 @@ public class EventServiceImpl implements EventService {
         	auditFeignClient.logAudit(
                     AuditRequest.builder()
                             .level("UPDATE")
-                            .user(user.getEmployeeId())
-                            .role(role)
+                            .user(getCurrentEmployeeId())
+                            .role(getCurrentUserRole())
                             .action("UPDATE_EVENT")
                             .message("Event updated successfully")
                             .module("EVENT")
@@ -188,8 +196,8 @@ public class EventServiceImpl implements EventService {
         	auditFeignClient.logAudit(
                     AuditRequest.builder()
                             .level("DELETE")
-                            .user(user.getEmployeeId())
-                            .role(role)
+                            .user(getCurrentEmployeeId())
+                            .role(getCurrentUserRole())
                             .action("DELETE_EVENT")
                             .message("Event deleted successfully")
                             .module("EVENT")

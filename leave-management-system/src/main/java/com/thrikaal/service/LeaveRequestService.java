@@ -14,7 +14,9 @@ import org.springframework.web.multipart.MultipartFile;
 import com.thrikaal.SecurityConfig.CurrentUser;
 import com.thrikaal.client.AuditFeignClient;
 import com.thrikaal.client.NotificationClient;
+import com.thrikaal.client.UserServiceClient;
 import com.thrikaal.dto.AuditRequest;
+import com.thrikaal.dto.EmployeeDTO;
 import com.thrikaal.dto.LeaveRequestDTO;
 import com.thrikaal.dto.LeaveResponseDTO;
 import com.thrikaal.dto.NotificationDto;
@@ -59,6 +61,9 @@ public class LeaveRequestService {
 	/** Feign client for centralized audit logging */
 	@Autowired
 	private AuditFeignClient auditFeignClient;
+	
+	@Autowired
+	private UserServiceClient userServiceClient;
 
 	/**
 	 * Applies for leave on behalf of an employee.
@@ -106,7 +111,7 @@ public class LeaveRequestService {
 
 		/** Build and persist leave request entity */
 		LeaveRequest leaveRequest = new LeaveRequest();
-		leaveRequest.setEmployeeId(employeeId);
+		leaveRequest.setEmployeeId(leaveRequestDTO.getEmployeeId());
 		leaveRequest.setCategory(leaveRequestDTO.getCategory());
 		leaveRequest.setStartDate(leaveRequestDTO.getStartDate());
 		leaveRequest.setEndDate(leaveRequestDTO.getEndDate());
@@ -141,12 +146,25 @@ public class LeaveRequestService {
 			/** Audit failures should never block business flow */
 			log.warn("Audit logging failed for applyForLeave: {}", e.getMessage());
 		}
+		
+		List<EmployeeDTO> admins = userServiceClient.getEmployeesByRole("ADMIN");
+
+		if (admins == null || admins.isEmpty()) {
+		    throw new IllegalStateException("No ADMIN found to assign ticket");
+		}
+
+		// pick first admin (simple). Later you can do round-robin/least-loaded.
+		String adminEmployeeId = admins.get(0).getEmployeeId();
+
+		// assign ticket
+		leaveRequest.setAdminId(adminEmployeeId);
 
 		NotificationDto dto=new NotificationDto();
 		
-		dto.setEmployeeId(leaveRequestDTO.getEmployeeId());
+		dto.setEmployeeId(adminEmployeeId);
 		dto.setMessage(leaveRequestDTO.getReason());
 		dto.setTitle("Leave Applied For: "+leaveRequestDTO.getCategory());
+		dto.setCreatedBy(leaveRequestDTO.getEmployeeId());
 		
 		notificationClient.createNotificationForServices(dto);
 		return "Your Leave Request Sent Successfully";
@@ -228,11 +246,24 @@ public class LeaveRequestService {
 			log.warn("Audit logging failed for updateLeaveStatus: {}", e.getMessage());
 		}
 		
+		List<EmployeeDTO> admins = userServiceClient.getEmployeesByRole("ADMIN");
+
+		if (admins == null || admins.isEmpty()) {
+		    throw new IllegalStateException("No ADMIN found to assign ticket");
+		}
+
+		// pick first admin (simple). Later you can do round-robin/least-loaded.
+		String adminEmployeeId = admins.get(0).getEmployeeId();
+
+		// assign ticket
+		leaveRequest.setAdminId(adminEmployeeId);
+		
 		NotificationDto dto=new NotificationDto();
 		
 		dto.setEmployeeId(leaveRequest.getEmployeeId());
 		dto.setMessage(leaveRequest.getReason());
-		dto.setTitle("Leave Status Updated For: "+leaveRequest.getCategory());
+		dto.setTitle("Leave Status Updated: "+leaveRequest.getStatus()+" For: "+ leaveRequest.getCategory());
+		dto.setCreatedBy(adminEmployeeId);
 		
 		notificationClient.createNotificationForServices(dto);
 
@@ -345,6 +376,12 @@ public class LeaveRequestService {
      */
     @Transactional
     public String deleteLeaveRequest(Long leaveId) {
+    	
+    	LeaveRequest leaveRequest = leaveRequestRepository.findById(leaveId).orElse(null);
+
+		if (leaveRequest == null) {
+			throw new LeaveRequestNotFoundException("Leave request not found!");
+		}
 
         // Check if the LeaveRequest exists before deleting
         if (!leaveRequestRepository.existsById(leaveId)) {
@@ -353,6 +390,27 @@ public class LeaveRequestService {
 
         // Delete the LeaveRequest
         leaveRequestRepository.deleteByLeaveId(leaveId);
+        
+        List<EmployeeDTO> admins = userServiceClient.getEmployeesByRole("ADMIN");
+
+		if (admins == null || admins.isEmpty()) {
+		    throw new IllegalStateException("No ADMIN found to assign ticket");
+		}
+
+		// pick first admin (simple). Later you can do round-robin/least-loaded.
+		String adminEmployeeId = admins.get(0).getEmployeeId();
+
+		// assign ticket
+		leaveRequest.setAdminId(adminEmployeeId);
+		
+    
+		NotificationDto dto=new NotificationDto();
+		
+		dto.setEmployeeId(leaveRequest.getEmployeeId());
+		dto.setMessage(leaveRequest.getReason());
+		dto.setTitle("Leave Status Updated: "+leaveRequest.getStatus()+" For: "+ leaveRequest.getCategory());
+		dto.setCreatedBy(adminEmployeeId);
+		notificationClient.createNotificationForServices(dto);
         
         return "Leave Request deleted successfully!";
     }

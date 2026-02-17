@@ -2,6 +2,7 @@ package com.thrikaal.service.impl;
 
 
 
+import com.thrikaal.dto.AuditRequest;
 import com.thrikaal.dto.NotificationDto;
 import com.thrikaal.dto.NotificationRequestDTO;
 import com.thrikaal.dto.NotificationResponseDTO;
@@ -15,9 +16,11 @@ import com.thrikaal.entity.NotificationRecipient;
 import com.thrikaal.enums.TargetSelection;
 import com.thrikaal.exception.InvalidNotificationTargetException;
 import com.thrikaal.exception.NotificationNotFoundException;
+import com.thrikaal.feign.AuditFeignClient;
 import com.thrikaal.feign.UserServiceClient;
 import com.thrikaal.repo.NotificationRecipientRepository;
 import com.thrikaal.repo.NotificationRepository;
+import com.thrikaal.securityconfig.CurrentUser;
 import com.thrikaal.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,12 +45,19 @@ public class NotificationServiceImpl implements NotificationService {
 	 private final AuditFeignClient auditFeignClient;
 
     
-    CurrentUser user = CurrentUser.getCurrentUser();
+	 private String getCurrentEmployeeId() {
+		    return CurrentUser.getCurrentUser().getEmployeeId();
+		}
 
-    String role = user.getAuthorities().stream()
-            .findFirst()
-            .map(a -> a.getAuthority())
-            .orElse("UNKNOWN");
+		private String getCurrentUserRole() {
+		    return CurrentUser.getCurrentUser()
+		            .getAuthorities()
+		            .stream()
+		            .findFirst()
+		            .map(a -> a.getAuthority())
+		            .orElse("UNKNOWN");
+		}
+
 
 	@Transactional
 	@Override
@@ -77,8 +87,8 @@ public class NotificationServiceImpl implements NotificationService {
             auditFeignClient.logAudit(
                     AuditRequest.builder()
                             .level("CREATE")
-                            .user(user.getEmployeeId())
-                            .role(role)
+                            .user(getCurrentEmployeeId())
+                            .role(getCurrentUserRole())
                             .action("CREATE_NOTIFICATION")
                             .message("Notification created successfully")
                             .module("NOTIFICATION")
@@ -162,8 +172,8 @@ public class NotificationServiceImpl implements NotificationService {
         	auditFeignClient.logAudit(
                     AuditRequest.builder()
                             .level("UPDATE")
-                            .user(user.getEmployeeId())
-                            .role(role)
+                            .user(getCurrentEmployeeId())
+                            .role(getCurrentUserRole())
                             .action("UPDATE_NOTIFICATION")
                             .message("Notification updated successfully")
                             .module("NOTIFICATION")
@@ -204,8 +214,9 @@ public class NotificationServiceImpl implements NotificationService {
             auditFeignClient.logAudit(
                     AuditRequest.builder()
                             .level("DELETE")
-                            .user(user.getEmployeeId())
-                            .role(role)
+                            .user(getCurrentEmployeeId())
+                            .role(getCurrentUserRole())
+
                             .action("DELETE_NOTIFICATION")
                             .message("Notification deleted successfully")
                             .module("NOTIFICATION")

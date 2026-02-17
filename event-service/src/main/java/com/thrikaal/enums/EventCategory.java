@@ -1,5 +1,5 @@
 package com.thrikaal.enums;
 
 public enum EventCategory {
-    MEETING, COMPANY, TRAINING, TEAM
+	MEETING, COMPANY, TRAINING, TEAM
 }

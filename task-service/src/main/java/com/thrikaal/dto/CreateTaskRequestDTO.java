@@ -36,4 +36,6 @@ public class CreateTaskRequestDTO {
 
     @NotNull
     private OffsetDateTime deadlineAt;
+    
+    private String createdBy;
 }

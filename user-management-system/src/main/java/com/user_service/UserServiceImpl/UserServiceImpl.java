@@ -1,5 +1,6 @@
 package com.user_service.UserServiceImpl;
 
+
 import com.user_service.DTO.*;
 
 import com.user_service.Entity.Role;
@@ -23,6 +24,7 @@ import com.user_service.config.JwtUtil;
 import com.user_service.exception.*;
 
 import com.user_service.feignclient.AuditFeignClient;
+import com.user_service.feignclient.NotificationClient;
 
 import lombok.RequiredArgsConstructor;
 
@@ -74,6 +76,8 @@ public class UserServiceImpl implements UserService {
 	private final AuditFeignClient auditFeignClient;
 
 	private final TerminatedEmployeeRepository terminatedEmployeeRepository;
+	
+	private final NotificationClient notificationClient;
 
 	// ========================= REGISTER =========================
 	@Override
@@ -82,7 +86,6 @@ public class UserServiceImpl implements UserService {
 
 		// Authenticated creator EMAIL from JWT
 		String creatorEmail = SecurityContextHolder.getContext().getAuthentication().getName();
-
 		log.info("Authenticated creator email: {}", creatorEmail);
 
 		User creator = userRepository.findByEmail(creatorEmail)
@@ -164,7 +167,29 @@ public class UserServiceImpl implements UserService {
 						.action("CREATE_USER").message("User created with employeeId " + savedUser.getEmployeeId())
 						.module("USER").entity("User").entityId(savedUser.getEmployeeId()).serviceName("user-service")
 						.details("{\"role\":\"" + savedUser.getRole().getName() + "\"}").build());
+		
+		
+		List<UserResponseDTO> admins=getEmployeesByRole("ADMIN");
+		
+		if (admins == null || admins.isEmpty()) {
+		    throw new IllegalStateException("No ADMIN found to assign ticket");
+		}
+		
+		String title="Employee Registration "+LocalDateTime.now();
+		
+		String adminEmployeeId = admins.get(0).getEmployeeId();
+
+		NotificationDto dto2=new NotificationDto();
+		dto2.setCreatedBy(adminEmployeeId);
+		dto2.setEmployeeId(request.getEmployeeId());
+		dto2.setMessage("Registraion Sucessfull: "+request.getEmployeeId());
+		dto2.setTitle(title);
+		
+		notificationClient.createNotificationForServices(dto2);
+
+		
 		return userMapper.toResponse(savedUser);
+		
 	}
 
 	// ========================= LOGIN =========================
@@ -226,6 +251,17 @@ public class UserServiceImpl implements UserService {
 				user.getRole().getName());
 
 		log.info("Login successful for email={}, role={}", user.getEmail(), user.getRole().getName());
+		
+//		
+//		String title="Login Sucessfull "+LocalDateTime.now();
+//		
+//		NotificationDto dto2=new NotificationDto();
+//		dto2.setCreatedBy(user.getEmployeeId());
+//		dto2.setEmployeeId(user.getEmployeeId());
+//		dto2.setMessage("Login Sucessfull: "+user.getEmployeeId());
+//		dto2.setTitle(title);
+//		
+//		notificationClient.createNotificationForServices(dto2);
 
 		return responseDTO;
 	}
@@ -266,6 +302,25 @@ public class UserServiceImpl implements UserService {
 		}
 
 		user.setUpdatedAt(LocalDateTime.now());
+		
+		List<UserResponseDTO> admins=getEmployeesByRole("ADMIN");
+		
+		if (admins == null || admins.isEmpty()) {
+		    throw new IllegalStateException("No ADMIN found to assign ticket");
+		}
+		
+		String title="Profile Updated: "+LocalDateTime.now();
+		
+		String adminEmployeeId = admins.get(0).getEmployeeId();
+
+		NotificationDto dto2=new NotificationDto();
+		dto2.setCreatedBy(adminEmployeeId);
+		dto2.setEmployeeId(user.getEmployeeId());
+		dto2.setMessage("Profile Updated: "+user.getEmployeeId());
+		dto2.setTitle(title);
+		
+		notificationClient.createNotificationForServices(dto2);
+		
 
 		return userMapper.toResponse(userRepository.save(user));
 	}
@@ -331,6 +386,19 @@ public class UserServiceImpl implements UserService {
 				AuditRequest.builder().level("SECURITY").user(user.getEmployeeId()).role(user.getRole().getName())
 						.action("CHANGE_PASSWORD").message("User changed password").module("USER").entity("User")
 						.entityId(user.getEmployeeId()).serviceName("user-service").details("{}").build());
+		
+
+		String title="Employee Registration "+LocalDateTime.now();
+		
+		
+
+		NotificationDto dto2=new NotificationDto();
+		dto2.setCreatedBy(user.getEmployeeId());
+		dto2.setEmployeeId(user.getEmployeeId());
+		dto2.setMessage("Password Changed Sucessfully: "+user.getEmployeeId());
+		dto2.setTitle(title);
+		
+		notificationClient.createNotificationForServices(dto2);
 	}
 
 	public User findByEmployeeId(String employeeId) {
@@ -374,7 +442,7 @@ public class UserServiceImpl implements UserService {
 		} else if (departments != null && !departments.isEmpty()) {
 			users = userRepository.findByDepartmentIn(departments);
 		} else {
-			users = userRepository.findAll();
+			users = userRepository.findByActiveTrue();
 		}
 
 		return users.stream().map(this::toResponseDTO).toList();
@@ -455,6 +523,18 @@ public class UserServiceImpl implements UserService {
 				.message("Employee terminated with employeeId " + employee.getEmployeeId()).module("USER")
 				.entity("User").entityId(employee.getEmployeeId()) // ✅ entityId is terminated employee
 				.serviceName("user-service").details("{\"reason\":\"" + reason + "\"}").build());
+		
+
+//		String title="Employee Termination "+LocalDateTime.now();
+//		
+//		
+//		NotificationDto dto2=new NotificationDto();
+//		dto2.setCreatedBy(admin.getEmployeeId());
+//		dto2.setEmployeeId(admin.getEmployeeId());
+//		dto2.setMessage("You have been TERMINATED: "+admin.getEmployeeId()+" For:  "+reason);
+//		dto2.setTitle(title);
+//		
+//		notificationClient.createNotificationForServices(dto2);
 
 	}
 
@@ -522,4 +602,33 @@ public class UserServiceImpl implements UserService {
 		user.setProfileImage(null);
 		userRepository.save(user);
 	}
+	
+	@Override
+    public List<UserResponseDTO> getEmployeesByRole(String role) {
+        String normalized = normalizeRole(role);
+
+        return userRepository.findByRole_NameIgnoreCase(normalized).stream()
+                .map(this::toUserResponse)
+                .toList();
+    }
+
+    private String normalizeRole(String role) {
+        if (role == null) return null;
+        String r = role.trim().toUpperCase();
+        // handle "ROLE_ADMIN" and "ADMIN"
+        return r.startsWith("ROLE_") ? r.substring(5) : r;
+    }
+
+    private UserResponseDTO toUserResponse(User user) {
+        return UserResponseDTO.builder()
+                .employeeId(user.getEmployeeId())
+                .email(user.getEmail())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .username(user.getUsername())
+                .userType(user.getUserType())
+                .designation(user.getDesignation())
+                .department(user.getDepartment())
+                .build();
+    }
 }

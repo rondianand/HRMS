@@ -9,7 +9,7 @@ import lombok.*;
 @Builder
 public class EmailRequestDTO {
 
-    private String to;
-    private String subject;
-    private String body;
+	private String to;
+	private String subject;
+	private String body;
 }

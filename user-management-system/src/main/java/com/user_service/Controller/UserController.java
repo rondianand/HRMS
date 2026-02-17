@@ -193,5 +193,10 @@ public class UserController {
 		userService.removeAdminProfileImage(employeeId);
 		return ResponseEntity.ok(Map.of("message", "Profile image removed successfully"));
 	}
+	
+	 @GetMapping("/by-role")
+	    public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
+	        return userService.getEmployeesByRole(role);
+	    }
 
 }

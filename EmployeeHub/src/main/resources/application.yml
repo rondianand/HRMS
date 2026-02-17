@@ -4,10 +4,11 @@ server:
 spring:
   application:
     name: employee-hub
+
   datasource:
     url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
     username: root
-    password: buddy
+    password: Coder@9505
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
@@ -17,14 +18,31 @@ spring:
     properties:
       hibernate:
         format_sql: true
-  security:
-    user:
-      name: chandrabose
-      password: chandra@143
 
+# ==========================================
+# EUREKA CONFIGURATION (VERY IMPORTANT FIX)
+# ==========================================
 eureka:
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+    lease-renewal-interval-in-seconds: 10
+    lease-expiration-duration-in-seconds: 30
+
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka
     register-with-eureka: true
     fetch-registry: true
+
+# ==========================================
+# ACTUATOR (Optional but Recommended)
+# ==========================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always

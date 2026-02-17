@@ -12,10 +12,10 @@ import java.time.LocalDateTime;
 @Builder
 public class DocumentResponseDTO {
 
-    private Long id;
-    private String employeeId;
-    private String fileName;
-    private String fileType;
-    private DocumentType documentType;
-    private LocalDateTime uploadedAt;
+	private Long id;
+	private String employeeId;
+	private String fileName;
+	private String fileType;
+	private DocumentType documentType;
+	private LocalDateTime uploadedAt;
 }

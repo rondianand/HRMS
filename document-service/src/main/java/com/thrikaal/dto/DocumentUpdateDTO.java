@@ -8,5 +8,5 @@ import lombok.Setter;
 @Setter
 public class DocumentUpdateDTO {
 
-    private DocumentType documentType;
+	private DocumentType documentType;
 }

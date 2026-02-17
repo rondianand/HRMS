@@ -7,9 +7,9 @@ import lombok.Data;
 @Data
 public class DocumentUploadRequestDTO {
 
-    @NotNull
-    private String employeeId;
+	@NotNull
+	private String employeeId;
 
-    @NotNull
-    private DocumentType documentType;
+	@NotNull
+	private DocumentType documentType;
 }

@@ -159,7 +159,7 @@ public class LeaveRequestController {
      * DELETE /api/leave-requests/{leaveId}
      * Delete a leave request by its ID
      */
-    @DeleteMapping("delete/{leaveId}")
+    @DeleteMapping("/delete/{leaveId}")
     public ResponseEntity<String> deleteLeaveRequest(@PathVariable Long leaveId) {
         String response = leaveRequestService.deleteLeaveRequest(leaveId);
         if (response.equals("Leave Request not found!")) {

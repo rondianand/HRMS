@@ -29,16 +29,15 @@ public class TaskController {
 
     private final TaskService taskService;
 
-    @PreAuthorize("hasAnyRole('ADMIN')")
-    @PostMapping
+   
+    @PostMapping("/create")
     public TaskResponseDTO createTask(@Valid @RequestBody CreateTaskRequestDTO request,
     		@AuthenticationPrincipal CurrentUser user) {
     	validateAuth(user);
-        return taskService.createTask(request);
+        return taskService.createTask(request,user.getEmployeeId());
     }
     
     
-   
     @PostMapping("/self")
     public TaskResponseDTO selfTask(@Valid @RequestBody SelfTaskDTO request,
     		@AuthenticationPrincipal CurrentUser user) {
@@ -47,24 +46,24 @@ public class TaskController {
     }
     
     
-    @PreAuthorize("hasAnyRole('ADMIN')")
-    @PutMapping("/{taskId}")
+   
+    @PutMapping("/update/{taskId}")
     public TaskResponseDTO updateTask(
             @PathVariable UUID taskId,
             @Valid @RequestBody UpdateTaskRequestDTO request,
             @AuthenticationPrincipal CurrentUser user) {
 
         validateAuth(user);
-        return taskService.updateTask(taskId, request);
+        return taskService.updateTask(taskId, request,user.getEmployeeId());
     }
 
 
-    @GetMapping
+    @GetMapping("/getAll")
     public List<TaskResponseDTO> getAllTasks() {
         return taskService.getAllTasks();
     }
 
-    @GetMapping("/{taskId}")
+    @GetMapping("/get/{taskId}")
     public TaskResponseDTO getTaskById(@PathVariable UUID taskId) {
         return taskService.getTaskById(taskId);
     }
@@ -73,8 +72,19 @@ public class TaskController {
     public List<TaskResponseDTO> getTaskByEmployeeId(@PathVariable String employeeId) {
         return taskService.getAllTasks(employeeId);
     }
+    
+    
+    @GetMapping("/mytasks")
+    public List<TaskResponseDTO> getMyTasks(@AuthenticationPrincipal CurrentUser user) {
+        return taskService.getAllTasks(user.getEmployeeId());
+    }
+    
+    @GetMapping("/selftasks")
+    public List<TaskResponseDTO> getAllSelfTasks() {
+        return taskService.getAllSelfTasks();
+    }
 
-    @DeleteMapping("/{taskId}")
+    @DeleteMapping("/delete/{taskId}")
     public void deleteTask(@PathVariable UUID taskId) {
         taskService.deleteTaskById(taskId);
     }
@@ -105,8 +115,8 @@ public class TaskController {
     }
     
     
-    // ✅ Add / Update review for a specific task (authenticated reviewer via gateway header)
-    @PostMapping("/tasks/{taskId}")
+   
+    @PostMapping("/review/{taskId}")
     public TaskReviewResponseDTO addReviewForTask(
             @PathVariable UUID taskId,
             @AuthenticationPrincipal CurrentUser user,
@@ -114,4 +124,18 @@ public class TaskController {
     ) {
         return taskService.addOrUpdateReview(taskId, user.getEmployeeId(), request);
     }
+    
+    
+    @GetMapping("/reviews")
+    public List<TaskReviewResponseDTO> getReviewsByEmployeeId(
+    		@AuthenticationPrincipal CurrentUser user
+    ) {
+        return taskService.getReviewsByEmployeeId(user.getEmployeeId());
+    }
+    
+    @GetMapping("/allReviews")
+    public List<TaskReviewResponseDTO> getAllReviews() {
+        return taskService.getAllReviews();
+    }
+    
 }

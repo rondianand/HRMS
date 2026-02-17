@@ -5,11 +5,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
-public interface EventRepository extends JpaRepository<Event,Long> {
+public interface EventRepository extends JpaRepository<Event, Long> {
 
-    //List<Event> findAllByOrderByStartDateDescStartTimeDesc();
+	// List<Event> findAllByOrderByStartDateDescStartTimeDesc();
 
-    List<Event> findAllByOrderByCreatedAtDesc();
-    
-    List<Event> findByIdIn(List<Long> ids);
+	List<Event> findAllByOrderByCreatedAtDesc();
+
+	List<Event> findByIdIn(List<Long> ids);
 }

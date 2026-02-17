@@ -13,6 +13,6 @@ import lombok.Setter;
 @Builder
 public class DocumentTypeStatusDTO {
 
-    private DocumentType documentType;
-    private DocumentStatus status;
+	private DocumentType documentType;
+	private DocumentStatus status;
 }

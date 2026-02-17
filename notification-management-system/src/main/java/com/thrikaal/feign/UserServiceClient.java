@@ -10,7 +10,7 @@ import com.thrikaal.dto.UserDTO;
 
 @FeignClient(name = "user-service")
 public interface UserServiceClient {
-	@GetMapping("/internal/employees")
+	@GetMapping("/api/users/internal/employees")
 	public List<UserDTO> getEmployees(@RequestParam(required = false) List<String> employeeIds,
 			@RequestParam(required = false) List<String> departments);
 }

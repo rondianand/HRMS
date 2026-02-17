@@ -10,7 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 
 public interface DocumentService {
-    DocumentResponseDTO uploadDocument(String employeeId, MultipartFile file, DocumentType documentType,String createdBy);
+	DocumentResponseDTO uploadDocument(String employeeId, MultipartFile file, DocumentType documentType,String createdBy);
 
     List<DocumentResponseDTO> getDocumentsByEmployee(String employeeId);
 
@@ -21,8 +21,6 @@ public interface DocumentService {
     void deleteDocument(Long documentId, String employeeId);
 
     DocumentStatusResponseDTO getDocumentStatus(String employeeId);
-
-    DocumentResponseDTO updateDocument(Long documentId, String employeeId, MultipartFile file, DocumentType documentType, String updatedBy);
 
     List<DocumentStatusResponseDTO> getAllDocumentStatuses();
 }

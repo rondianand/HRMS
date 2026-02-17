@@ -10,11 +10,11 @@ import java.time.LocalDateTime;
 @Builder
 public class EmployeeNotificationResponseDTO {
 
-    private Long notificationId;
-    private String title;
-    private String message;
-    private Long eventId;
-    private LocalDate eventDate;
-    private boolean readStatus;
-    private LocalDateTime createdAt;
+	private Long notificationId;
+	private String title;
+	private String message;
+	private Long eventId;
+	private LocalDate eventDate;
+	private boolean readStatus;
+	private LocalDateTime createdAt;
 }

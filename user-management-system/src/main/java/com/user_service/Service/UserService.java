@@ -41,4 +41,6 @@ public interface UserService {
 	UserResponseDTO updateAdminProfileImage(String employeeId, MultipartFile image);
 
 	void removeAdminProfileImage(String employeeId);
+
+	List<UserResponseDTO> getEmployeesByRole(String role);
 }

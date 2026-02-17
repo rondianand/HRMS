@@ -12,6 +12,7 @@ import com.thrikaal.dto.AttendanceDTO;
 import com.thrikaal.dto.DepartmentPerformanceDTO;
 import com.thrikaal.dto.EmployeeDTO;
 import com.thrikaal.dto.EmployeePerformanceDTO;
+import com.thrikaal.dto.PerformanceDashboardDTO;
 import com.thrikaal.dto.TaskPerformanceDTO;
 import com.thrikaal.feign.AttendanceClient;
 import com.thrikaal.feign.EmployeeClient;
@@ -130,6 +131,25 @@ public class PerformanceService {
 		}
 
 		return resultList;
+	}
+
+	public List<TaskPerformanceDTO> getTopPerformers() {
+		return taskClient.getTopPerformers();
+	}
+
+	public List<TaskPerformanceDTO> getLowPerformers() {
+		return taskClient.getLowPerformers();
+	}
+
+	public PerformanceDashboardDTO getFullDashboard() {
+
+		List<DepartmentPerformanceDTO> department = getDepartmentPerformance();
+		List<EmployeePerformanceDTO> employees = getEmployeePerformanceList();
+		List<TaskPerformanceDTO> top = getTopPerformers();
+		List<TaskPerformanceDTO> low = getLowPerformers();
+
+		return PerformanceDashboardDTO.builder().departmentPerformance(department).employeePerformance(employees)
+				.topPerformers(top).lowPerformers(low).build();
 	}
 
 }

@@ -8,7 +8,7 @@ import org.springframework.http.ResponseEntity;
 import java.util.List;
 
 public interface EventService {
-    void createEvent(AdminEventRequestDTO request, String createdBy);
+	void createEvent(AdminEventRequestDTO request, String createdBy);
 
     List<EventResponseDTO> getEvents();
 
@@ -16,9 +16,11 @@ public interface EventService {
 
     void updateEvent(Long eventId, AdminEventRequestDTO request, String employeeId);
 
-    void deleteEvent(Long eventId);
+	void deleteEvent(Long eventId,String createdBy);
 
-	//List<EventResponseDTO> getAllEventsByEmployeeId(String employeeId);
+	
     
     List<EmployeeNotificationResponseDTO> getNotificationsByEmployeeId(String employeeId);
+
+	List<EventResponseDTO> getMyEvents(String employeeId);
 }

@@ -5,6 +5,7 @@ import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
 import com.attendance_service.DTOs.AttendanceDTO;
 import com.attendance_service.DTOs.AttendanceResponseDTO;
 import com.attendance_service.DTOs.AuditRequest;
+import com.attendance_service.DTOs.NotificationDto;
 import com.attendance_service.DTOs.UserResponse;
 import com.attendance_service.DepartTimings.DepartmentShiftService;
 import com.attendance_service.Entity.Attendance;
@@ -13,7 +14,9 @@ import com.attendance_service.Repository.AttendanceRepository;
 import com.attendance_service.Service.AttendanceService;
 import com.attendance_service.Status.AttendanceStatus;
 import com.attendance_service.userclient.AuditFeignClient;
+import com.attendance_service.userclient.NotificationClient;
 import com.attendance_service.userclient.UserClient;
+
 import com.attendance_service.SecurityConfig.CurrentUser;
 
 import lombok.RequiredArgsConstructor;
@@ -36,6 +39,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 	private final UserClient userClient;
 	private final AuditFeignClient audit;
 	private final DepartmentShiftService departmentShiftService;
+	private final NotificationClient notificationClient;
 
 	// ✅ FORCE LOCAL IST TIME
 
@@ -110,6 +114,17 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 			throw e;
 		}
+		
+		String title="CheckedIn : "+LocalDateTime.now();
+		
+		
+		NotificationDto dto2=new NotificationDto();
+		dto2.setCreatedBy(employeeId);
+		dto2.setEmployeeId(employeeId);
+		dto2.setMessage("CheckIn Sucessfull: "+dto.getLocationName());
+		dto2.setTitle(title);
+		notificationClient.createNotificationForServices(dto2);
+
 
 		return mapper.toDto(saved);
 	}
@@ -198,6 +213,16 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 			throw e;
 		}
+		
+		String title="CheckedOut : "+LocalDateTime.now();
+		
+		
+		NotificationDto dto2=new NotificationDto();
+		dto2.setCreatedBy(employeeId);
+		dto2.setEmployeeId(employeeId);
+		dto2.setMessage("CheckOut Sucessfull: "+saved.getLocationName());
+		dto2.setTitle(title);
+		notificationClient.createNotificationForServices(dto2);
 
 		return mapper.toDto(saved);
 	}

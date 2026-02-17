@@ -7,9 +7,9 @@ spring:
     name: task-service
 
   datasource:
-    url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3306/internal
     username: root
-    password: buddy
+    password: Coder@9505
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:

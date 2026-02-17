@@ -13,7 +13,7 @@ import java.util.List;
 @Builder
 public class DocumentStatusResponseDTO {
 
-    private String employeeId;
-    private long totalDocuments;
-    private List<DocumentTypeStatusDTO> documents;
+	private String employeeId;
+	private long totalDocuments;
+	private List<DocumentTypeStatusDTO> documents;
 }

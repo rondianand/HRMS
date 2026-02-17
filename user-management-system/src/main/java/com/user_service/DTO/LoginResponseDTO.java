@@ -1,12 +1,11 @@
 package com.user_service.DTO;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.*;
 
-@Getter
+@Data
 @AllArgsConstructor
+@NoArgsConstructor
 public class LoginResponseDTO {
-
 	private String accessToken;
 	private String refreshToken;
 	private String email;

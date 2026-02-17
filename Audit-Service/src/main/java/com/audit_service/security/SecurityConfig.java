@@ -10,21 +10,13 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @RequiredArgsConstructor
 public class SecurityConfig {
-
 	private final HeaderAuthFilter headerAuthFilter;
 
 	@Bean
 	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-
-		http.csrf(csrf -> csrf.disable()).authorizeHttpRequests(auth -> auth
-
-				// ✅ INTERNAL SERVICE CALL (NO AUTH)
-				.requestMatchers("/api/audit-log/log").permitAll()
-
-				// 🔐 ADMIN UI APIs
-				.requestMatchers("/api/audit-log/**").authenticated()
-
-				.anyRequest().permitAll())
+		http.csrf(csrf -> csrf.disable())
+				.authorizeHttpRequests(auth -> auth.requestMatchers("/api/audit-log/log").permitAll()
+						.requestMatchers("/api/audit-log/**").authenticated().anyRequest().permitAll())
 				.addFilterBefore(headerAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
 		return http.build();

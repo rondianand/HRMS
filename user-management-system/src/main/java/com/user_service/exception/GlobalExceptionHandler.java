@@ -12,8 +12,6 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-
-	// Handle all AppExceptions (your custom ones)
 	@ExceptionHandler(AppException.class)
 	public ResponseEntity<ApiError> handleAppException(AppException ex, HttpServletRequest request) {
 		HttpStatus status = ex.getStatus();
@@ -25,7 +23,6 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(status).body(body);
 	}
 
-	// Validation errors (@Valid)
 	@ExceptionHandler(MethodArgumentNotValidException.class)
 	public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
 		Map<String, String> fieldErrors = new HashMap<>();
@@ -38,7 +35,6 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.badRequest().body(body);
 	}
 
-	// Login failures (optional, since you use AuthenticationManager)
 	@ExceptionHandler(BadCredentialsException.class)
 	public ResponseEntity<ApiError> handleBadCredentials(BadCredentialsException ex, HttpServletRequest request) {
 		ApiError body = ApiError.builder().timestamp(Instant.now()).status(HttpStatus.UNAUTHORIZED.value())
@@ -48,7 +44,6 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
 	}
 
-	// Fallback (any unexpected exception)
 	@ExceptionHandler(Exception.class)
 	public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
 		ApiError body = ApiError.builder().timestamp(Instant.now()).status(HttpStatus.INTERNAL_SERVER_ERROR.value())

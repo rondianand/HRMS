@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.UUID;
 
 public interface TeamService {
-
 	TeamResponseDTO createTeam(TeamRequestDTO request, String createdBy);
 
 	TeamResponseDTO updateTeam(UUID teamId, TeamRequestDTO request, String string);

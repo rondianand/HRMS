@@ -19,16 +19,13 @@ public class SecurityConfig {
 	private final JwtAuthenticationFilter jwtAuthenticationFilter;
 	private final CustomUserDetailsService customUserDetailsService;
 
-	// 🔐 EMAIL-based Authentication Provider
+	/** EMAIL-based Authentication Provider */
 	@Bean
 	public DaoAuthenticationProvider authenticationProvider() {
-
 		DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
 
 		provider.setUserDetailsService(customUserDetailsService);
 		provider.setPasswordEncoder(passwordEncoder());
-
-		// Optional but helpful for debugging
 		provider.setHideUserNotFoundExceptions(false);
 
 		return provider;
@@ -38,8 +35,7 @@ public class SecurityConfig {
 	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 		http.csrf(csrf -> csrf.disable())
 				.authorizeHttpRequests(auth -> auth.requestMatchers("/api/users/login", "/api/users/refresh")
-						.permitAll()
-						.anyRequest().authenticated())
+						.permitAll().anyRequest().authenticated())
 				.authenticationProvider(authenticationProvider())
 				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

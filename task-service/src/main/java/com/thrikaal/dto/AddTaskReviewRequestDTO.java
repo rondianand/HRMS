@@ -1,20 +1,21 @@
 package com.thrikaal.dto;
+
 import com.thrikaal.enums.RatingValue;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.Getter;
-import lombok.Setter;
- 
-@Getter
-@Setter
+import lombok.*;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class AddTaskReviewRequestDTO {
- 
-    @NotBlank
-    private String employeeId; // review for this employee
- 
-    @NotNull
-    private RatingValue rating; // ONE..FIVE
- 
-    private String comments;
+
+	@NotBlank
+	private String employeeId;
+
+	@NotNull
+	private RatingValue rating;
+
+	private String comments;
 }

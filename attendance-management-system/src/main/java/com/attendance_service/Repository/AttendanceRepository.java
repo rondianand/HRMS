@@ -1,4 +1,3 @@
-
 package com.attendance_service.Repository;
 
 import com.attendance_service.Entity.Attendance;
@@ -16,34 +15,14 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
 	List<Attendance> findByEmployeeIdOrderByDateDesc(String employeeId);
 
-	// ✅ Fetch attendance for multiple employees
+	/** Fetch attendance for multiple employees */
 	List<Attendance> findByEmployeeIdInOrderByDateDesc(List<String> employeeIds);
 
 	List<Attendance> findByEmployeeIdInAndDateBetween(List<String> employeeIds, LocalDate from, LocalDate to);
 
-	// Optional: single employee date range query
+	/** Optional: single employee date range query */
 	@Query("SELECT a FROM Attendance a WHERE a.employeeId = :employeeId "
 			+ "AND FUNCTION('DATE', a.date) BETWEEN :start AND :end")
 	List<Attendance> findByEmployeeIdAndDateBetween(@Param("employeeId") String employeeId,
 			@Param("start") LocalDate start, @Param("end") LocalDate end);
 }
-
-/**
- * public interface AttendanceRepository extends JpaRepository<Attendance, Long>
- * {
- * 
- * Optional<Attendance> findByEmployeeIdAndDate(String employeeId, LocalDate
- * date);
- * 
- * List<Attendance> findByEmployeeIdOrderByDateDesc(String employeeId);
- * 
- * //Works even if date column is DATETIME @Query("SELECT a FROM Attendance a
- * " + "WHERE a.employeeId = :employeeId " + "AND FUNCTION('DATE', a.date)
- * BETWEEN :start AND :end") List<Attendance>
- * findByEmployeeIdAndDateBetween(@Param("employeeId") String
- * employeeId, @Param("start") LocalDate start, @Param("end") LocalDate end);
- * 
- * 
- * List<Attendance> findByEmployeeIdInAndDateBetween( List<String> employeeIds,
- * LocalDate from, LocalDate to ); }
- */

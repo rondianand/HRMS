@@ -1,13 +1,12 @@
 package com.user_service.DTO;
 
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import org.springframework.web.multipart.MultipartFile;
 
-@Getter
-@Setter
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class UserProfileUpdateDTO {
-
 	private String firstName;
 	private String lastName;
 

@@ -7,13 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -28,12 +22,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 /**
  * REST controller for handling ticket-related operations.
  *
- * Responsibilities:
- * - Ticket creation with optional file attachments
- * - Fetching tickets for employees
- * - Fetching records associated with tickets
- * - Updating ticket status
- * - Admin-specific ticket views
+ * Responsibilities: - Ticket creation with optional file attachments - Fetching
+ * tickets for employees - Fetching records associated with tickets - Updating
+ * ticket status - Admin-specific ticket views
  */
 @RestController
 @Slf4j
@@ -64,14 +55,12 @@ public class TicketController {
 	/**
 	 * Creates a new ticket with optional file attachments.
 	 *
-	 * Ticket data is received as JSON string to support
-	 * multipart/form-data requests with file uploads.
+	 * Ticket data is received as JSON string to support multipart/form-data
+	 * requests with file uploads.
 	 */
 	@PostMapping(value = "/create", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-	public ResponseEntity<?> createTicket(
-			@RequestPart("ticket") String ticketJson,
-			@RequestPart(value = "files", required = false) List<MultipartFile> files)
-			throws IOException {
+	public ResponseEntity<?> createTicket(@RequestPart("ticket") String ticketJson,
+			@RequestPart(value = "files", required = false) List<MultipartFile> files) throws IOException {
 
 		// Convert incoming JSON string to TicketDTO
 		ObjectMapper mapper = new ObjectMapper();
@@ -80,9 +69,7 @@ public class TicketController {
 		// EmployeeId extracted from authenticated context (token/header)
 		String employeeId = currentUser().getEmployeeId();
 
-		return ResponseEntity.ok(
-				ticketService.createTicket(ticketDTO, employeeId, files)
-		);
+		return ResponseEntity.ok(ticketService.createTicket(ticketDTO, employeeId, files));
 	}
 
 	/**
@@ -93,9 +80,7 @@ public class TicketController {
 
 		String employeeId = currentUser().getEmployeeId();
 
-		return ResponseEntity.ok(
-				ticketService.getTicketsByEmployeeId(employeeId)
-		);
+		return ResponseEntity.ok(ticketService.getTicketsByEmployeeId(employeeId));
 	}
 
 	/**
@@ -120,17 +105,13 @@ public class TicketController {
 	/**
 	 * Updates the status of a ticket.
 	 *
-	 * Typically used by admins or authorized users
-	 * to move tickets across states (OPEN, IN_PROGRESS, CLOSED).
+	 * Typically used by admins or authorized users to move tickets across states
+	 * (OPEN, IN_PROGRESS, CLOSED).
 	 */
 	@PutMapping("update/status/{id}")
-	public ResponseEntity<String> putMethodName(
-			@PathVariable String id,
-			@RequestParam String status) {
+	public ResponseEntity<String> putMethodName(@PathVariable String id, @RequestParam String status) {
 
-		return ResponseEntity.ok(
-				ticketService.updateStatus(id, status)
-		);
+		return ResponseEntity.ok(ticketService.updateStatus(id, status));
 	}
 
 	// ================== ADMIN ENDPOINTS ==================
@@ -147,13 +128,9 @@ public class TicketController {
 
 		log.info("[DEBUG] AdminId from token/header = {}", adminId);
 
-		List<TicketDTO> tickets =
-				ticketService.getTicketsForAdminEmployees(adminId);
+		List<TicketDTO> tickets = ticketService.getTicketsForAdminEmployees(adminId);
 
-		log.info(
-				"[DEBUG] Number of tickets fetched for admin's employees = {}",
-				tickets.size()
-		);
+		log.info("[DEBUG] Number of tickets fetched for admin's employees = {}", tickets.size());
 
 		return ResponseEntity.ok(tickets);
 	}

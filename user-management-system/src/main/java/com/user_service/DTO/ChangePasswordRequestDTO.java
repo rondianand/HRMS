@@ -1,12 +1,11 @@
 package com.user_service.DTO;
 
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
-@Getter
-@Setter
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class ChangePasswordRequestDTO {
-
 	private String currentPassword;
 	private String newPassword;
 }

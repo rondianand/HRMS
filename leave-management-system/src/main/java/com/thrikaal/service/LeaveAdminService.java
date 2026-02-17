@@ -1,10 +1,6 @@
 package com.thrikaal.service;
 
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -33,18 +29,18 @@ public class LeaveAdminService {
 	 */
 	public List<EmployeeLeaveDTO> getPendingEmployeeLeaveDetails() {
 
-		// 1) Fetch employees safely (ensure not null)
+		/** 1) Fetch employees safely (ensure not null) */
 		List<EmployeeDTO> employees = Optional.ofNullable(userServiceClient.getMyEmployees())
 				.orElse(Collections.emptyList());
 
-		// 2) Map employees by employeeId (duplicate-safe)
+		/** 2) Map employees by employeeId (duplicate-safe) */
 		Map<String, EmployeeDTO> employeeMap = employees.stream()
 				.collect(Collectors.toMap(EmployeeDTO::getEmployeeId, Function.identity(), (a, b) -> a));
 
-		// 3) Fetch ONLY pending leave requests
+		/** 3) Fetch ONLY pending leave requests */
 		List<LeaveRequest> pendingLeaves = leaveRequestRepository.findByStatusPendingSorted();
 
-		// 4) Combine leave data and employee data into DTO, sort by latest first
+		/** 4) Combine leave data and employee data into DTO, sort by latest first */
 		return pendingLeaves.stream().map(leave -> mapToEmployeeLeaveDTO(leave, employeeMap)).sorted(Comparator
 				.comparing(EmployeeLeaveDTO::getStartDate, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
 				.collect(Collectors.toList());
@@ -108,7 +104,6 @@ public class LeaveAdminService {
 			dto.setDepartment(employee.getDepartment());
 			dto.setProfileImage(employee.getProfileImage());
 		}
-
 		return dto;
 	}
 }

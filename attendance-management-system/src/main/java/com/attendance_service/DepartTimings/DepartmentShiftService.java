@@ -11,7 +11,7 @@ public class DepartmentShiftService {
 	private final Map<String, DepartmentShift> shiftMap = new HashMap<>();
 
 	public DepartmentShiftService() {
-		// Add all departments with short forms and full forms
+		/** Add all departments with short forms and full forms */
 		addDepartmentShift("FD", "FullStack Developer", LocalTime.of(9, 0), LocalTime.of(18, 30));
 		addDepartmentShift("RD", "Research and Development", LocalTime.of(10, 0), LocalTime.of(19, 30));
 		addDepartmentShift("IT", "Information Technology", LocalTime.of(9, 0), LocalTime.of(18, 30));
@@ -27,15 +27,11 @@ public class DepartmentShiftService {
 		if (department == null) {
 			return new DepartmentShift(LocalTime.of(9, 0), LocalTime.of(18, 0));
 		}
-
-		// Normalize input to uppercase
 		String key = department.trim().toUpperCase();
-
-		// Return mapped shift or default
 		return shiftMap.getOrDefault(key, new DepartmentShift(LocalTime.of(9, 0), LocalTime.of(18, 0)));
 	}
 
-	// Inner class to store shift times
+	/** Inner class to store shift times */
 	public static class DepartmentShift {
 		private LocalTime startTime;
 		private LocalTime endTime;

@@ -1,16 +1,15 @@
 package com.thrikaal.dto;
 
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
-@Getter
-@Setter
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class TaskEmployeeDTO {
-
-    private String employeeId;
-    private String firstName;
-    private String lastName;
-    private String email;
-    private boolean active;
-    private String department;
+	private String employeeId;
+	private String firstName;
+	private String lastName;
+	private String email;
+	private boolean active;
+	private String department;
 }

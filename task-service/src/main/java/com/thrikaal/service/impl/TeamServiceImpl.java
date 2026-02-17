@@ -8,10 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import com.thrikaal.client.NotificationClient;
-import com.thrikaal.dto.NotificationDto;
-import com.thrikaal.dto.NotificationTeamDto;
-import com.thrikaal.dto.TeamRequestDTO;
-import com.thrikaal.dto.TeamResponseDTO;
+import com.thrikaal.dto.*;
 import com.thrikaal.entity.Team;
 import com.thrikaal.exception.TeamNotFoundException;
 import com.thrikaal.repo.TeamRepository;
@@ -23,141 +20,124 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class TeamServiceImpl implements TeamService {
+	private final TeamRepository teamRepository;
+	private final NotificationClient notificationClient;
 
-    private final TeamRepository teamRepository;
-    private final NotificationClient notificationClient;
-   
+	@Override
+	public TeamResponseDTO createTeam(TeamRequestDTO request, String createdBy) {
 
-    @Override
-    public TeamResponseDTO createTeam(TeamRequestDTO request,String createdBy) {
+		Team team = Team.builder().name(request.getName()).employeeIds(request.getEmployeeIds()).active(true).build();
 
-        Team team = Team.builder()
-                .name(request.getName())
-                .employeeIds(request.getEmployeeIds())
-                .active(true)
-                .build();
+		teamRepository.save(team);
 
-        teamRepository.save(team);
-        
-        String title="Team Created";
- 		String message="Team Created For Task Assignment";
- 		
- 		NotificationTeamDto dto=new NotificationTeamDto();
- 		dto.setCreatedBy(createdBy);
- 		dto.setEmployeeIds(request.getEmployeeIds());
- 		dto.setMessage(message);
- 		dto.setTitle(title);
- 		notificationClient.createNotificationForTeamServices(dto);
-        
-        return map(team);
-    }
+		String title = "Team Created";
+		String message = "Team Created For Task Assignment";
 
-    @Override
-    public TeamResponseDTO updateTeam(UUID teamId, TeamRequestDTO request,String createdBy) {
+		NotificationTeamDto dto = new NotificationTeamDto();
+		dto.setCreatedBy(createdBy);
+		dto.setEmployeeIds(request.getEmployeeIds());
+		dto.setMessage(message);
+		dto.setTitle(title);
+		notificationClient.createNotificationForTeamServices(dto);
 
-        Team team = teamRepository.findById(teamId)
-                .orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + teamId));
+		return map(team);
+	}
 
+	@Override
+	public TeamResponseDTO updateTeam(UUID teamId, TeamRequestDTO request, String createdBy) {
+		Team team = teamRepository.findById(teamId)
+				.orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + teamId));
 
-        Set<String> oldEmployeeIds = new HashSet<>(team.getEmployeeIds());
-        Set<String> newEmployeeIds = new HashSet<>(request.getEmployeeIds());
+		Set<String> oldEmployeeIds = new HashSet<>(team.getEmployeeIds());
+		Set<String> newEmployeeIds = new HashSet<>(request.getEmployeeIds());
 
-        // Find added employees
-        Set<String> addedEmployees = new HashSet<>(newEmployeeIds);
-        addedEmployees.removeAll(oldEmployeeIds);
+		// Find added employees
+		Set<String> addedEmployees = new HashSet<>(newEmployeeIds);
+		addedEmployees.removeAll(oldEmployeeIds);
 
-        // Find removed employees
-        Set<String> removedEmployees = new HashSet<>(oldEmployeeIds);
-        removedEmployees.removeAll(newEmployeeIds);
+		// Find removed employees
+		Set<String> removedEmployees = new HashSet<>(oldEmployeeIds);
+		removedEmployees.removeAll(newEmployeeIds);
 
-        // Update team
-        team.setName(request.getName());
-        team.setEmployeeIds(newEmployeeIds);
-        teamRepository.save(team);
+		// Update team
+		team.setName(request.getName());
+		team.setEmployeeIds(newEmployeeIds);
+		teamRepository.save(team);
 
-        // Notify added employees
-        if (!addedEmployees.isEmpty()) {
-            NotificationTeamDto addedDto = new NotificationTeamDto();
-            addedDto.setCreatedBy(createdBy);
-            addedDto.setEmployeeIds(addedEmployees);
-            addedDto.setTitle("Added to Team");
-            addedDto.setMessage("You have been added to team: " + team.getName());
+		// Notify added employees
+		if (!addedEmployees.isEmpty()) {
+			NotificationTeamDto addedDto = new NotificationTeamDto();
+			addedDto.setCreatedBy(createdBy);
+			addedDto.setEmployeeIds(addedEmployees);
+			addedDto.setTitle("Added to Team");
+			addedDto.setMessage("You have been added to team: " + team.getName());
 
-            notificationClient.createNotificationForTeamServices(addedDto);
-        }
+			notificationClient.createNotificationForTeamServices(addedDto);
+		}
 
-        // Notify removed employees
-        if (!removedEmployees.isEmpty()) {
-            NotificationTeamDto removedDto = new NotificationTeamDto();
-            removedDto.setCreatedBy(createdBy);
-            removedDto.setEmployeeIds(removedEmployees);
-            removedDto.setTitle("Removed from Team");
-            removedDto.setMessage("You have been removed from team: " + team.getName());
+		// Notify removed employees
+		if (!removedEmployees.isEmpty()) {
+			NotificationTeamDto removedDto = new NotificationTeamDto();
+			removedDto.setCreatedBy(createdBy);
+			removedDto.setEmployeeIds(removedEmployees);
+			removedDto.setTitle("Removed from Team");
+			removedDto.setMessage("You have been removed from team: " + team.getName());
 
-            notificationClient.createNotificationForTeamServices(removedDto);
-        }
+			notificationClient.createNotificationForTeamServices(removedDto);
+		}
 
-        return map(team);
-    }
+		return map(team);
+	}
 
-    @Transactional(readOnly = true)
-    @Override
-    public List<TeamResponseDTO> getTeamsList() {
-		
-		 return teamRepository.findAll() .stream() .map(this::map) .toList();
-		
-  
-    }
-    
-    @Override
-    @Transactional(readOnly = true)
-    public List<TeamResponseDTO> getMyTeams(String employeeId) {
+	@Transactional(readOnly = true)
+	@Override
+	public List<TeamResponseDTO> getTeamsList() {
 
-        return teamRepository.findByEmployeeId(employeeId)
-                .stream()
-                .map(this::map)
-                .toList();
-    }
+		return teamRepository.findAll().stream().map(this::map).toList();
+	}
 
-    
-    @Override
-    public TeamResponseDTO getTeamById(UUID teamId) {
+	@Override
+	@Transactional(readOnly = true)
+	public List<TeamResponseDTO> getMyTeams(String employeeId) {
 
-        Team team = teamRepository.findById(teamId)
-                .orElseThrow(() ->new TeamNotFoundException("Team not found with id: " + teamId));
+		return teamRepository.findByEmployeeId(employeeId).stream().map(this::map).toList();
+	}
 
-        return map(team);
-    }
+	@Override
+	public TeamResponseDTO getTeamById(UUID teamId) {
 
-    @Override
-    public void deleteTeamById(UUID teamId,String createdBy) {
-        Team team = teamRepository.findById(teamId)
-                .orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + teamId));
-        team.setActive(false);
-        
-     // 1️⃣ Get employees before deletion
-        Set<String> employeeIds = new HashSet<>(team.getEmployeeIds());
+		Team team = teamRepository.findById(teamId)
+				.orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + teamId));
 
-        // 2️⃣ Send notification to all team members
-        if (employeeIds != null && !employeeIds.isEmpty()) {
+		return map(team);
+	}
 
-            NotificationTeamDto dto = new NotificationTeamDto();
-            dto.setCreatedBy(createdBy);
-            dto.setEmployeeIds(employeeIds);
-            dto.setTitle("Team Deleted");
-            dto.setMessage("Team '" + team.getName() + "' has been deleted.");
+	@Override
+	public void deleteTeamById(UUID teamId, String createdBy) {
+		Team team = teamRepository.findById(teamId)
+				.orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + teamId));
+		team.setActive(false);
 
-            notificationClient.createNotificationForTeamServices(dto);
-        }
-        
-        teamRepository.delete(team);
-    }
+		/** 1️) Get employees before deletion */
+		Set<String> employeeIds = new HashSet<>(team.getEmployeeIds());
 
-    private TeamResponseDTO map(Team team) {
-        return TeamResponseDTO.builder()
-                .teamId(team.getTeamId())
-                .name(team.getName())
-                .employeeIds(team.getEmployeeIds())
-                .build();
-    }
+		/** 2️) Send notification to all team members */
+		if (employeeIds != null && !employeeIds.isEmpty()) {
+
+			NotificationTeamDto dto = new NotificationTeamDto();
+			dto.setCreatedBy(createdBy);
+			dto.setEmployeeIds(employeeIds);
+			dto.setTitle("Team Deleted");
+			dto.setMessage("Team '" + team.getName() + "' has been deleted.");
+
+			notificationClient.createNotificationForTeamServices(dto);
+		}
+
+		teamRepository.delete(team);
+	}
+
+	private TeamResponseDTO map(Team team) {
+		return TeamResponseDTO.builder().teamId(team.getTeamId()).name(team.getName())
+				.employeeIds(team.getEmployeeIds()).build();
+	}
 }

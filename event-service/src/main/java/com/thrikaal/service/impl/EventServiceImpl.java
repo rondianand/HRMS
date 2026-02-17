@@ -1,20 +1,13 @@
 package com.thrikaal.service.impl;
 
-import com.thrikaal.dto.AdminEventRequestDTO;
-import com.thrikaal.dto.AuditRequest;
-import com.thrikaal.dto.EmailRequestDTO;
-import com.thrikaal.dto.EmployeeNotificationResponseDTO;
-import com.thrikaal.dto.EventResponseDTO;
-import com.thrikaal.dto.NotificationTeamDto;
-import com.thrikaal.dto.UserDTO;
+import com.thrikaal.dto.*;
+
 import com.thrikaal.entity.Event;
 import com.thrikaal.entity.EventRecipient;
 import com.thrikaal.enums.EventStatus;
 import com.thrikaal.enums.MeetingType;
 import com.thrikaal.exception.*;
-import com.thrikaal.feign.AuditFeignClient;
-import com.thrikaal.feign.NotificationClient;
-import com.thrikaal.feign.UserServiceClient;
+import com.thrikaal.feign.*;
 import com.thrikaal.notify.EmailService;
 import com.thrikaal.notify.EventEmailTemplate;
 import com.thrikaal.repo.EventRecepientRepository;
@@ -41,27 +34,21 @@ import java.util.stream.Collectors;
 @Slf4j
 public class EventServiceImpl implements EventService {
 
-   private final EventRepository eventRepository;
+	private final EventRepository eventRepository;
 	private final EmailService emailService;
 	private final UserServiceClient userServiceClient;
 	private final EventRecepientRepository eventRecepientRepository;
 	private final NotificationClient notificationClient;
 	private final AuditFeignClient auditFeignClient;
 
-	
 	private String getCurrentEmployeeId() {
-	    return CurrentUser.getCurrentUser().getEmployeeId();
+		return CurrentUser.getCurrentUser().getEmployeeId();
 	}
 
 	private String getCurrentUserRole() {
-	    return CurrentUser.getCurrentUser()
-	            .getAuthorities()
-	            .stream()
-	            .findFirst()
-	            .map(a -> a.getAuthority())
-	            .orElse("UNKNOWN");
+		return CurrentUser.getCurrentUser().getAuthorities().stream().findFirst().map(a -> a.getAuthority())
+				.orElse("UNKNOWN");
 	}
-
 
 	@Transactional
 	@Override
@@ -87,29 +74,17 @@ public class EventServiceImpl implements EventService {
 
 		notifyUsers(event, request, "New Event Created", createdBy);
 
-		 // ================= AUDIT =================
-        try {
+		// ================= AUDIT =================
+		try {
 
-            auditFeignClient.logAudit(
-                    AuditRequest.builder()
-                            .level("CREATE")
-                            .user(getCurrentEmployeeId())
-                            .role(getCurrentUserRole())
-                            .action("CREATE_EVENT")
-                            .message("Event created successfully")
-                            .module("EVENT")
-                            .entity("Event")
-                            .entityId(String.valueOf(event.getId()))
-                            .serviceName("event-service")
-                            .details("{\"title\":\"" + event.getTitle() + "\"}")
-                            .build()
-            );
+			auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("CREATE_EVENT").message("Event created successfully")
+					.module("EVENT").entity("Event").entityId(String.valueOf(event.getId()))
+					.serviceName("event-service").details("{\"title\":\"" + event.getTitle() + "\"}").build());
 
-        } catch (Exception ex) {
-            log.warn("Audit logging failed (CREATE_EVENT): {}", ex.getMessage());
-        }
-
-
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (CREATE_EVENT): {}", ex.getMessage());
+		}
 	}
 
 	@Transactional
@@ -138,96 +113,63 @@ public class EventServiceImpl implements EventService {
 		eventRepository.save(event);
 		eventRecepientRepository.deleteByEventId(eventId);
 
-		// notify new users
 		notifyUsers(event, request, "Event Updated", createdBy);
 
-		 // ================= AUDIT =================
-        try {
-        	
-        	auditFeignClient.logAudit(
-                    AuditRequest.builder()
-                            .level("UPDATE")
-                            .user(getCurrentEmployeeId())
-                            .role(getCurrentUserRole())
-                            .action("UPDATE_EVENT")
-                            .message("Event updated successfully")
-                            .module("EVENT")
-                            .entity("Event")
-                            .entityId(String.valueOf(eventId))
-                            .serviceName("event-service")
-                            .details("{\"title\":\"" + event.getTitle() + "\"}")
-                            .build()
-            );
+		// ================= AUDIT =================
+		try {
 
-        } catch (Exception ex) {
-            log.warn("Audit logging failed (UPDATE_EVENT): {}", ex.getMessage());
-        }
+			auditFeignClient.logAudit(AuditRequest.builder().level("UPDATE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("UPDATE_EVENT").message("Event updated successfully")
+					.module("EVENT").entity("Event").entityId(String.valueOf(eventId)).serviceName("event-service")
+					.details("{\"title\":\"" + event.getTitle() + "\"}").build());
 
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (UPDATE_EVENT): {}", ex.getMessage());
+		}
 	}
 
 	@Transactional
 	@Override
 	public void deleteEvent(Long eventId, String createdBy) {
 
-	    log.info("Deleting event [{}]", eventId);
+		log.info("Deleting event [{}]", eventId);
 
-	    Event event = eventRepository.findById(eventId)
-	            .orElseThrow(() -> new EventNotFoundException(eventId));
+		Event event = eventRepository.findById(eventId).orElseThrow(() -> new EventNotFoundException(eventId));
 
-	    // 🔹 Extract required data BEFORE delete
-	    List<String> employeeIds = eventRecepientRepository.findByEventId(eventId)
-	            .stream()
-	            .map(EventRecipient::getEmployeeId)
-	            .toList();
+		/** Extract required data BEFORE delete */
+		List<String> employeeIds = eventRecepientRepository.findByEventId(eventId).stream()
+				.map(EventRecipient::getEmployeeId).toList();
 
-	    // 🔹 Call async with SAFE data (not entity)
-	    notifyUsersOnDelete(eventId, employeeIds, createdBy);
+		/** Call async with SAFE data (not entity) */
+		notifyUsersOnDelete(eventId, employeeIds, createdBy);
 
-	    // 🔹 Now delete safely
-	    eventRecepientRepository.deleteAllByEvent(event);
-	    eventRepository.delete(event);
+		eventRecepientRepository.deleteAllByEvent(event);
+		eventRepository.delete(event);
 
+		log.info("Event [{}] deleted successfully", eventId);
 
-	    log.info("Event [{}] deleted successfully", eventId);
+		// ================= AUDIT =================
+		try {
 
-		 // ================= AUDIT =================
-        try {
+			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("DELETE_EVENT").message("Event deleted successfully")
+					.module("EVENT").entity("Event").entityId(String.valueOf(eventId)).serviceName("event-service")
+					.details("{}").build());
 
-        	auditFeignClient.logAudit(
-                    AuditRequest.builder()
-                            .level("DELETE")
-                            .user(getCurrentEmployeeId())
-                            .role(getCurrentUserRole())
-                            .action("DELETE_EVENT")
-                            .message("Event deleted successfully")
-                            .module("EVENT")
-                            .entity("Event")
-                            .entityId(String.valueOf(eventId))
-                            .serviceName("event-service")
-                            .details("{}")
-                            .build()
-            );
-
-        } catch (Exception ex) {
-            log.warn("Audit logging failed (DELETE_EVENT): {}", ex.getMessage());
-        }
-
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (DELETE_EVENT): {}", ex.getMessage());
+		}
 	}
-
 
 	@Override
 	public ResponseEntity<EventResponseDTO> getEventById(Long eventId) {
-
 		Event event = eventRepository.findById(eventId).orElseThrow(() -> new RuntimeException("Event not found"));
-
 		return ResponseEntity.ok(mapToResponseDTO(event));
 	}
 
 	@Override
 	public List<EventResponseDTO> getEvents() {
-
 		List<Event> events = eventRepository.findAllByOrderByCreatedAtDesc();
-
 		return events.stream().map(this::mapToResponseDTO).collect(Collectors.toList());
 	}
 
@@ -235,7 +177,6 @@ public class EventServiceImpl implements EventService {
 	public List<EmployeeNotificationResponseDTO> getNotificationsByEmployeeId(String employeeId) {
 
 		List<Object[]> results = eventRecepientRepository.findNotificationsByEmployeeId(employeeId);
-
 		List<EmployeeNotificationResponseDTO> responseList = new ArrayList<>();
 
 		if (results == null || results.isEmpty()) {
@@ -244,10 +185,8 @@ public class EventServiceImpl implements EventService {
 		}
 
 		for (Object[] obj : results) {
-
 			EventRecipient recipient = (EventRecipient) obj[0];
 			Event event = (Event) obj[1];
-
 			EmployeeNotificationResponseDTO dto = EmployeeNotificationResponseDTO.builder()
 					.notificationId(event.getId()).title(event.getTitle()).message(event.getDescription())
 					.eventId(event.getId()).eventDate(event.getStartDate()).readStatus(recipient.isViewed())
@@ -256,9 +195,7 @@ public class EventServiceImpl implements EventService {
 			responseList.add(dto);
 		}
 		System.out.println(responseList);
-
 		return responseList.reversed();
-
 	}
 
 	@Override
@@ -394,60 +331,49 @@ public class EventServiceImpl implements EventService {
 			}
 		}
 
-		// 3️⃣ Call Notification Microservice
+		/** 3️) Call Notification Microservice */
 		sendNotificationThroughClient(event, users, messagePrefix, createdBy);
 
 		log.info("Successfully notified [{}] users for event [{}]", users.size(), event.getId());
 	}
 
 	@Async
-private void notifyUsersOnDelete(Long eventId,
-                                 List<String> employeeIds,
-                                 String createdBy) {
+	private void notifyUsersOnDelete(Long eventId, List<String> employeeIds, String createdBy) {
 
-    log.info("Notifying users about cancellation of event [{}]", eventId);
+		log.info("Notifying users about cancellation of event [{}]", eventId);
 
-    if (employeeIds.isEmpty()) {
-        log.warn("No recipients found for deleted event [{}]", eventId);
-        return;
-    }
+		if (employeeIds.isEmpty()) {
+			log.warn("No recipients found for deleted event [{}]", eventId);
+			return;
+		}
 
-    // Fetch event fresh (optional but safe)
-    Event event = eventRepository.findById(eventId).orElse(null);
+		Event event = eventRepository.findById(eventId).orElse(null);
 
-    // Fetch users
-    List<UserDTO> users = fetchUsersFromUserService(employeeIds);
+		List<UserDTO> users = fetchUsersFromUserService(employeeIds);
 
-    if (users.isEmpty()) {
-        log.warn("No users resolved for deleted event [{}]", eventId);
-        return;
-    }
+		if (users.isEmpty()) {
+			log.warn("No users resolved for deleted event [{}]", eventId);
+			return;
+		}
 
-    String subject = "❌ Event Cancelled";
-    String content = "The event has been cancelled.";
+		String subject = "❌ Event Cancelled";
+		String content = "The event has been cancelled.";
 
-    for (UserDTO user : users) {
-        try {
-            emailService.sendEmail(
-                    EmailRequestDTO.builder()
-                            .to(user.getEmail())
-                            .subject(subject)
-                            .body(content)
-                            .build());
-        } catch (Exception ex) {
-            log.error("Failed to send cancellation notice to [{}]",
-                    user.getEmployeeId(), ex);
-        }
-    }
+		for (UserDTO user : users) {
+			try {
+				emailService.sendEmail(
+						EmailRequestDTO.builder().to(user.getEmail()).subject(subject).body(content).build());
+			} catch (Exception ex) {
+				log.error("Failed to send cancellation notice to [{}]", user.getEmployeeId(), ex);
+			}
+		}
 
-    sendDeleteNotificationThroughClient(event, employeeIds, createdBy);
+		sendDeleteNotificationThroughClient(event, employeeIds, createdBy);
 
-    log.info("Event [{}] deletion notification sent to [{}] users",
-            eventId, users.size());
-}
+		log.info("Event [{}] deletion notification sent to [{}] users", eventId, users.size());
+	}
 
-
-	@Scheduled(fixedRate = 60000) // every 1 min
+	@Scheduled(fixedRate = 60000)
 	@Transactional
 	public void updateEventStatus() {
 
@@ -472,12 +398,10 @@ private void notifyUsersOnDelete(Long eventId,
 
 			Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-			String formattedMessage =
-	                buildEventDetailsMessage(event, messagePrefix);
-			
+			String formattedMessage = buildEventDetailsMessage(event, messagePrefix);
+
 			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(employeeIds).createdBy(createdBy)
-					.title(messagePrefix + ": " + event.getTitle())
-					.message(formattedMessage).build();
+					.title(messagePrefix + ": " + event.getTitle()).message(formattedMessage).build();
 
 			notificationClient.createNotificationForTeamServices(dto);
 
@@ -492,13 +416,10 @@ private void notifyUsersOnDelete(Long eventId,
 	private void sendDeleteNotificationThroughClient(Event event, List<String> employeeIds, String createdBy) {
 
 		try {
-			
-			 String formattedMessage =
-		                buildEventDetailsMessage(event, "❌ Event Cancelled");
+			String formattedMessage = buildEventDetailsMessage(event, "❌ Event Cancelled");
 
 			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(new HashSet<>(employeeIds))
-					.createdBy(createdBy).title("Event Deleted: " + event.getTitle())
-					.message(formattedMessage).build();
+					.createdBy(createdBy).title("Event Deleted: " + event.getTitle()).message(formattedMessage).build();
 
 			notificationClient.createNotificationForTeamServices(dto);
 
@@ -509,37 +430,32 @@ private void notifyUsersOnDelete(Long eventId,
 			throw new NotificationDispatchException("Failed to send delete notification via notification-service", ex);
 		}
 	}
-	
+
 	private String buildEventDetailsMessage(Event event, String prefix) {
 
-	    StringBuilder message = new StringBuilder();
+		StringBuilder message = new StringBuilder();
 
-	    message.append(prefix).append("\n\n");
-	    message.append("📢 Event Details\n\n");
+		message.append(prefix).append("\n\n");
+		message.append("📢 Event Details\n\n");
 
-	    message.append("Title       : ").append(event.getTitle()).append("\n");
-	    message.append("Description : ").append(event.getDescription()).append("\n");
-	    message.append("Category    : ").append(event.getCategory()).append("\n");
-	    message.append("Priority    : ").append(event.getPriority()).append("\n");
+		message.append("Title       : ").append(event.getTitle()).append("\n");
+		message.append("Description : ").append(event.getDescription()).append("\n");
+		message.append("Category    : ").append(event.getCategory()).append("\n");
+		message.append("Priority    : ").append(event.getPriority()).append("\n");
 
-	    message.append("Start       : ")
-	            .append(event.getStartDate()).append(" | ")
-	            .append(event.getStartTime()).append("\n");
+		message.append("Start       : ").append(event.getStartDate()).append(" | ").append(event.getStartTime())
+				.append("\n");
 
-	    if (event.getEndDate() != null && event.getEndTime() != null) {
-	        message.append("End         : ")
-	                .append(event.getEndDate()).append(" | ")
-	                .append(event.getEndTime()).append("\n");
-	    }
+		if (event.getEndDate() != null && event.getEndTime() != null) {
+			message.append("End         : ").append(event.getEndDate()).append(" | ").append(event.getEndTime())
+					.append("\n");
+		}
 
-	    message.append("Meeting Type: ").append(event.getMeetingType()).append("\n");
+		message.append("Meeting Type: ").append(event.getMeetingType()).append("\n");
 
-	    if (event.getMeetingLink() != null) {
-	        message.append("Meeting Link: ").append(event.getMeetingLink()).append("\n");
-	    }
-
-	    return message.toString();
+		if (event.getMeetingLink() != null) {
+			message.append("Meeting Link: ").append(event.getMeetingLink()).append("\n");
+		}
+		return message.toString();
 	}
-
-
 }

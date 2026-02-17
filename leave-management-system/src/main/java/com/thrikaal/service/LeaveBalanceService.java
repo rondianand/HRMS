@@ -1,12 +1,8 @@
 package com.thrikaal.service;
 
-import com.thrikaal.client.AuditFeignClient;
-import com.thrikaal.client.NotificationClient;
-import com.thrikaal.client.UserServiceClient;
-import com.thrikaal.dto.AuditRequest;
-import com.thrikaal.dto.EmployeeDTO;
-import com.thrikaal.dto.LeaveBalanceDTO;
-import com.thrikaal.dto.NotificationDto;
+import com.thrikaal.client.*;
+import com.thrikaal.dto.*;
+
 import com.thrikaal.entity.EmployeeLeaveBalance;
 import com.thrikaal.repo.EmployeeLeaveBalanceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +33,6 @@ public class LeaveBalanceService {
 	/** Audit message length limits to avoid DB overflow */
 	private static final int MESSAGE_MAX_LENGTH = 255;
 	private static final int DETAILS_MAX_LENGTH = 2000;
-	
 
 	/** Repository for leave balance persistence */
 	@Autowired
@@ -72,14 +67,14 @@ public class LeaveBalanceService {
 				/** Audit success case */
 				logAudit(employee.getEmployeeId(), "CREATE", "LEAVE_BALANCE_GENERATION",
 						"Leave balance generated successfully", "Scheduled accrual completed");
-				
+
 			} catch (Exception ex) {
 				/** Audit failure case without interrupting the batch */
 				logAudit(employee.getEmployeeId(), "ERROR", "LEAVE_BALANCE_GENERATION_FAILED", ex.getMessage(),
 						"Accrual failed");
 			}
 		}
-		
+
 	}
 
 	// ================== CORE LOGIC ==================

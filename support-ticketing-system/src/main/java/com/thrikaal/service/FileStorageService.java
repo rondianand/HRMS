@@ -30,8 +30,6 @@ public class FileStorageService {
 	 * @throws IOException if file reading fails
 	 */
 	public byte[] storeFile(MultipartFile file) throws IOException {
-
-		// Return the file content as a byte array (binary data)
 		return file.getBytes();
 	}
 }

@@ -24,22 +24,17 @@ public class FeignAuthInterceptor implements RequestInterceptor {
 	 */
 	@Override
 	public void apply(feign.RequestTemplate template) {
-
 		ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
 
-		// No active HTTP request (e.g., async or scheduled job)
 		if (attrs == null)
 			return;
 
 		HttpServletRequest request = attrs.getRequest();
 
-		// User context headers
 		copyHeader(request, template, "email");
 		copyHeader(request, template, "roles");
 		copyHeader(request, template, "employeeId");
 		copyHeader(request, template, "department");
-
-		// Authorization token propagation
 		copyHeader(request, template, "Authorization");
 	}
 

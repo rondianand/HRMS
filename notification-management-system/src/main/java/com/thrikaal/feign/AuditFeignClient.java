@@ -6,8 +6,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 
 import com.thrikaal.dto.AuditRequest;
 
-
-
 @FeignClient(name = "audit-service")
 public interface AuditFeignClient {
 

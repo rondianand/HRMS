@@ -1,14 +1,11 @@
 package com.user_service.DTO;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
-@Getter
-@Setter
+@Data
+@NoArgsConstructor
 @AllArgsConstructor
 public class DepartmentEmployeeCountDTO {
-
-    private String department;
-    private Long employeeCount;
+	private String department;
+	private Long employeeCount;
 }

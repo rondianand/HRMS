@@ -1,10 +1,11 @@
 package com.thrikaal.dto;
 
 import com.thrikaal.enums.DocumentType;
-import lombok.AllArgsConstructor;
-import lombok.Getter;
 
-@Getter
+import lombok.*;
+
+@Data
+@NoArgsConstructor
 @AllArgsConstructor
 public class DocumentDownloadDTO {
 	private String fileName;

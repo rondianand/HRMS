@@ -1,21 +1,15 @@
 package com.attendance_service.ServiceImpl;
 
-import com.attendance_service.DTOs.AdminEmployeeAttendanceDTO;
-import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
-import com.attendance_service.DTOs.AttendanceDTO;
-import com.attendance_service.DTOs.AttendanceResponseDTO;
-import com.attendance_service.DTOs.AuditRequest;
-import com.attendance_service.DTOs.NotificationDto;
-import com.attendance_service.DTOs.UserResponse;
+import com.attendance_service.DTOs.*;
+
 import com.attendance_service.DepartTimings.DepartmentShiftService;
 import com.attendance_service.Entity.Attendance;
 import com.attendance_service.Maper.AttendanceMapper;
 import com.attendance_service.Repository.AttendanceRepository;
 import com.attendance_service.Service.AttendanceService;
 import com.attendance_service.Status.AttendanceStatus;
-import com.attendance_service.userclient.AuditFeignClient;
-import com.attendance_service.userclient.NotificationClient;
-import com.attendance_service.userclient.UserClient;
+
+import com.attendance_service.userclient.*;
 
 import com.attendance_service.SecurityConfig.CurrentUser;
 
@@ -41,13 +35,10 @@ public class AttendanceServiceImpl implements AttendanceService {
 	private final DepartmentShiftService departmentShiftService;
 	private final NotificationClient notificationClient;
 
-	// ✅ FORCE LOCAL IST TIME
-
 	/**
 	 * - CHECK-IN Purpose: - Allows logged-in employee to mark attendance for today
 	 * - Prevents duplicate check-in on same day
 	 */
-
 	@Override
 	public AttendanceResponseDTO checkIn(String employeeId, String department, String email,
 			AttendanceCheckInRequestDTO dto) {
@@ -64,27 +55,29 @@ public class AttendanceServiceImpl implements AttendanceService {
 				throw new RuntimeException("Already checked in today");
 			});
 
-			// Get department from SecurityContext (HeaderAuthFilter or
-			// JwtAuthenticationFilter)
-			// String depart = CurrentUser.getCurrentUser().getDepartment();
+			/**
+			 * Get department from SecurityContext (HeaderAuthFilter or
+			 * JwtAuthenticationFilter) String depart =
+			 * CurrentUser.getCurrentUser().getDepartment();
+			 */
 			log.info("[SERVICE] Raw department from JWT: {}", department);
 
-			// Get shift for the department
+			/** Get shift for the department */
 			DepartmentShiftService.DepartmentShift shift = departmentShiftService.getShift(department);
 			log.info("[SERVICE] Shift for department {}: start={} end={}", department, shift.getStartTime(),
 					shift.getEndTime());
 
-			// Determine status based on shift start time
+			/** Determine status based on shift start time */
 			LocalTime now = LocalTime.now();
 			String status = now.isBefore(shift.getStartTime()) ? AttendanceStatus.PRESENT : AttendanceStatus.LATE;
 			log.info("[SERVICE] Employee {} check-in at {} marked as {}", employeeId, now, status);
 
-			// Build attendance record
+			/** Build attendance record */
 			Attendance attendance = Attendance.builder().employeeId(employeeId).email(email).department(department)
 					.date(today).timeIn(LocalDateTime.now()).latitude(dto.getLatitude()).longitude(dto.getLongitude())
 					.locationName(dto.getLocationName()).status(status).build();
 
-			// Save to DB
+			/** Save to DB */
 			saved = repository.save(attendance);
 			log.info("[SERVICE] Attendance saved for employee {}", employeeId);
 
@@ -92,7 +85,6 @@ public class AttendanceServiceImpl implements AttendanceService {
 			AuditRequest audit1 = AuditRequest.builder().user(employeeId).role(CurrentUser.getCurrentUser().getRole())
 					.level("CREATE").action("CHECK_IN").module("ATTENDANCE").entity("Attendance").entityId(employeeId)
 					.message("Employee checked in with status " + status).serviceName("ATTENDANCE-SERVICE")
-					// .ipAddress(CurrentUser.getCurrentUser().getIp())
 					.details(dto.toString()).build();
 
 			audit.logAudit(audit1);
@@ -101,39 +93,33 @@ public class AttendanceServiceImpl implements AttendanceService {
 		} catch (Exception e) {
 			log.error("[SERVICE] Error during check-in for employee {}: {}", employeeId, e.getMessage(), e);
 
-			// Optional: log ERROR in audit
 			AuditRequest errorAudit = AuditRequest.builder().user(employeeId)
 					.role(CurrentUser.getCurrentUser().getRole()).level("ERROR").action("CHECK_IN_FAILED")
 					.module("ATTENDANCE").entity("Attendance").entityId(employeeId).message(e.getMessage())
-					.serviceName("ATTENDANCE-SERVICE")
-					// .ipAddress(CurrentUser.getCurrentUser().getIp())
-					.details(dto.toString()).build();
+					.serviceName("ATTENDANCE-SERVICE").details(dto.toString()).build();
 
 			audit.logAudit(errorAudit);
 			log.info("[AUDIT] Check-in error audit saved for employee {}", employeeId);
 
 			throw e;
 		}
-		
-		String title="CheckedIn : "+LocalDateTime.now();
-		
-		
-		NotificationDto dto2=new NotificationDto();
+
+		String title = "CheckedIn : " + LocalDateTime.now();
+
+		NotificationDto dto2 = new NotificationDto();
 		dto2.setCreatedBy(employeeId);
 		dto2.setEmployeeId(employeeId);
-		dto2.setMessage("CheckIn Sucessfull: "+dto.getLocationName());
+		dto2.setMessage("CheckIn Sucessfull: " + dto.getLocationName());
 		dto2.setTitle(title);
 		notificationClient.createNotificationForServices(dto2);
-
 
 		return mapper.toDto(saved);
 	}
 
 	/**
-	 * // * ✅ CHECK-OUT Purpose: - Allows logged-in employee to mark time-out - // *
-	 * Calculates total working hours //
+	 * CHECK-OUT Purpose: - Allows logged-in employee to mark time-out Calculates
+	 * total working hours
 	 */
-//
 	@Override
 	public AttendanceResponseDTO checkOut(String employeeId) {
 
@@ -142,29 +128,29 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 		Attendance saved;
 		try {
-			// 1️⃣ Fetch today's attendance
+			/** 1️) Fetch today's attendance */
 			Attendance attendance = repository.findByEmployeeIdAndDate(employeeId, today).orElseThrow(() -> {
 				log.warn("[SERVICE] No check-in found for employee {} today", employeeId);
 				throw new RuntimeException("No check-in found today");
 			});
 
-			// 2️⃣ Prevent double check-out
+			/** 2️) Prevent double check-out */
 			if (attendance.getTimeOut() != null) {
 				log.warn("[SERVICE] Employee {} already checked out at {}", employeeId, attendance.getTimeOut());
 				throw new RuntimeException("Already checked out");
 			}
 
-			// 3️⃣ Determine department from attendance or JWT
+			/** 3️) Determine department from attendance or JWT */
 			String department = attendance.getDepartment() != null ? attendance.getDepartment()
 					: CurrentUser.getCurrentUser().getDepartment();
 			log.info("[SERVICE] Using department '{}' for employee {}", department, employeeId);
 
-			// 4️⃣ Fetch shift for the department
+			/** 4️) Fetch shift for the department */
 			DepartmentShiftService.DepartmentShift shift = departmentShiftService.getShift(department);
 			log.info("[SERVICE] Shift for department {}: start={} end={}", department, shift.getStartTime(),
 					shift.getEndTime());
 
-			// 5️⃣ Calculate checkout time
+			/** 5️) Calculate checkout time */
 			LocalDateTime now = LocalDateTime.now();
 			LocalDateTime autoCheckoutTime = LocalDateTime.of(today, shift.getEndTime());
 
@@ -176,13 +162,13 @@ public class AttendanceServiceImpl implements AttendanceService {
 				log.info("[SERVICE] Checked out employee {} at {}", employeeId, now);
 			}
 
-			// 6️⃣ Calculate total working duration
+			/** 6️) Calculate total working duration */
 			Duration duration = Duration.between(attendance.getTimeIn(), attendance.getTimeOut());
 			String totalHours = format(duration);
 			attendance.setTotalHours(totalHours);
 			log.info("[SERVICE] Employee {} total working hours: {}", employeeId, totalHours);
 
-			// 7️⃣ Save attendance
+			/** 7️) Save attendance */
 			saved = repository.save(attendance);
 			log.info("[SERVICE] Attendance updated for employee {}", employeeId);
 
@@ -190,37 +176,31 @@ public class AttendanceServiceImpl implements AttendanceService {
 			AuditRequest audit1 = AuditRequest.builder().user(employeeId).role(CurrentUser.getCurrentUser().getRole())
 					.level("UPDATE").action("CHECK_OUT").module("ATTENDANCE").entity("Attendance").entityId(employeeId)
 					.message("Employee checked out at " + attendance.getTimeOut() + ", total hours " + totalHours)
-					.serviceName("ATTENDANCE-SERVICE")
-					// .ipAddress(CurrentUser.getCurrentUser().getIp())
-					.details("Attendance checkout details: " + attendance.toString()).build();
+					.serviceName("ATTENDANCE-SERVICE").details("Attendance checkout details: " + attendance.toString())
+					.build();
 
 			audit.logAudit(audit1);
 			log.info("[AUDIT] Check-out audit saved for employee {}", employeeId);
-
 		} catch (Exception e) {
 			log.error("[SERVICE] Error during check-out for employee {}: {}", employeeId, e.getMessage(), e);
 
-			// Optional: log ERROR in audit
 			AuditRequest errorAudit = AuditRequest.builder().user(employeeId)
 					.role(CurrentUser.getCurrentUser().getRole()).level("ERROR").action("CHECK_OUT_FAILED")
 					.module("ATTENDANCE").entity("Attendance").entityId(employeeId).message(e.getMessage())
-					.serviceName("ATTENDANCE-SERVICE")
-					// .ipAddress(CurrentUser.getCurrentUser().getIp())
-					.details("Attendance checkout attempt failed").build();
+					.serviceName("ATTENDANCE-SERVICE").details("Attendance checkout attempt failed").build();
 
 			audit.logAudit(errorAudit);
 			log.info("[AUDIT] Check-out error audit saved for employee {}", employeeId);
 
 			throw e;
 		}
-		
-		String title="CheckedOut : "+LocalDateTime.now();
-		
-		
-		NotificationDto dto2=new NotificationDto();
+
+		String title = "CheckedOut : " + LocalDateTime.now();
+
+		NotificationDto dto2 = new NotificationDto();
 		dto2.setCreatedBy(employeeId);
 		dto2.setEmployeeId(employeeId);
-		dto2.setMessage("CheckOut Sucessfull: "+saved.getLocationName());
+		dto2.setMessage("CheckOut Sucessfull: " + saved.getLocationName());
 		dto2.setTitle(title);
 		notificationClient.createNotificationForServices(dto2);
 
@@ -228,8 +208,8 @@ public class AttendanceServiceImpl implements AttendanceService {
 	}
 
 	/**
-	 * ✅ GET ALL ATTENDANCE (LOGIN USER) Purpose: - Used by employee dashboard -
-	 * Shows entire attendance history
+	 * GET ALL ATTENDANCE (LOGIN USER) Purpose: - Used by employee dashboard - Shows
+	 * entire attendance history
 	 */
 	@Override
 	public List<AttendanceResponseDTO> getAllAttendance(String employeeId) {
@@ -237,7 +217,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 	}
 
 	/**
-	 * ✅ GET MONTHLY ATTENDANCE Purpose: - Used for monthly reports / salary
+	 * GET MONTHLY ATTENDANCE Purpose: - Used for monthly reports / salary
 	 * calculation
 	 */
 	@Override
@@ -250,7 +230,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 	}
 
 	/**
-	 * 🔧 Utility method Purpose: - Converts Duration → HH:mm:ss
+	 * Utility method Purpose: - Converts Duration → HH:mm:ss
 	 */
 	private String format(Duration d) {
 		long h = d.toHours();
@@ -260,8 +240,8 @@ public class AttendanceServiceImpl implements AttendanceService {
 	}
 
 	/**
-	 * ✅ DATE RANGE ATTENDANCE WITH STATUS FILTER Purpose: - Used by frontend
-	 * filters (ALL / PRESENT / ABSENT / LATE) - Automatically fills ABSENT days
+	 * DATE RANGE ATTENDANCE WITH STATUS FILTER Purpose: - Used by frontend filters
+	 * (ALL / PRESENT / ABSENT / LATE) - Automatically fills ABSENT days
 	 */
 	@Override
 	public List<AttendanceResponseDTO> getAttendanceBetweenDates(String employeeId, LocalDate start, LocalDate end,
@@ -308,26 +288,20 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 		return result.stream().sorted(Comparator.comparing(AttendanceResponseDTO::getDate).reversed()).toList();
 	}
-	
-	
 
-    public List<AttendanceDTO> getAttendancePercentage() {
+	public List<AttendanceDTO> getAttendancePercentage() {
 
-        return repository.findAll().stream()
-            .collect(Collectors.groupingBy(Attendance::getEmployeeId))
-            .entrySet().stream()
-            .map(entry -> {
-                long total = entry.getValue().size();
-                long present = entry.getValue().stream()
-                        .filter(a -> a.getStatus().equals("PRESENT"))
-                        .count();
+		return repository.findAll().stream().collect(Collectors.groupingBy(Attendance::getEmployeeId)).entrySet()
+				.stream().map(entry -> {
+					long total = entry.getValue().size();
+					long present = entry.getValue().stream().filter(a -> a.getStatus().equals("PRESENT")).count();
 
-                AttendanceDTO dto = new AttendanceDTO();
-                dto.setEmployeeId(entry.getKey());
-                dto.setAttendancePercentage((present * 100.0) / total);
-                return dto;
-            }).toList();
-    }
+					AttendanceDTO dto = new AttendanceDTO();
+					dto.setEmployeeId(entry.getKey());
+					dto.setAttendancePercentage((present * 100.0) / total);
+					return dto;
+				}).toList();
+	}
 
 	@Override
 	@Transactional(readOnly = true)
@@ -336,7 +310,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 		CurrentUser admin = CurrentUser.getCurrentUser();
 		log.info("[ADMIN ATTENDANCE] Admin {}", admin.getEmployeeId());
 
-		// 1️⃣ Fetch employees created by this admin
+		/** 1️) Fetch employees created by this admin */
 		List<UserResponse> employees = userClient.getMyEmployees();
 		if (employees.isEmpty()) {
 			return Collections.emptyList();
@@ -344,12 +318,12 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 		List<String> employeeIds = employees.stream().map(UserResponse::getEmployeeId).toList();
 
-		// 2️⃣ Normalize filters
+		/** 2️) Normalize filters */
 		String normalizedStatus = status == null ? "all" : status.trim().toLowerCase();
 
 		boolean hasDateRange = from != null && to != null;
 
-		// 3️⃣ Fetch attendance (ONLY real data)
+		/** 3️) Fetch attendance (ONLY real data) */
 		List<Attendance> attendanceList;
 		if (hasDateRange) {
 			// Filter by employeeIds and date range
@@ -363,13 +337,13 @@ public class AttendanceServiceImpl implements AttendanceService {
 			return Collections.emptyList();
 		}
 
-		// 4️⃣ Group attendance by employeeId
+		/** 4️) Group attendance by employeeId */
 		Map<String, List<Attendance>> attendanceMap = attendanceList.stream()
 				.collect(Collectors.groupingBy(Attendance::getEmployeeId));
 
 		List<AdminEmployeeAttendanceDTO> result = new ArrayList<>();
 
-		// 5️⃣ Build response (NO empty arrays)
+		/** 5️) Build response (NO empty arrays) */
 		for (UserResponse emp : employees) {
 
 			List<Attendance> empAttendances = attendanceMap.getOrDefault(emp.getEmployeeId(), List.of());
@@ -381,7 +355,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 							.totalHours(a.getTotalHours()).locationName(a.getLocationName()).build())
 					.sorted(Comparator.comparing(AttendanceResponseDTO::getDate).reversed()).toList();
 
-			// ❌ Skip employees with NO matching attendance
+			// Skip employees with NO matching attendance
 			if (attendanceDtoList.isEmpty()) {
 				continue;
 			}
@@ -402,7 +376,6 @@ public class AttendanceServiceImpl implements AttendanceService {
 				.role(CurrentUser.getCurrentUser().getRole()).level("READ").action("ADMIN_VIEW_ATTENDANCE")
 				.module("ATTENDANCE").entity("EmployeeAttendance").entityId("ALL")
 				.message("Admin fetched attendance report").serviceName("ATTENDANCE-SERVICE")
-				// .ipAddress(CurrentUser.getCurrentUser().getIp())
 				.details("from=" + from + ", to=" + to + ", status=" + status).build());
 		return result;
 	}
@@ -418,12 +391,8 @@ public class AttendanceServiceImpl implements AttendanceService {
 		}
 
 		if ("present".equalsIgnoreCase(filterStatus)) {
-			// PRESENT includes LATE
 			return actualStatus.equalsIgnoreCase("present") || actualStatus.equalsIgnoreCase("late");
 		}
-
-		// late OR absent
 		return actualStatus.equalsIgnoreCase(filterStatus);
 	}
-
 }

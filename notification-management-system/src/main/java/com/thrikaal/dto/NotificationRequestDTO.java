@@ -2,16 +2,14 @@ package com.thrikaal.dto;
 
 import com.thrikaal.enums.NotificationPriority;
 import com.thrikaal.enums.TargetSelection;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
-import lombok.Getter;
-import lombok.Setter;
+import jakarta.validation.constraints.*;
+import lombok.*;
 
 import java.util.List;
 
-@Getter
-@Setter
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class NotificationRequestDTO {
 
 	@NotBlank(message = "Title must not be blank")
@@ -28,6 +26,5 @@ public class NotificationRequestDTO {
 	@NotNull(message = "Target selection is required")
 	private TargetSelection targetSelection; // GLOBAL / TARGET
 
-	// Required only when TARGET
 	private List<String> employeeIds;
 }

@@ -3,13 +3,11 @@ package com.thrikaal.dto;
 import jakarta.persistence.Column;
 import lombok.*;
 
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class AuditRequest {
-
 	private String level;
 	private String user;
 	private String role;
@@ -28,5 +26,4 @@ public class AuditRequest {
 
 	@Column(columnDefinition = "TEXT")
 	private String details;
-
 }

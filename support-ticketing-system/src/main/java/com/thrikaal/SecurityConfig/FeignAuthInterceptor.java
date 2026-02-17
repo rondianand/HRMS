@@ -24,25 +24,18 @@ public class FeignAuthInterceptor implements RequestInterceptor {
 	@Override
 	public void apply(feign.RequestTemplate template) {
 
-		// Retrieve the current request attributes from the thread-bound context
+		/** Retrieve the current request attributes from the thread-bound context */
 		ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
 
-		// If no request context is available (e.g., async or scheduler),
-		// skip header propagation safely
 		if (attrs == null)
 			return;
 
-		// Obtain the original incoming HTTP request
 		HttpServletRequest request = attrs.getRequest();
 
-		// Propagate user identity and authorization headers
 		copyHeader(request, template, "email");
 		copyHeader(request, template, "roles");
 		copyHeader(request, template, "employeeId");
 		copyHeader(request, template, "department");
-
-		// Propagate Authorization header (Bearer token or similar)
-		// to maintain authentication across microservices
 		copyHeader(request, template, "Authorization");
 	}
 
@@ -55,11 +48,8 @@ public class FeignAuthInterceptor implements RequestInterceptor {
 	 * @param header   header name to propagate
 	 */
 	private void copyHeader(HttpServletRequest request, feign.RequestTemplate template, String header) {
-
-		// Read header value from the original request
 		String value = request.getHeader(header);
 
-		// Add the header to the Feign request only if it exists
 		if (value != null) {
 			template.header(header, value);
 		}

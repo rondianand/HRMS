@@ -1,17 +1,13 @@
 package com.thrikaal.dto;
 
-
 import jakarta.validation.constraints.NotBlank;
+import lombok.*;
 
-import lombok.Getter;
-import lombok.Setter;
-
-@Getter
-@Setter
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class SelfTaskDTO {
-	
 	@NotBlank
-    private String title;
-    private String description;
-  
+	private String title;
+	private String description;
 }

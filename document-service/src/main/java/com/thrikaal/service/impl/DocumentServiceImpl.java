@@ -4,8 +4,7 @@ import com.thrikaal.client.AuditFeignClient;
 import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.*;
 import com.thrikaal.entity.Document;
-import com.thrikaal.enums.DocumentStatus;
-import com.thrikaal.enums.DocumentType;
+import com.thrikaal.enums.*;
 import com.thrikaal.exception.*;
 import com.thrikaal.feign.NotificationClient;
 import com.thrikaal.repository.DocumentRepository;
@@ -30,18 +29,14 @@ public class DocumentServiceImpl implements DocumentService {
 	private final NotificationClient notificationClient;
 	private final AuditFeignClient auditFeignClient;
 
-	 private String getCurrentEmployeeId() {
-		    return CurrentUser.getCurrentUser().getEmployeeId();
-		}
+	private String getCurrentEmployeeId() {
+		return CurrentUser.getCurrentUser().getEmployeeId();
+	}
 
-		private String getCurrentUserRole() {
-		    return CurrentUser.getCurrentUser()
-		            .getAuthorities()
-		            .stream()
-		            .findFirst()
-		            .map(a -> a.getAuthority())
-		            .orElse("UNKNOWN");
-		}
+	private String getCurrentUserRole() {
+		return CurrentUser.getCurrentUser().getAuthorities().stream().findFirst().map(a -> a.getAuthority())
+				.orElse("UNKNOWN");
+	}
 
 	@Override
 	public DocumentResponseDTO uploadDocument(String employeeId, MultipartFile file, DocumentType documentType,
@@ -67,24 +62,22 @@ public class DocumentServiceImpl implements DocumentService {
 
 			// ================= AUDIT =================
 			try {
-			
 
-				auditFeignClient.logAudit(AuditRequest.builder().level("CREATE")        
-						.user(getCurrentEmployeeId())
-                        .role(getCurrentUserRole())
-						.action("UPLOAD_DOCUMENT").message("Document uploaded successfully").module("DOCUMENT")
-						.entity("Document").entityId(String.valueOf(doc.getId())).serviceName("document-service")
+				auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(getCurrentEmployeeId())
+						.role(getCurrentUserRole()).action("UPLOAD_DOCUMENT").message("Document uploaded successfully")
+						.module("DOCUMENT").entity("Document").entityId(String.valueOf(doc.getId()))
+						.serviceName("document-service")
 						.details("{\"employeeId\":\"" + employeeId + "\",\"documentType\":\"" + documentType + "\"}")
 						.build());
 
 			} catch (Exception ex) {
 				log.warn("Audit logging failed (UPLOAD_DOCUMENT): {}", ex.getMessage());
 			}
-			
-			String message="Document uploaded successfully for "+employeeId;
-			String title="Document Uploaded: "+documentType;
-			
-			NotificationDto dto=new NotificationDto();
+
+			String message = "Document uploaded successfully for " + employeeId;
+			String title = "Document Uploaded: " + documentType;
+
+			NotificationDto dto = new NotificationDto();
 			dto.setCreatedBy(createdBy);
 			dto.setEmployeeId(employeeId);
 			dto.setMessage(message);
@@ -128,11 +121,9 @@ public class DocumentServiceImpl implements DocumentService {
 
 		// ================= AUDIT =================
 		try {
-			auditFeignClient.logAudit(AuditRequest.builder().level("READ")        
-					.user(getCurrentEmployeeId())
-                    .role(getCurrentUserRole())
-					.action("VIEW_DOCUMENT").message("Document viewed").module("DOCUMENT").entity("Document")
-					.entityId(String.valueOf(documentId)).serviceName("document-service")
+			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("VIEW_DOCUMENT").message("Document viewed").module("DOCUMENT")
+					.entity("Document").entityId(String.valueOf(documentId)).serviceName("document-service")
 					.details("{\"employeeId\":\"" + employeeId + "\"}").build());
 
 		} catch (Exception ex) {
@@ -150,37 +141,32 @@ public class DocumentServiceImpl implements DocumentService {
 		log.info("Download requested | documentId={}, employeeId={}", documentId, employeeId);
 
 		Document doc = getDocumentEntity(documentId, employeeId);
-		Optional<Document> document=documentRepository.findById(documentId);
-		String type=document.get().getDocumentType().toString();
-		
+		Optional<Document> document = documentRepository.findById(documentId);
+		String type = document.get().getDocumentType().toString();
+
 		log.info("Document deleted successfully | documentId={}, employeeId={}", documentId, employeeId);
-		
-		String message="Document Downloaded successfully";
-		String title="Document Downloaded: "+type;
+
+		String message = "Document Downloaded successfully";
+		String title = "Document Downloaded: " + type;
 
 		// ================= AUDIT =================
 		try {
-			auditFeignClient.logAudit(AuditRequest.builder().level("READ")        
-					.user(getCurrentEmployeeId())
-                    .role(getCurrentUserRole())
-					.action("DOWNLOAD_DOCUMENT").message("Document downloaded").module("DOCUMENT").entity("Document")
-					.entityId(String.valueOf(documentId)).serviceName("document-service")
-					.details("{\"employeeId\":\"" + employeeId + "\"}").build());
+			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("DOWNLOAD_DOCUMENT").message("Document downloaded")
+					.module("DOCUMENT").entity("Document").entityId(String.valueOf(documentId))
+					.serviceName("document-service").details("{\"employeeId\":\"" + employeeId + "\"}").build());
 
 		} catch (Exception ex) {
 			log.warn("Audit logging failed (DOWNLOAD_DOCUMENT): {}", ex.getMessage());
 		}
-		
-		NotificationDto dto=new NotificationDto();
+
+		NotificationDto dto = new NotificationDto();
 		dto.setEmployeeId(employeeId);
 		dto.setMessage(message);
 		dto.setTitle(title);
 		notificationClient.createNotificationForServices(dto);
 		return new DocumentDownloadDTO(doc.getFileName(), doc.getFileType(), doc.getFileData(), doc.getDocumentType());
 	}
-	
-
-	
 
 	@Override
 	public void deleteDocument(Long documentId, String employeeId) {
@@ -188,32 +174,29 @@ public class DocumentServiceImpl implements DocumentService {
 		// ================= AUDIT =================
 		try {
 
-			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE")        
-					.user(getCurrentEmployeeId())
-                    .role(getCurrentUserRole())
-					.action("DELETE_DOCUMENT").message("Document deleted successfully").module("DOCUMENT")
-					.entity("Document").entityId(String.valueOf(documentId)).serviceName("document-service")
-					.details("{\"employeeId\":\"" + employeeId + "\"}").build());
+			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("DELETE_DOCUMENT").message("Document deleted successfully")
+					.module("DOCUMENT").entity("Document").entityId(String.valueOf(documentId))
+					.serviceName("document-service").details("{\"employeeId\":\"" + employeeId + "\"}").build());
 
 		} catch (Exception ex) {
 			log.warn("Audit logging failed (DELETE_DOCUMENT): {}", ex.getMessage());
 		}
 
-
 		log.warn("Delete document request received | documentId={}, employeeId={}", documentId, employeeId);
 
 		Document doc = getDocumentEntity(documentId, employeeId);
-		Optional<Document> document=documentRepository.findById(documentId);
-		String type=document.get().getDocumentType().toString();
-		String createdBy	=document.get().getCreatedBy();
+		Optional<Document> document = documentRepository.findById(documentId);
+		String type = document.get().getDocumentType().toString();
+		String createdBy = document.get().getCreatedBy();
 		documentRepository.delete(doc);
 
 		log.info("Document deleted successfully | documentId={}, employeeId={}", documentId, employeeId);
-		
-		String message="Document Deleted successfully for "+employeeId;
-		String title="Document Deleted: "+type;
-		
-		NotificationDto dto=new NotificationDto();
+
+		String message = "Document Deleted successfully for " + employeeId;
+		String title = "Document Deleted: " + type;
+
+		NotificationDto dto = new NotificationDto();
 		dto.setCreatedBy(createdBy);
 		dto.setEmployeeId(employeeId);
 		dto.setMessage(message);
@@ -240,7 +223,6 @@ public class DocumentServiceImpl implements DocumentService {
 				statusList.add(new DocumentTypeStatusDTO(type, DocumentStatus.PENDING));
 			}
 		}
-
 		return new DocumentStatusResponseDTO(employeeId, uploadedDocs.size(), statusList);
 	}
 
@@ -252,19 +234,17 @@ public class DocumentServiceImpl implements DocumentService {
 		Map<String, List<Document>> groupedByEmployee = allDocuments.stream()
 				.collect(Collectors.groupingBy(Document::getEmployeeId));
 
-					// ================= AUDIT =================
+		// ================= AUDIT =================
 		try {
 
-			auditFeignClient.logAudit(AuditRequest.builder().level("READ")        
-					.user(getCurrentEmployeeId())
-                    .role(getCurrentUserRole())
-					.action("VIEW_ALL_DOCUMENT_STATUS").message("All document statuses fetched").module("DOCUMENT")
-					.entity("Document").entityId("BULK").serviceName("document-service").details("{}").build());
+			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("VIEW_ALL_DOCUMENT_STATUS")
+					.message("All document statuses fetched").module("DOCUMENT").entity("Document").entityId("BULK")
+					.serviceName("document-service").details("{}").build());
 
 		} catch (Exception ex) {
 			log.warn("Audit logging failed (VIEW_ALL_DOCUMENT_STATUS): {}", ex.getMessage());
 		}
-
 		return groupedByEmployee.entrySet().stream().map(entry -> buildStatusResponse(entry.getKey(), entry.getValue()))
 				.toList();
 	}
@@ -286,10 +266,8 @@ public class DocumentServiceImpl implements DocumentService {
 		});
 	}
 
-	
 	private DocumentResponseDTO mapToResponse(Document doc) {
 		return new DocumentResponseDTO(doc.getId(), doc.getEmployeeId(), doc.getFileName(), doc.getFileType(),
 				doc.getDocumentType(), doc.getUploadedAt());
 	}
-
 }

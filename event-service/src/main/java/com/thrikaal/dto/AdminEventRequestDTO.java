@@ -1,19 +1,17 @@
 package com.thrikaal.dto;
 
-import com.thrikaal.enums.EventCategory;
-import com.thrikaal.enums.EventPriority;
-import com.thrikaal.enums.EventTargetType;
-import com.thrikaal.enums.MeetingType;
+import com.thrikaal.enums.*;
 import jakarta.validation.constraints.*;
-import lombok.Getter;
-import lombok.Setter;
+
+import lombok.*;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
-@Getter
-@Setter
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class AdminEventRequestDTO {
 
 	@NotBlank(message = "Title is mandatory")

@@ -1,19 +1,16 @@
 package com.thrikaal.repo;
 
 import java.util.Optional;
-
 import org.springframework.data.jpa.repository.JpaRepository;
-
 import com.thrikaal.entity.EmployeeLeaveBalance;
 
 /**
  * Repository interface for managing EmployeeLeaveBalance entities.
  *
- * Provides CRUD operations and custom query methods
- * for accessing employee leave balance data.
+ * Provides CRUD operations and custom query methods for accessing employee
+ * leave balance data.
  */
-public interface EmployeeLeaveBalanceRepository
-		extends JpaRepository<EmployeeLeaveBalance, Long> {
+public interface EmployeeLeaveBalanceRepository extends JpaRepository<EmployeeLeaveBalance, Long> {
 
 	/**
 	 * Retrieves the leave balance record for a specific employee.

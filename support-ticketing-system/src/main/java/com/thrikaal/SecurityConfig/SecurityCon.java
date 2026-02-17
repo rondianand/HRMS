@@ -30,18 +30,9 @@ public class SecurityCon {
 	@Bean
 	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
-		http
-				// Disable CSRF protection as authentication is handled via trusted headers
-				.csrf(csrf -> csrf.disable())
-
-				// Define authorization rules
-				.authorizeHttpRequests(auth -> auth
-						// Ticket APIs require authenticated users
-						.requestMatchers("/tickets/**").authenticated()
-						// All other APIs are publicly accessible
-						.anyRequest().permitAll())
-
-				// Add custom header-based authentication filter
+		http.csrf(csrf -> csrf.disable())
+				.authorizeHttpRequests(
+						auth -> auth.requestMatchers("/tickets/**").authenticated().anyRequest().permitAll())
 				.addFilterBefore(headerAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
 		return http.build();

@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import com.thrikaal.dto.TaskEmployeeDTO;
 import com.thrikaal.securityconfig.FeignAuthInterceptor;
 
-
 @FeignClient(name = "user-service",configuration = FeignAuthInterceptor.class)
 public interface UserServiceClient {
 

@@ -5,13 +5,11 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 
-@Getter
-@Setter
+@Data
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
 public class DocumentGetResponseDTO {
-
 	private Long documentId;
 	private String employeeId;
 	private String fileName;

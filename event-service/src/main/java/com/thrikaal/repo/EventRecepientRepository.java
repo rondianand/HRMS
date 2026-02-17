@@ -2,9 +2,7 @@ package com.thrikaal.repo;
 
 import java.util.List;
 
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.*;
 
 import com.thrikaal.entity.Event;
 import com.thrikaal.entity.EventRecipient;
@@ -20,17 +18,15 @@ public interface EventRecepientRepository extends JpaRepository<EventRecipient, 
 	void deleteByEventId(@Param("eventId") Long eventId);
 
 	@Query("""
-		       SELECT er, e
-		       FROM EventRecipient er
-		       JOIN er.event e
-		       WHERE er.employeeId = :employeeId
-		       ORDER BY er.assignedAt DESC
-		       """)
-		List<Object[]> findNotificationsByEmployeeId(@Param("employeeId") String employeeId);
+			SELECT er, e
+			FROM EventRecipient er
+			JOIN er.event e
+			WHERE er.employeeId = :employeeId
+			ORDER BY er.assignedAt DESC
+			""")
+	List<Object[]> findNotificationsByEmployeeId(@Param("employeeId") String employeeId);
 
-
-    List<EventRecipient> findByEventId(Long id);
+	List<EventRecipient> findByEventId(Long id);
 
 	void deleteAllByEvent(Event event);
-
 }

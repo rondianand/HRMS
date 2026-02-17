@@ -104,7 +104,7 @@ public class LeaveRequestService {
 
 		/** Build and persist leave request entity */
 		LeaveRequest leaveRequest = new LeaveRequest();
-		leaveRequest.setEmployeeId(leaveRequestDTO.getEmployeeId());
+		leaveRequest.setEmployeeId(employeeId);
 		leaveRequest.setCategory(leaveRequestDTO.getCategory());
 		leaveRequest.setStartDate(leaveRequestDTO.getStartDate());
 		leaveRequest.setEndDate(leaveRequestDTO.getEndDate());

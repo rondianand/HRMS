@@ -76,4 +76,6 @@ public class Task extends AuditableEntity {
     private boolean active = true;
     
     private String createdBy;
+    
+    private int totalTasksCreated;
 }

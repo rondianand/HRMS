@@ -123,7 +123,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 	private boolean isAuthorized(String path, List<String> roles) {
 
 		// ADMIN or HR can register users
-		if (path.equals("/api/users/register")) {
+		if (path.equals("/api/users/register")|| path.equals("/api/users/by-department")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
@@ -208,7 +208,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		if (path.startsWith("/api/tasks/mytasks") || path.startsWith("/api/tasks/selftasks")
-				|| path.startsWith("/api/tasks/self") || path.startsWith("/api/tasks/reviews")) {
+				|| path.startsWith("/api/tasks/self") || path.startsWith("/api/tasks/reviews")|| path.startsWith("/api/tasks/self/delete")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
 
@@ -223,7 +223,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
 
-		if (path.startsWith("/api/teams/")) {
+		if (path.startsWith("/api/teams/create")|| path.startsWith("/api/teams/update")|| path.startsWith("/api/teams/delete")|| path.startsWith("/api/teams/getTeams")|| path.startsWith("/api/teams/get/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 

@@ -31,5 +31,6 @@ public interface TaskService {
 	List<TaskReviewResponseDTO> getReviewsByEmployeeId(String employeeId);
 	List<TaskReviewResponseDTO> getAllReviews();
 	List<TaskResponseDTO> getAllSelfTasks();
+	void deleteSelfTaskById(UUID taskId);
 
 }

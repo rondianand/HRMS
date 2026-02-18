@@ -43,4 +43,7 @@ public interface UserService {
 	void removeAdminProfileImage(String employeeId);
 
 	List<UserResponseDTO> getEmployeesByRole(String role);
+
+	List<UserResponseDTO> getEmployeesByDepartment(String department);
+
 }

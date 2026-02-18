@@ -89,6 +89,12 @@ public class TaskController {
         taskService.deleteTaskById(taskId);
     }
     
+    @DeleteMapping("/self/delete/{taskId}")
+    public void deleteSelfTask(@PathVariable UUID taskId) {
+        taskService.deleteSelfTaskById(taskId);
+    }
+    
+    
     
     private void validateAuth(CurrentUser user) {
         if (user == null || user.getEmployeeId() == null) {

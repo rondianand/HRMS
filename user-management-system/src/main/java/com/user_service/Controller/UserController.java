@@ -198,5 +198,13 @@ public class UserController {
 	    public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
 	        return userService.getEmployeesByRole(role);
 	    }
+	 
+	 @GetMapping("/by-department")
+	 public ResponseEntity<List<UserResponseDTO>> getEmployeesByDepartment(
+	         @RequestParam String department) {
+
+	     return ResponseEntity.ok(userService.getEmployeesByDepartment(department));
+	 }
+
 
 }

@@ -16,6 +16,7 @@ import com.thrikaal.feign.AuditFeignClient;
 import com.thrikaal.feign.NotificationClient;
 import com.thrikaal.feign.UserServiceClient;
 import com.thrikaal.notify.EmailService;
+import com.thrikaal.notify.EventAsyncService;
 import com.thrikaal.notify.EventEmailTemplate;
 import com.thrikaal.repo.EventRecepientRepository;
 import com.thrikaal.repo.EventRepository;
@@ -42,11 +43,11 @@ import java.util.stream.Collectors;
 public class EventServiceImpl implements EventService {
 
    private final EventRepository eventRepository;
-	private final EmailService emailService;
 	private final UserServiceClient userServiceClient;
 	private final EventRecepientRepository eventRecepientRepository;
 	private final NotificationClient notificationClient;
 	private final AuditFeignClient auditFeignClient;
+	private final EventAsyncService eventAsyncService;
 
 	
 	private String getCurrentEmployeeId() {
@@ -85,7 +86,29 @@ public class EventServiceImpl implements EventService {
 
 		log.info("Event [{}] created with id [{}]", event.getTitle(), event.getId());
 
-		notifyUsers(event, request, "New Event Created", createdBy);
+		List<UserDTO> users = resolveTargetUsers(request);
+		eventAsyncService.notifyUsers(event, users, "New Event Created", createdBy);
+
+		String subject =  "Event Created " + event.getTitle();
+        String content = EventEmailTemplate.buildEventMail(event);
+		 // send notification-service call once
+		
+		 try {
+	            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
+
+	            NotificationTeamDto dto = NotificationTeamDto.builder()
+	                    .employeeIds(employeeIds)
+	                    .createdBy(createdBy)
+	                    .title(subject)
+	                    .message(content)
+	                    .build();
+
+	            notificationClient.createNotificationForTeamServices(dto);
+
+	        } catch (Exception ex) {
+	            log.error("notification-service call failed", ex);
+	        }
+
 
 		 // ================= AUDIT =================
         try {
@@ -137,9 +160,29 @@ public class EventServiceImpl implements EventService {
 
 		eventRepository.save(event);
 		eventRecepientRepository.deleteByEventId(eventId);
+		eventRecepientRepository.flush(); // IMPORTANT: ensures delete executes before insert
+		List<UserDTO> users = resolveTargetUsers(request);
+		//saveRecipients(event, users);
+		eventAsyncService.notifyUsers(event, users, " Event Updated", createdBy);
+		
+		String subject =  "Event Updated " + event.getTitle();
+        String content = EventEmailTemplate.buildEventMail(event);
+		 // send notification-service call once
+        try {
+            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-		// notify new users
-		notifyUsers(event, request, "Event Updated", createdBy);
+            NotificationTeamDto dto = NotificationTeamDto.builder()
+                    .employeeIds(employeeIds)
+                    .createdBy(createdBy)
+                    .title(subject)
+                    .message(content)
+                    .build();
+
+            notificationClient.createNotificationForTeamServices(dto);
+
+        } catch (Exception ex) {
+            log.error("notification-service call failed", ex);
+        }
 
 		 // ================= AUDIT =================
         try {
@@ -164,6 +207,20 @@ public class EventServiceImpl implements EventService {
         }
 
 	}
+	
+	private void saveRecipients(Event event, List<UserDTO> users) {
+	    List<EventRecipient> recipients = users.stream()
+	            .map(u -> EventRecipient.builder()
+	                    .event(event)
+	                    .employeeId(u.getEmployeeId())
+	                    .assignedAt(LocalDateTime.now())
+	                    .viewed(false)
+	                    .build())
+	            .toList();
+
+	    eventRecepientRepository.saveAll(recipients);
+	}
+
 
 	@Transactional
 	@Override
@@ -175,13 +232,14 @@ public class EventServiceImpl implements EventService {
 	            .orElseThrow(() -> new EventNotFoundException(eventId));
 
 	    // 🔹 Extract required data BEFORE delete
-	    List<String> employeeIds = eventRecepientRepository.findByEventId(eventId)
+	    List<String> employeeIds2 = eventRecepientRepository.findByEventId(eventId)
 	            .stream()
 	            .map(EventRecipient::getEmployeeId)
 	            .toList();
 
-	    // 🔹 Call async with SAFE data (not entity)
-	    notifyUsersOnDelete(eventId, employeeIds, createdBy);
+	    List<UserDTO> users = fetchUsersFromUserService(employeeIds2);
+	    eventAsyncService.notifyUsersOnDelete(event, users, employeeIds2, createdBy);
+
 
 	    // 🔹 Now delete safely
 	    eventRecepientRepository.deleteAllByEvent(event);
@@ -189,6 +247,26 @@ public class EventServiceImpl implements EventService {
 
 
 	    log.info("Event [{}] deleted successfully", eventId);
+	    
+	    String subject =  "Event Updated " + event.getTitle();
+        String content = EventEmailTemplate.buildEventMail(event);
+		 // send notification-service call once
+		
+		 try {
+	            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
+
+	            NotificationTeamDto dto = NotificationTeamDto.builder()
+	                    .employeeIds(employeeIds)
+	                    .createdBy(createdBy)
+	                    .title(subject)
+	                    .message(content)
+	                    .build();
+
+	            notificationClient.createNotificationForTeamServices(dto);
+
+	        } catch (Exception ex) {
+	            log.error("notification-service call failed", ex);
+	        }
 
 		 // ================= AUDIT =================
         try {
@@ -213,8 +291,8 @@ public class EventServiceImpl implements EventService {
         }
 
 	}
-
-
+	
+	
 	@Override
 	public ResponseEntity<EventResponseDTO> getEventById(Long eventId) {
 
@@ -365,87 +443,7 @@ public class EventServiceImpl implements EventService {
 			return EventStatus.COMPLETED;
 	}
 
-	@Async
-	private void notifyUsers(Event event, AdminEventRequestDTO request, String messagePrefix, String createdBy) {
-
-		log.info("Resolving users for event [{}]", event.getId());
-
-		List<UserDTO> users = resolveTargetUsers(request);
-
-		if (users.isEmpty()) {
-			log.warn("No users found for event [{}]", event.getId());
-			return;
-		}
-
-		String subject = messagePrefix + ": " + event.getTitle();
-		String content = EventEmailTemplate.buildEventMail(event);
-
-		for (UserDTO user : users) {
-			try {
-				eventRecepientRepository.save(EventRecipient.builder().event(event).assignedAt(LocalDateTime.now())
-						.employeeId(user.getEmployeeId()).build());
-				emailService.sendEmail(
-						EmailRequestDTO.builder().to(user.getEmail()).subject(subject).body(content).build());
-
-			} catch (Exception ex) {
-				log.error("Failed to notify user [{}] for event [{}]", user.getEmployeeId(), event.getId(), ex);
-
-				throw new NotificationDispatchException("Failed to notify users for event: " + event.getId(), ex);
-			}
-		}
-
-		// 3️⃣ Call Notification Microservice
-		sendNotificationThroughClient(event, users, messagePrefix, createdBy);
-
-		log.info("Successfully notified [{}] users for event [{}]", users.size(), event.getId());
-	}
-
-	@Async
-private void notifyUsersOnDelete(Long eventId,
-                                 List<String> employeeIds,
-                                 String createdBy) {
-
-    log.info("Notifying users about cancellation of event [{}]", eventId);
-
-    if (employeeIds.isEmpty()) {
-        log.warn("No recipients found for deleted event [{}]", eventId);
-        return;
-    }
-
-    // Fetch event fresh (optional but safe)
-    Event event = eventRepository.findById(eventId).orElse(null);
-
-    // Fetch users
-    List<UserDTO> users = fetchUsersFromUserService(employeeIds);
-
-    if (users.isEmpty()) {
-        log.warn("No users resolved for deleted event [{}]", eventId);
-        return;
-    }
-
-    String subject = "❌ Event Cancelled";
-    String content = "The event has been cancelled.";
-
-    for (UserDTO user : users) {
-        try {
-            emailService.sendEmail(
-                    EmailRequestDTO.builder()
-                            .to(user.getEmail())
-                            .subject(subject)
-                            .body(content)
-                            .build());
-        } catch (Exception ex) {
-            log.error("Failed to send cancellation notice to [{}]",
-                    user.getEmployeeId(), ex);
-        }
-    }
-
-    sendDeleteNotificationThroughClient(event, employeeIds, createdBy);
-
-    log.info("Event [{}] deletion notification sent to [{}] users",
-            eventId, users.size());
-}
-
+	
 
 	@Scheduled(fixedRate = 60000) // every 1 min
 	@Transactional
@@ -464,82 +462,5 @@ private void notifyUsersOnDelete(Long eventId,
 			}
 		}
 	}
-
-	private void sendNotificationThroughClient(Event event, List<UserDTO> users, String messagePrefix,
-			String createdBy) {
-
-		try {
-
-			Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
-
-			String formattedMessage =
-	                buildEventDetailsMessage(event, messagePrefix);
-			
-			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(employeeIds).createdBy(createdBy)
-					.title(messagePrefix + ": " + event.getTitle())
-					.message(formattedMessage).build();
-
-			notificationClient.createNotificationForTeamServices(dto);
-
-			log.info("Notification-service triggered for event [{}]", event.getId());
-
-		} catch (Exception ex) {
-			log.error("Failed to call notification-service for event [{}]", event.getId(), ex);
-			throw new NotificationDispatchException("Failed to send notification via notification-service", ex);
-		}
-	}
-
-	private void sendDeleteNotificationThroughClient(Event event, List<String> employeeIds, String createdBy) {
-
-		try {
-			
-			 String formattedMessage =
-		                buildEventDetailsMessage(event, "❌ Event Cancelled");
-
-			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(new HashSet<>(employeeIds))
-					.createdBy(createdBy).title("Event Deleted: " + event.getTitle())
-					.message(formattedMessage).build();
-
-			notificationClient.createNotificationForTeamServices(dto);
-
-			log.info("Notification-service triggered for deleted event [{}]", event.getId());
-
-		} catch (Exception ex) {
-			log.error("Failed to call notification-service for deleted event [{}]", event.getId(), ex);
-			throw new NotificationDispatchException("Failed to send delete notification via notification-service", ex);
-		}
-	}
-	
-	private String buildEventDetailsMessage(Event event, String prefix) {
-
-	    StringBuilder message = new StringBuilder();
-
-	    message.append(prefix).append("\n\n");
-	    message.append("📢 Event Details\n\n");
-
-	    message.append("Title       : ").append(event.getTitle()).append("\n");
-	    message.append("Description : ").append(event.getDescription()).append("\n");
-	    message.append("Category    : ").append(event.getCategory()).append("\n");
-	    message.append("Priority    : ").append(event.getPriority()).append("\n");
-
-	    message.append("Start       : ")
-	            .append(event.getStartDate()).append(" | ")
-	            .append(event.getStartTime()).append("\n");
-
-	    if (event.getEndDate() != null && event.getEndTime() != null) {
-	        message.append("End         : ")
-	                .append(event.getEndDate()).append(" | ")
-	                .append(event.getEndTime()).append("\n");
-	    }
-
-	    message.append("Meeting Type: ").append(event.getMeetingType()).append("\n");
-
-	    if (event.getMeetingLink() != null) {
-	        message.append("Meeting Link: ").append(event.getMeetingLink()).append("\n");
-	    }
-
-	    return message.toString();
-	}
-
 
 }

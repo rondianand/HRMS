@@ -28,4 +28,7 @@ public class TaskResponseDTO {
     private OffsetDateTime deadlineAt;
 
     private TaskStatus status;
+    private String message;
+    private int totalTasksCreated;
+
 }

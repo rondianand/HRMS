@@ -631,4 +631,16 @@ public class UserServiceImpl implements UserService {
                 .department(user.getDepartment())
                 .build();
     }
+    
+    @Override
+    public List<UserResponseDTO> getEmployeesByDepartment(String department) {
+
+        List<User> users = userRepository
+                .findByDepartmentAndActiveTrue(department);
+
+        return users.stream()
+                .map(this::toUserResponse)
+                .toList();
+    }
+
 }

@@ -7,7 +7,6 @@ import com.attendance_service.Entity.Attendance;
 
 @Component
 public class AttendanceMapper {
-
 	public AttendanceResponseDTO toDto(Attendance attendance) {
 		AttendanceResponseDTO dto = new AttendanceResponseDTO();
 		dto.setId(attendance.getId());

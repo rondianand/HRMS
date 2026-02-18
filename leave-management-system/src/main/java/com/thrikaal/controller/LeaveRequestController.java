@@ -4,23 +4,15 @@ import com.thrikaal.SecurityConfig.CurrentUser;
 import java.util.List;
 import java.util.Map;
 
-import com.thrikaal.dto.EmployeeLeaveDTO;
-import com.thrikaal.dto.LeaveBalanceDTO;
-import com.thrikaal.dto.LeaveRequestDTO;
-import com.thrikaal.dto.LeaveResponseDTO;
-
-import com.thrikaal.service.LeaveAdminService;
-import com.thrikaal.service.LeaveBalanceService;
-import com.thrikaal.service.LeaveRequestService;
+import com.thrikaal.dto.*;
+import com.thrikaal.service.*;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * REST controller responsible for handling all leave-related operations: -
@@ -143,28 +135,27 @@ public class LeaveRequestController {
 		List<EmployeeLeaveDTO> pendingLeaves = leaveAdminService.getPendingEmployeeLeaveDetails();
 		return pendingLeaves;
 	}
-	
-	 /**
-     * Endpoint to get all non-pending leave requests for all employees.
-     *
-     * @return List of non-pending leave requests with employee details.
-     */
-    @GetMapping("/non-pending")
-    public List<EmployeeLeaveDTO> getNonPendingLeaves() {
-    	List<EmployeeLeaveDTO> nonPendingLeaves = leaveAdminService.getNonPendingEmployeeLeaveDetails();
-    	return nonPendingLeaves;
-    }
-    
-    /**
-     * DELETE /api/leave-requests/{leaveId}
-     * Delete a leave request by its ID
-     */
-    @DeleteMapping("/delete/{leaveId}")
-    public ResponseEntity<String> deleteLeaveRequest(@PathVariable Long leaveId) {
-        String response = leaveRequestService.deleteLeaveRequest(leaveId);
-        if (response.equals("Leave Request not found!")) {
-            return ResponseEntity.status(404).body(response);
-        }
-        return ResponseEntity.ok(response);
-    }
+
+	/**
+	 * Endpoint to get all non-pending leave requests for all employees.
+	 *
+	 * @return List of non-pending leave requests with employee details.
+	 */
+	@GetMapping("/non-pending")
+	public List<EmployeeLeaveDTO> getNonPendingLeaves() {
+		List<EmployeeLeaveDTO> nonPendingLeaves = leaveAdminService.getNonPendingEmployeeLeaveDetails();
+		return nonPendingLeaves;
+	}
+
+	/**
+	 * DELETE /api/leave-requests/{leaveId} Delete a leave request by its ID
+	 */
+	@DeleteMapping("/delete/{leaveId}")
+	public ResponseEntity<String> deleteLeaveRequest(@PathVariable Long leaveId) {
+		String response = leaveRequestService.deleteLeaveRequest(leaveId);
+		if (response.equals("Leave Request not found!")) {
+			return ResponseEntity.status(404).body(response);
+		}
+		return ResponseEntity.ok(response);
+	}
 }

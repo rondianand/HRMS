@@ -12,7 +12,6 @@ import java.security.Key;
 
 @Component
 public class JwtUtil {
-
 	@Value("${jwt.secret}")
 	private String secret;
 
@@ -20,7 +19,7 @@ public class JwtUtil {
 
 	@PostConstruct
 	public void init() {
-		// Ensure secret is valid length for HMAC SHA-256
+		/** Ensure secret is valid length for HMAC SHA-256 */
 		if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
 			throw new IllegalArgumentException("JWT secret must be at least 32 bytes!");
 		}

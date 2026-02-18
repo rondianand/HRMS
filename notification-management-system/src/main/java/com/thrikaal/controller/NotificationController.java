@@ -1,11 +1,7 @@
 package com.thrikaal.controller;
 
-import com.thrikaal.dto.NotificationDto;
-import com.thrikaal.dto.NotificationRequestDTO;
-import com.thrikaal.dto.NotificationResponseDTO;
-import com.thrikaal.dto.NotificationTeamDto;
-import com.thrikaal.dto.NotificationUserStatusDTO;
-import com.thrikaal.enums.DocumentType;
+import com.thrikaal.dto.*;
+
 import com.thrikaal.exception.UnauthorizedException;
 import com.thrikaal.securityconfig.CurrentUser;
 import com.thrikaal.service.NotificationService;
@@ -25,7 +21,6 @@ import java.util.List;
 public class NotificationController {
 
 	private final NotificationService notificationService;
-
 
 	@PostMapping("/create")
 	public ResponseEntity<String> createNotification(@Valid @RequestBody NotificationRequestDTO request,
@@ -98,20 +93,16 @@ public class NotificationController {
 		return notificationService.getNotificationUserStatus(id);
 	}
 
-	
 	@PostMapping("/service")
 	public void createNotificationForServices(@RequestBody NotificationDto dto) {
-		notificationService.createNotificationForServices(dto);	
+		notificationService.createNotificationForServices(dto);
 	}
-	
-	
+
 	@PostMapping("/service/team")
 	void createNotificationForTeamServices(@RequestBody NotificationTeamDto dto) {
-		notificationService.createNotificationForTeamServices(dto);	
+		notificationService.createNotificationForTeamServices(dto);
 	}
-	
-	
-	
+
 	private void validateAuth(CurrentUser user) {
 		if (user == null || user.getEmployeeId() == null) {
 			log.error("Unauthorized access attempt");

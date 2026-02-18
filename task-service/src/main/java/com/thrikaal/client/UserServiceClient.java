@@ -12,8 +12,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import com.thrikaal.dto.UserDTO;
 import com.thrikaal.securityconfig.FeignAuthInterceptor;
 
-
-
 @FeignClient(name = "user-service",configuration = FeignAuthInterceptor.class)
 public interface UserServiceClient {
 

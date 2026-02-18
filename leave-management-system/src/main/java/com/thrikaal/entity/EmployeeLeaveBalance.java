@@ -1,14 +1,8 @@
 package com.thrikaal.entity;
 
 import java.time.LocalDate;
-
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.persistence.*;
+import lombok.*;
 
 @Entity
 @Data
@@ -34,5 +28,4 @@ public class EmployeeLeaveBalance {
 		this.lastCasualAccruedDate = dateOfJoining;
 		this.lastSickAccruedDate = dateOfJoining;
 	}
-
 }

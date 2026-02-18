@@ -11,22 +11,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.thrikaal.client.*;
+import com.thrikaal.dto.*;
+import com.thrikaal.exception.*;
+
 import com.thrikaal.SecurityConfig.CurrentUser;
-import com.thrikaal.client.AuditFeignClient;
-import com.thrikaal.client.NotificationClient;
-import com.thrikaal.client.UserServiceClient;
-import com.thrikaal.dto.AuditRequest;
-import com.thrikaal.dto.EmployeeDTO;
-import com.thrikaal.dto.LeaveRequestDTO;
-import com.thrikaal.dto.LeaveResponseDTO;
-import com.thrikaal.dto.NotificationDto;
+
 import com.thrikaal.entity.EmployeeLeaveBalance;
 import com.thrikaal.entity.LeaveRequest;
-import com.thrikaal.exception.InsufficientLeaveBalanceException;
-import com.thrikaal.exception.LeaveDatesNotFoundException;
-import com.thrikaal.exception.LeaveDatesOverlapedException;
-import com.thrikaal.exception.LeaveEndDateException;
-import com.thrikaal.exception.LeaveRequestNotFoundException;
+
 import com.thrikaal.repo.EmployeeLeaveBalanceRepository;
 import com.thrikaal.repo.LeaveRequestRepository;
 
@@ -46,7 +39,7 @@ public class LeaveRequestService {
 	/** Max lengths to safely store audit messages */
 	private static final int MESSAGE_MAX_LENGTH = 255;
 	private static final int DETAILS_MAX_LENGTH = 2000;
-	
+
 	@Autowired
 	private NotificationClient notificationClient;
 
@@ -61,7 +54,7 @@ public class LeaveRequestService {
 	/** Feign client for centralized audit logging */
 	@Autowired
 	private AuditFeignClient auditFeignClient;
-	
+
 	@Autowired
 	private UserServiceClient userServiceClient;
 
@@ -111,7 +104,7 @@ public class LeaveRequestService {
 
 		/** Build and persist leave request entity */
 		LeaveRequest leaveRequest = new LeaveRequest();
-		leaveRequest.setEmployeeId(leaveRequestDTO.getEmployeeId());
+		leaveRequest.setEmployeeId(employeeId);
 		leaveRequest.setCategory(leaveRequestDTO.getCategory());
 		leaveRequest.setStartDate(leaveRequestDTO.getStartDate());
 		leaveRequest.setEndDate(leaveRequestDTO.getEndDate());
@@ -126,7 +119,6 @@ public class LeaveRequestService {
 		}
 
 		leaveRequestRepository.save(leaveRequest);
-		
 
 		/** Deduct leave balance after successful submission */
 		deductLeaveBalance(employeeId, leaveRequestDTO.getCategory(), duration);
@@ -146,11 +138,11 @@ public class LeaveRequestService {
 			/** Audit failures should never block business flow */
 			log.warn("Audit logging failed for applyForLeave: {}", e.getMessage());
 		}
-		
+
 		List<EmployeeDTO> admins = userServiceClient.getEmployeesByRole("ADMIN");
 
 		if (admins == null || admins.isEmpty()) {
-		    throw new IllegalStateException("No ADMIN found to assign ticket");
+			throw new IllegalStateException("No ADMIN found to assign ticket");
 		}
 
 		// pick first admin (simple). Later you can do round-robin/least-loaded.
@@ -159,13 +151,13 @@ public class LeaveRequestService {
 		// assign ticket
 		leaveRequest.setAdminId(adminEmployeeId);
 
-		NotificationDto dto=new NotificationDto();
-		
+		NotificationDto dto = new NotificationDto();
+
 		dto.setEmployeeId(adminEmployeeId);
 		dto.setMessage(leaveRequestDTO.getReason());
-		dto.setTitle("Leave Applied For: "+leaveRequestDTO.getCategory());
+		dto.setTitle("Leave Applied For: " + leaveRequestDTO.getCategory());
 		dto.setCreatedBy(leaveRequestDTO.getEmployeeId());
-		
+
 		notificationClient.createNotificationForServices(dto);
 		return "Your Leave Request Sent Successfully";
 	}
@@ -245,11 +237,11 @@ public class LeaveRequestService {
 		} catch (Exception e) {
 			log.warn("Audit logging failed for updateLeaveStatus: {}", e.getMessage());
 		}
-		
+
 		List<EmployeeDTO> admins = userServiceClient.getEmployeesByRole("ADMIN");
 
 		if (admins == null || admins.isEmpty()) {
-		    throw new IllegalStateException("No ADMIN found to assign ticket");
+			throw new IllegalStateException("No ADMIN found to assign ticket");
 		}
 
 		// pick first admin (simple). Later you can do round-robin/least-loaded.
@@ -257,14 +249,14 @@ public class LeaveRequestService {
 
 		// assign ticket
 		leaveRequest.setAdminId(adminEmployeeId);
-		
-		NotificationDto dto=new NotificationDto();
-		
+
+		NotificationDto dto = new NotificationDto();
+
 		dto.setEmployeeId(leaveRequest.getEmployeeId());
 		dto.setMessage(leaveRequest.getReason());
-		dto.setTitle("Leave Status Updated: "+leaveRequest.getStatus()+" For: "+ leaveRequest.getCategory());
+		dto.setTitle("Leave Status Updated: " + leaveRequest.getStatus() + " For: " + leaveRequest.getCategory());
 		dto.setCreatedBy(adminEmployeeId);
-		
+
 		notificationClient.createNotificationForServices(dto);
 
 		return "Leave request status updated successfully!";
@@ -367,34 +359,34 @@ public class LeaveRequestService {
 			return null;
 		return input.length() <= maxLength ? input : input.substring(0, maxLength);
 	}
-	
-	 /**
-     * Delete a LeaveRequest by its ID
-     *
-     * @param leaveId the ID of the leave request to delete
-     * @return a success or failure message
-     */
-    @Transactional
-    public String deleteLeaveRequest(Long leaveId) {
-    	
-    	LeaveRequest leaveRequest = leaveRequestRepository.findById(leaveId).orElse(null);
+
+	/**
+	 * Delete a LeaveRequest by its ID
+	 *
+	 * @param leaveId the ID of the leave request to delete
+	 * @return a success or failure message
+	 */
+	@Transactional
+	public String deleteLeaveRequest(Long leaveId) {
+
+		LeaveRequest leaveRequest = leaveRequestRepository.findById(leaveId).orElse(null);
 
 		if (leaveRequest == null) {
 			throw new LeaveRequestNotFoundException("Leave request not found!");
 		}
 
-        // Check if the LeaveRequest exists before deleting
-        if (!leaveRequestRepository.existsById(leaveId)) {
-            throw new LeaveRequestNotFoundException("Leave Request not found!");
-        }
+		// Check if the LeaveRequest exists before deleting
+		if (!leaveRequestRepository.existsById(leaveId)) {
+			throw new LeaveRequestNotFoundException("Leave Request not found!");
+		}
 
-        // Delete the LeaveRequest
-        leaveRequestRepository.deleteByLeaveId(leaveId);
-        
-        List<EmployeeDTO> admins = userServiceClient.getEmployeesByRole("ADMIN");
+		// Delete the LeaveRequest
+		leaveRequestRepository.deleteByLeaveId(leaveId);
+
+		List<EmployeeDTO> admins = userServiceClient.getEmployeesByRole("ADMIN");
 
 		if (admins == null || admins.isEmpty()) {
-		    throw new IllegalStateException("No ADMIN found to assign ticket");
+			throw new IllegalStateException("No ADMIN found to assign ticket");
 		}
 
 		// pick first admin (simple). Later you can do round-robin/least-loaded.
@@ -402,16 +394,15 @@ public class LeaveRequestService {
 
 		// assign ticket
 		leaveRequest.setAdminId(adminEmployeeId);
-		
-    
-		NotificationDto dto=new NotificationDto();
-		
+
+		NotificationDto dto = new NotificationDto();
+
 		dto.setEmployeeId(leaveRequest.getEmployeeId());
 		dto.setMessage(leaveRequest.getReason());
-		dto.setTitle("Leave Status Updated: "+leaveRequest.getStatus()+" For: "+ leaveRequest.getCategory());
+		dto.setTitle("Leave Status Updated: " + leaveRequest.getStatus() + " For: " + leaveRequest.getCategory());
 		dto.setCreatedBy(adminEmployeeId);
 		notificationClient.createNotificationForServices(dto);
-        
-        return "Leave Request deleted successfully!";
-    }
+
+		return "Leave Request deleted successfully!";
+	}
 }

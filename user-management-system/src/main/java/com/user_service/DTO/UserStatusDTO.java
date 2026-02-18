@@ -1,12 +1,15 @@
 package com.user_service.DTO;
 
-import lombok.Data;
+import lombok.*;
+
 import java.time.LocalDateTime;
 
 @Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class UserStatusDTO {
 	private String employeeId;
 	private boolean active;
-	private LocalDateTime terminatedAt; // from TerminatedEmployee
-	private String terminationReason; // from TerminatedEmployee
+	private LocalDateTime terminatedAt;
+	private String terminationReason;
 }

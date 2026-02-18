@@ -13,9 +13,9 @@ import java.util.Map;
 public class ApiError {
 	Instant timestamp;
 	int status;
-	String error; // e.g. "BAD_REQUEST"
-	String code; // e.g. "EMAIL_ALREADY_EXISTS"
-	String message; // human readable
-	String path; // request path
-	Map<String, String> fieldErrors; // for validation errors (optional)
+	String error;
+	String code;
+	String message;
+	String path;
+	Map<String, String> fieldErrors;
 }

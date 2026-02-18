@@ -2,11 +2,12 @@ package com.attendance_service.DTOs;
 
 import java.time.LocalDate;
 
-import lombok.Data;
+import lombok.*;
 
 @Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class UserResponse {
-
 	private String employeeId;
 	private String username;
 	private String department;

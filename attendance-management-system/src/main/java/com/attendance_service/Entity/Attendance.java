@@ -8,24 +8,22 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "attendance")
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class Attendance {
-
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 	private String employeeId;
 
-	@Column(nullable = true) // <-- this is NOT NULL
+	@Column(nullable = true)
 	private String email;
 
 	private String department;
 
-	private LocalDate date; // Attendance date
+	private LocalDate date;
 
 	private LocalDateTime timeIn;
 	private LocalDateTime timeOut;
@@ -35,6 +33,6 @@ public class Attendance {
 
 	private String locationName;
 
-	private String status; // Present | Late | Absent
-	private String totalHours; // HH:mm:ss
+	private String status;
+	private String totalHours;
 }

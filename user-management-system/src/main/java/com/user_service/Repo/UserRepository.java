@@ -12,17 +12,15 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
 
 	boolean existsByEmail(String email);
+
 	boolean existsByEmployeeId(String employeeId);
+
 	Optional<User> findByEmail(String email);
+
 	Optional<User> findByEmployeeId(String employeeId);
 
-	// 🔑 ADMIN DASHBOARD (ONLY ACTIVE)
-	List<User> findByCreatedByAndRole_NameAndActiveTrue(
-			User createdBy,
-			String role
-	);
-	
-	// 🔑 GLOBAL ACTIVE EMPLOYEES
+	List<User> findByCreatedByAndRole_NameAndActiveTrue(User createdBy, String role);
+
 	@Query("select u.employeeId from User u where u.active = true")
 	List<String> findActiveEmployeeIds();
 	List<User> findByActiveTrue(); 	
@@ -45,5 +43,4 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	List<DepartmentEmployeeCountDTO> getDepartmentWiseEmployeeCount();
 	Optional<User> findByRole_NameIgnoreCase(String normalized);
 	List<User> findByDepartmentAndActiveTrue(String department);
-
 }

@@ -1,11 +1,8 @@
 package com.user_service.Service;
 
 import java.util.List;
-
 import org.springframework.web.multipart.MultipartFile;
-
 import com.user_service.DTO.*;
-
 import com.user_service.Entity.User;
 
 public interface UserService {
@@ -45,5 +42,4 @@ public interface UserService {
 	List<UserResponseDTO> getEmployeesByRole(String role);
 
 	List<UserResponseDTO> getEmployeesByDepartment(String department);
-
 }

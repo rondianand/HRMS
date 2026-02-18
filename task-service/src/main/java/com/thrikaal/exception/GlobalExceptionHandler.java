@@ -11,62 +11,41 @@ import java.time.LocalDateTime;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(TaskNotFoundException.class)
-    public ResponseEntity<ApiError> handleTaskNotFound(TaskNotFoundException ex) {
+	@ExceptionHandler(TaskNotFoundException.class)
+	public ResponseEntity<ApiError> handleTaskNotFound(TaskNotFoundException ex) {
 
-        ApiError error = new ApiError(
-                HttpStatus.NOT_FOUND.value(),
-                ex.getMessage(),
-                LocalDateTime.now()
-        );
+		ApiError error = new ApiError(HttpStatus.NOT_FOUND.value(), ex.getMessage(), LocalDateTime.now());
 
-        return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
-    }
+		return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+	}
 
-    @ExceptionHandler(TeamNotFoundException.class)
-    public ResponseEntity<ApiError> handleTeamNotFound(TeamNotFoundException ex) {
+	@ExceptionHandler(TeamNotFoundException.class)
+	public ResponseEntity<ApiError> handleTeamNotFound(TeamNotFoundException ex) {
 
-        ApiError error = new ApiError(
-                HttpStatus.NOT_FOUND.value(),
-                ex.getMessage(),
-                LocalDateTime.now()
-        );
+		ApiError error = new ApiError(HttpStatus.NOT_FOUND.value(), ex.getMessage(), LocalDateTime.now());
 
-        return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
-    }
+		return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+	}
 
-    @ExceptionHandler(InvalidAssignmentException.class)
-    public ResponseEntity<ApiError> handleInvalidAssignment(InvalidAssignmentException ex) {
+	@ExceptionHandler(InvalidAssignmentException.class)
+	public ResponseEntity<ApiError> handleInvalidAssignment(InvalidAssignmentException ex) {
 
-        ApiError error = new ApiError(
-                HttpStatus.BAD_REQUEST.value(),
-                ex.getMessage(),
-                LocalDateTime.now()
-        );
+		ApiError error = new ApiError(HttpStatus.BAD_REQUEST.value(), ex.getMessage(), LocalDateTime.now());
 
-        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
-    }
+		return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+	}
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiError> handleGeneric(Exception ex) {
+	@ExceptionHandler(Exception.class)
+	public ResponseEntity<ApiError> handleGeneric(Exception ex) {
 
-        ApiError error = new ApiError(
-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "Something went wrong",
-                LocalDateTime.now()
-        );
+		ApiError error = new ApiError(HttpStatus.INTERNAL_SERVER_ERROR.value(), "Something went wrong",
+				LocalDateTime.now());
 
-        return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
-    
-    @ExceptionHandler(DepartmentRequiredException.class)
-    public ResponseEntity<ApiError> handleDepartmentRequired(DepartmentRequiredException ex) {
+		return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
+	}
 
-        ApiError error = new ApiError(
-                HttpStatus.BAD_REQUEST.value(),
-                ex.getMessage(),
-                LocalDateTime.now()
-        );
+	@ExceptionHandler(DepartmentRequiredException.class)
+	public ResponseEntity<ApiError> handleDepartmentRequired(DepartmentRequiredException ex) {
 
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
@@ -82,5 +61,4 @@ public class GlobalExceptionHandler {
 
         return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
     }
-
 }

@@ -11,7 +11,6 @@ public class FeignAuthInterceptor implements RequestInterceptor {
 
 	@Override
 	public void apply(feign.RequestTemplate template) {
-
 		ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
 
 		if (attrs == null)
@@ -19,7 +18,6 @@ public class FeignAuthInterceptor implements RequestInterceptor {
 
 		HttpServletRequest request = attrs.getRequest();
 
-		// Forward SAME headers received from API Gateway
 		copyHeader(request, template, "email");
 		copyHeader(request, template, "roles");
 		copyHeader(request, template, "employeeId");

@@ -64,7 +64,6 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
 			log.info("[SUPPORT-TICKET-SERVICE] Authenticated email={}, employeeId={}, role={}, authorities={}", email,
 					employeeId, role, authorities);
 		}
-
 		// Continue the filter chain
 		filterChain.doFilter(request, response);
 	}

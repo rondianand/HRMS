@@ -9,8 +9,6 @@ import org.springframework.data.repository.query.Param;
 
 import com.thrikaal.entity.NotificationRecipient;
 
-
-
 public interface NotificationRecipientRepository extends JpaRepository<NotificationRecipient, Long> {
 
 	List<NotificationRecipient> findByEmployeeId(String employeeId);

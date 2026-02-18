@@ -9,26 +9,22 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
 	@ExceptionHandler(LeaveRequestNotFoundException.class)
-    public ResponseEntity<String> handleLeaveRequestNotFound(LeaveRequestNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NO_CONTENT)
-        					 .body(ex.getMessage());
-    }
-	
+	public ResponseEntity<String> handleLeaveRequestNotFound(LeaveRequestNotFoundException ex) {
+		return ResponseEntity.status(HttpStatus.NO_CONTENT).body(ex.getMessage());
+	}
+
 	@ExceptionHandler(LeaveDatesNotFoundException.class)
-    public ResponseEntity<String> handleLeaveDatesNotFound(LeaveDatesNotFoundException ex) {
-        return ResponseEntity.status(HttpStatus.NO_CONTENT)
-        					 .body(ex.getMessage());
-    }
-	
+	public ResponseEntity<String> handleLeaveDatesNotFound(LeaveDatesNotFoundException ex) {
+		return ResponseEntity.status(HttpStatus.NO_CONTENT).body(ex.getMessage());
+	}
+
 	@ExceptionHandler(LeaveEndDateException.class)
-    public ResponseEntity<String> handleLeaveEndDate(LeaveEndDateException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-        					 .body(ex.getMessage());
-    }
-	
+	public ResponseEntity<String> handleLeaveEndDate(LeaveEndDateException ex) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
+	}
+
 	@ExceptionHandler(LeaveDatesOverlapedException.class)
-    public ResponseEntity<String> handleLeaveDatesOverlap(LeaveDatesOverlapedException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-        					 .body(ex.getMessage());
-    }
+	public ResponseEntity<String> handleLeaveDatesOverlap(LeaveDatesOverlapedException ex) {
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
+	}
 }

@@ -1,13 +1,15 @@
 package com.thrikaal.dto;
 
-import lombok.Data;
+import lombok.*;
 
 @Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class DepartmentPerformanceDTO {
-    private String department;
-    private int employees;
-    private double avgKpi;
-    private double attendance;
-    private String tasks; // 180/200
-    private double avgRating;
+	private String department;
+	private int employees;
+	private double avgKpi;
+	private double attendance;
+	private String tasks;
+	private double avgRating;
 }

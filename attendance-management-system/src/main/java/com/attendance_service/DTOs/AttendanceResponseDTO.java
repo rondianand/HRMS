@@ -7,10 +7,9 @@ import java.time.LocalDateTime;
 
 @Data
 @Builder
-@NoArgsConstructor // ✅ REQUIRED for mapper
-@AllArgsConstructor // ✅ Good practice
+@NoArgsConstructor
+@AllArgsConstructor
 public class AttendanceResponseDTO {
-
 	private Long id;
 	private LocalDate date;
 	private LocalDateTime timeIn;

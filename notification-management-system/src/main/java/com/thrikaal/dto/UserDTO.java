@@ -1,10 +1,10 @@
 package com.thrikaal.dto;
 
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 
-@Getter
-@Setter
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class UserDTO {
 	private String employeeId;
 	private String email;

@@ -12,16 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.thrikaal.SecurityConfig.CurrentUser;
-import com.thrikaal.dto.RecordDTO;
-import com.thrikaal.dto.TicketDTO;
-import com.thrikaal.dto.AuditRequest;
-import com.thrikaal.dto.NotificationDto;
-import com.thrikaal.dto.feignclient.AuditFeignClient;
-import com.thrikaal.dto.feignclient.NotificationClient;
-import com.thrikaal.dto.feignclient.UserClient;
+import com.thrikaal.dto.*;
+import com.thrikaal.dto.feignclient.*;
 import com.thrikaal.entity.Attachment;
 import com.thrikaal.entity.Ticket;
-import com.thrikaal.dto.UserResponse;
 import com.thrikaal.repo.AttachmentRepository;
 import com.thrikaal.repo.TicketRepository;
 
@@ -33,7 +27,7 @@ import jakarta.transaction.Transactional;
  */
 @Service
 public class TicketService {
-	
+
 	@Autowired
 	private NotificationClient notificationClient;
 
@@ -67,12 +61,10 @@ public class TicketService {
 		String lastTicketId = ticketRepository.findMaxTicketIdByYear(year);
 
 		int nextNumber = 1;
-
 		if (lastTicketId != null) {
 			String[] parts = lastTicketId.split("-");
 			nextNumber = Integer.parseInt(parts[2]) + 1;
 		}
-
 		return "TICKET-" + year + "-" + String.format("%04d", nextNumber);
 	}
 
@@ -128,11 +120,11 @@ public class TicketService {
 		logAudit("CREATE_TICKET",
 				"Created ticket with ID " + savedTicket.getTicketId() + " and subject " + ticketDTO.getSubject(),
 				"Ticket", savedTicket.getTicketId());
-		
+
 		List<UserResponse> admins = userClient.getEmployeesByRole("ADMIN");
 
 		if (admins == null || admins.isEmpty()) {
-		    throw new IllegalStateException("No ADMIN found to assign ticket");
+			throw new IllegalStateException("No ADMIN found to assign ticket");
 		}
 
 		// pick first admin (simple). Later you can do round-robin/least-loaded.
@@ -150,12 +142,10 @@ public class TicketService {
 
 		notificationClient.createNotificationForServices(dto);
 
-
 		// Return response DTO
 		return new TicketDTO(savedTicket.getTicketId(), savedTicket.getCategory(), savedTicket.getType(),
 				savedTicket.getSubject(), savedTicket.getIssueDetails(), savedTicket.getPriority(),
 				savedTicket.getEmployeeId(), null);
-		
 	}
 
 	// ================== UPDATE STATUS ==================
@@ -172,14 +162,13 @@ public class TicketService {
 			Ticket existed = ticket.get();
 			existed.setStatus(status);
 			ticketRepository.save(existed);
-			
 
 			logAudit("UPDATE_STATUS", "Updated ticketId=" + ticketId + " to status=" + status, "Ticket", ticketId);
-			
+
 			List<UserResponse> admins = userClient.getEmployeesByRole("ADMIN");
 
 			if (admins == null || admins.isEmpty()) {
-			    throw new IllegalStateException("No ADMIN found to assign ticket");
+				throw new IllegalStateException("No ADMIN found to assign ticket");
 			}
 
 			// pick first admin (simple). Later you can do round-robin/least-loaded.
@@ -188,17 +177,16 @@ public class TicketService {
 			// assign ticket
 			existed.setAdminId(adminEmployeeId);
 
+			NotificationDto dto = new NotificationDto();
 
-			NotificationDto dto=new NotificationDto();
-			
 			dto.setEmployeeId(existed.getEmployeeId());
 			dto.setMessage(existed.getIssueDetails());
-			dto.setTitle("Ticket Status Updated For: "+existed.getStatus()+"/n "+existed.getSubject());
+			dto.setTitle("Ticket Status Updated For: " + existed.getStatus() + "/n " + existed.getSubject());
 			dto.setCreatedBy(adminEmployeeId);
 			notificationClient.createNotificationForServices(dto);
-			
+
 			return "status updated successfully";
-			
+
 		} else {
 			throw new RuntimeException("ticket with this ticket id " + ticketId + " is not present");
 		}

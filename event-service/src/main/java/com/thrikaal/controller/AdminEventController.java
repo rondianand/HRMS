@@ -1,16 +1,16 @@
 package com.thrikaal.controller;
 
-import com.thrikaal.dto.AdminEventRequestDTO;
-import com.thrikaal.dto.EmployeeNotificationResponseDTO;
-import com.thrikaal.dto.EventResponseDTO;
+import com.thrikaal.dto.*;
 import com.thrikaal.exception.UnauthorizedException;
 import com.thrikaal.securityconfig.CurrentUser;
 import com.thrikaal.service.EventService;
+
 import jakarta.validation.Valid;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,9 +22,9 @@ import java.util.List;
 @Slf4j
 public class AdminEventController {
 
-    private final EventService eventService;
-    
-@PostMapping("/create")
+	private final EventService eventService;
+
+	@PostMapping("/create")
 	public ResponseEntity<String> createEvent(@Valid @RequestBody AdminEventRequestDTO request,
 			@AuthenticationPrincipal CurrentUser user) {
 
@@ -79,11 +79,10 @@ public class AdminEventController {
 
 		log.warn("Delete event [{}] requested by [{}]", eventId, user.getEmployeeId());
 
-		eventService.deleteEvent(eventId,user.getEmployeeId());
+		eventService.deleteEvent(eventId, user.getEmployeeId());
 
 		return ResponseEntity.ok("Event Deleted & notifications sent");
 	}
-	
 
 	@GetMapping("/getAllEvents")
 	public List<EventResponseDTO> getMyEvents(@AuthenticationPrincipal CurrentUser user) {

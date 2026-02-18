@@ -2,13 +2,11 @@ package com.user_service.DTO;
 
 import lombok.*;
 
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class AuditRequest {
-
 	private String level;
 	private String user;
 	private String role;

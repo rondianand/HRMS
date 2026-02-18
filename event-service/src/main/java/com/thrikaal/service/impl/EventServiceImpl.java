@@ -1,20 +1,13 @@
 package com.thrikaal.service.impl;
 
-import com.thrikaal.dto.AdminEventRequestDTO;
-import com.thrikaal.dto.AuditRequest;
-import com.thrikaal.dto.EmailRequestDTO;
-import com.thrikaal.dto.EmployeeNotificationResponseDTO;
-import com.thrikaal.dto.EventResponseDTO;
-import com.thrikaal.dto.NotificationTeamDto;
-import com.thrikaal.dto.UserDTO;
+import com.thrikaal.dto.*;
+
 import com.thrikaal.entity.Event;
 import com.thrikaal.entity.EventRecipient;
 import com.thrikaal.enums.EventStatus;
 import com.thrikaal.enums.MeetingType;
 import com.thrikaal.exception.*;
-import com.thrikaal.feign.AuditFeignClient;
-import com.thrikaal.feign.NotificationClient;
-import com.thrikaal.feign.UserServiceClient;
+import com.thrikaal.feign.*;
 import com.thrikaal.notify.EmailService;
 import com.thrikaal.notify.EventAsyncService;
 import com.thrikaal.notify.EventEmailTemplate;
@@ -49,20 +42,14 @@ public class EventServiceImpl implements EventService {
 	private final AuditFeignClient auditFeignClient;
 	private final EventAsyncService eventAsyncService;
 
-	
 	private String getCurrentEmployeeId() {
-	    return CurrentUser.getCurrentUser().getEmployeeId();
+		return CurrentUser.getCurrentUser().getEmployeeId();
 	}
 
 	private String getCurrentUserRole() {
-	    return CurrentUser.getCurrentUser()
-	            .getAuthorities()
-	            .stream()
-	            .findFirst()
-	            .map(a -> a.getAuthority())
-	            .orElse("UNKNOWN");
+		return CurrentUser.getCurrentUser().getAuthorities().stream().findFirst().map(a -> a.getAuthority())
+				.orElse("UNKNOWN");
 	}
-
 
 	@Transactional
 	@Override
@@ -110,29 +97,17 @@ public class EventServiceImpl implements EventService {
 	        }
 
 
-		 // ================= AUDIT =================
-        try {
+		// ================= AUDIT =================
+		try {
 
-            auditFeignClient.logAudit(
-                    AuditRequest.builder()
-                            .level("CREATE")
-                            .user(getCurrentEmployeeId())
-                            .role(getCurrentUserRole())
-                            .action("CREATE_EVENT")
-                            .message("Event created successfully")
-                            .module("EVENT")
-                            .entity("Event")
-                            .entityId(String.valueOf(event.getId()))
-                            .serviceName("event-service")
-                            .details("{\"title\":\"" + event.getTitle() + "\"}")
-                            .build()
-            );
+			auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("CREATE_EVENT").message("Event created successfully")
+					.module("EVENT").entity("Event").entityId(String.valueOf(event.getId()))
+					.serviceName("event-service").details("{\"title\":\"" + event.getTitle() + "\"}").build());
 
-        } catch (Exception ex) {
-            log.warn("Audit logging failed (CREATE_EVENT): {}", ex.getMessage());
-        }
-
-
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (CREATE_EVENT): {}", ex.getMessage());
+		}
 	}
 
 	@Transactional
@@ -184,28 +159,17 @@ public class EventServiceImpl implements EventService {
             log.error("notification-service call failed", ex);
         }
 
-		 // ================= AUDIT =================
-        try {
-        	
-        	auditFeignClient.logAudit(
-                    AuditRequest.builder()
-                            .level("UPDATE")
-                            .user(getCurrentEmployeeId())
-                            .role(getCurrentUserRole())
-                            .action("UPDATE_EVENT")
-                            .message("Event updated successfully")
-                            .module("EVENT")
-                            .entity("Event")
-                            .entityId(String.valueOf(eventId))
-                            .serviceName("event-service")
-                            .details("{\"title\":\"" + event.getTitle() + "\"}")
-                            .build()
-            );
+		// ================= AUDIT =================
+		try {
 
-        } catch (Exception ex) {
-            log.warn("Audit logging failed (UPDATE_EVENT): {}", ex.getMessage());
-        }
+			auditFeignClient.logAudit(AuditRequest.builder().level("UPDATE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("UPDATE_EVENT").message("Event updated successfully")
+					.module("EVENT").entity("Event").entityId(String.valueOf(eventId)).serviceName("event-service")
+					.details("{\"title\":\"" + event.getTitle() + "\"}").build());
 
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (UPDATE_EVENT): {}", ex.getMessage());
+		}
 	}
 	
 	private void saveRecipients(Event event, List<UserDTO> users) {
@@ -226,10 +190,9 @@ public class EventServiceImpl implements EventService {
 	@Override
 	public void deleteEvent(Long eventId, String createdBy) {
 
-	    log.info("Deleting event [{}]", eventId);
+		log.info("Deleting event [{}]", eventId);
 
-	    Event event = eventRepository.findById(eventId)
-	            .orElseThrow(() -> new EventNotFoundException(eventId));
+		Event event = eventRepository.findById(eventId).orElseThrow(() -> new EventNotFoundException(eventId));
 
 	    // 🔹 Extract required data BEFORE delete
 	    List<String> employeeIds2 = eventRecepientRepository.findByEventId(eventId)
@@ -241,10 +204,10 @@ public class EventServiceImpl implements EventService {
 	    eventAsyncService.notifyUsersOnDelete(event, users, employeeIds2, createdBy);
 
 
-	    // 🔹 Now delete safely
-	    eventRecepientRepository.deleteAllByEvent(event);
-	    eventRepository.delete(event);
+		eventRecepientRepository.deleteAllByEvent(event);
+		eventRepository.delete(event);
 
+		log.info("Event [{}] deleted successfully", eventId);
 
 	    log.info("Event [{}] deleted successfully", eventId);
 	    
@@ -268,44 +231,26 @@ public class EventServiceImpl implements EventService {
 	            log.error("notification-service call failed", ex);
 	        }
 
-		 // ================= AUDIT =================
-        try {
+			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("DELETE_EVENT").message("Event deleted successfully")
+					.module("EVENT").entity("Event").entityId(String.valueOf(eventId)).serviceName("event-service")
+					.details("{}").build());
 
-        	auditFeignClient.logAudit(
-                    AuditRequest.builder()
-                            .level("DELETE")
-                            .user(getCurrentEmployeeId())
-                            .role(getCurrentUserRole())
-                            .action("DELETE_EVENT")
-                            .message("Event deleted successfully")
-                            .module("EVENT")
-                            .entity("Event")
-                            .entityId(String.valueOf(eventId))
-                            .serviceName("event-service")
-                            .details("{}")
-                            .build()
-            );
-
-        } catch (Exception ex) {
-            log.warn("Audit logging failed (DELETE_EVENT): {}", ex.getMessage());
-        }
-
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (DELETE_EVENT): {}", ex.getMessage());
+		}
 	}
 	
 	
 	@Override
 	public ResponseEntity<EventResponseDTO> getEventById(Long eventId) {
-
 		Event event = eventRepository.findById(eventId).orElseThrow(() -> new RuntimeException("Event not found"));
-
 		return ResponseEntity.ok(mapToResponseDTO(event));
 	}
 
 	@Override
 	public List<EventResponseDTO> getEvents() {
-
 		List<Event> events = eventRepository.findAllByOrderByCreatedAtDesc();
-
 		return events.stream().map(this::mapToResponseDTO).collect(Collectors.toList());
 	}
 
@@ -313,7 +258,6 @@ public class EventServiceImpl implements EventService {
 	public List<EmployeeNotificationResponseDTO> getNotificationsByEmployeeId(String employeeId) {
 
 		List<Object[]> results = eventRecepientRepository.findNotificationsByEmployeeId(employeeId);
-
 		List<EmployeeNotificationResponseDTO> responseList = new ArrayList<>();
 
 		if (results == null || results.isEmpty()) {
@@ -322,10 +266,8 @@ public class EventServiceImpl implements EventService {
 		}
 
 		for (Object[] obj : results) {
-
 			EventRecipient recipient = (EventRecipient) obj[0];
 			Event event = (Event) obj[1];
-
 			EmployeeNotificationResponseDTO dto = EmployeeNotificationResponseDTO.builder()
 					.notificationId(event.getId()).title(event.getTitle()).message(event.getDescription())
 					.eventId(event.getId()).eventDate(event.getStartDate()).readStatus(recipient.isViewed())
@@ -334,9 +276,7 @@ public class EventServiceImpl implements EventService {
 			responseList.add(dto);
 		}
 		System.out.println(responseList);
-
 		return responseList.reversed();
-
 	}
 
 	@Override
@@ -462,5 +402,4 @@ public class EventServiceImpl implements EventService {
 			}
 		}
 	}
-
 }

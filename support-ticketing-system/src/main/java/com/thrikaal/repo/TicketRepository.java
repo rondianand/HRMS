@@ -58,5 +58,4 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 	 * @return list of matching tickets
 	 */
 	List<Ticket> findByEmployeeIdIn(List<String> employeeIds);
-
 }

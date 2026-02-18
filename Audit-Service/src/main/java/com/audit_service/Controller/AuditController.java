@@ -1,17 +1,9 @@
 package com.audit_service.Controller;
 
 import java.time.LocalDateTime;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.*;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import com.audit_service.DTO.AuditRequest;
 import com.audit_service.entity.AuditLog;
@@ -26,7 +18,7 @@ public class AuditController {
 
 	private final AuditService auditService;
 
-	// 🔹 Called by other services
+	/** Called by other services */
 	@PostMapping("/log")
 	public ResponseEntity<Void> logAudit(@RequestBody AuditRequest request) {
 
@@ -34,7 +26,7 @@ public class AuditController {
 		return ResponseEntity.ok().build();
 	}
 
-	// 🔐 Admin dashboard
+	/** Admin dashboard */
 	@GetMapping("/admin")
 	public Page<AuditLog> getAdminAudits(@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "10") int size, @RequestParam(required = false) String user,
@@ -45,5 +37,4 @@ public class AuditController {
 
 		return auditService.getAudits(user, module, level, search, from, to, pageable);
 	}
-
 }

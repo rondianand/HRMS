@@ -6,28 +6,10 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.CookieValue;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.user_service.DTO.ChangePasswordRequestDTO;
-import com.user_service.DTO.EmployeeDTO;
-import com.user_service.DTO.LoginRequestDTO;
-import com.user_service.DTO.LoginResponseDTO;
-import com.user_service.DTO.UserProfileUpdateDTO;
-import com.user_service.DTO.UserRegisterRequestDTO;
-import com.user_service.DTO.UserResponseDTO;
-import com.user_service.DTO.UserStatusDTO;
+import com.user_service.DTO.*;
 import com.user_service.Entity.User;
 import com.user_service.Service.UserService;
 import com.user_service.config.JwtUtil;
@@ -68,7 +50,7 @@ public class UserController {
 		return ResponseEntity.ok(login);
 	}
 
-	// ---------------- REFRESH ----------------
+	/** ---------------- REFRESH ---------------- */
 	@PostMapping("/refresh")
 	public ResponseEntity<?> refresh(@CookieValue(name = "REFRESH_TOKEN", required = false) String refreshToken,
 			HttpServletResponse response) {
@@ -77,7 +59,6 @@ public class UserController {
 		}
 		String email = jwtUtil.extractEmail(refreshToken);
 		User user = userService.findByEmail(email);
-		// Generate new access token
 		String newAccess = jwtUtil.generateAccessToken(user.getEmail(), List.of(user.getRole().getName()),
 				user.getEmployeeId(), user.getDepartment());
 		Cookie access = new Cookie("ACCESS_TOKEN", newAccess);
@@ -89,7 +70,7 @@ public class UserController {
 		return ResponseEntity.ok(Map.of("message", "Access token refreshed"));
 	}
 
-	// ---------------- CURRENT USER ----------------
+	/** ---------------- CURRENT USER ---------------- */
 	@GetMapping("/me")
 	public ResponseEntity<UserResponseDTO> getCurrentUser() {
 		var auth = SecurityContextHolder.getContext().getAuthentication();
@@ -122,11 +103,10 @@ public class UserController {
 		return (String) auth.getDetails();
 	}
 
-	// ✅ LOGOUT ENDPOINT
+	/** LOGOUT ENDPOINT */
 	@PostMapping("/logout")
 	public ResponseEntity<?> logout(HttpServletResponse response) {
 		log.info("Logging out user");
-		// Clear cookies
 		Cookie access = new Cookie("ACCESS_TOKEN", null);
 		access.setHttpOnly(true);
 		access.setPath("/");
@@ -140,13 +120,13 @@ public class UserController {
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
 	}
 
-	// to fetch the employees created by the admin
+	/** to fetch the employees created by the admin */
 	@GetMapping("/admin/employees")
 	public ResponseEntity<List<UserResponseDTO>> getMyEmployees() {
 		return ResponseEntity.ok(userService.getEmployeesCreatedByAdmin());
 	}
 
-	// 🔑 SOURCE OF TRUTH API (FOR OTHER SERVICES)
+	/** SOURCE OF TRUTH API (FOR OTHER SERVICES) */
 	@GetMapping("/admin/active-employee-ids")
 	public List<String> getActiveEmployeeIds() {
 		return userService.getActiveEmployeeIds();
@@ -176,7 +156,7 @@ public class UserController {
 		return ResponseEntity.ok(userService.getAllDepartments());
 	}
 
-	// UPDATE ADMIN PROFILE IMAGE
+	/** UPDATE ADMIN PROFILE IMAGE */
 	@PutMapping(value = "/admin/profile-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<UserResponseDTO> updateAdminProfileImage(@RequestPart("image") MultipartFile image) {
 
@@ -185,10 +165,9 @@ public class UserController {
 		return ResponseEntity.ok(response);
 	}
 
-	// REMOVE ADMIN PROFILE IMAGE
+	/** REMOVE ADMIN PROFILE IMAGE */
 	@DeleteMapping("/admin/profile-image")
 	public ResponseEntity<?> removeAdminProfileImage() {
-
 		String employeeId = getEmployeeId();
 		userService.removeAdminProfileImage(employeeId);
 		return ResponseEntity.ok(Map.of("message", "Profile image removed successfully"));
@@ -205,6 +184,4 @@ public class UserController {
 
 	     return ResponseEntity.ok(userService.getEmployeesByDepartment(department));
 	 }
-
-
 }

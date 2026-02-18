@@ -17,7 +17,6 @@ import java.util.List;
 @Component
 @Slf4j
 public class HeaderAuthFilter extends OncePerRequestFilter {
-
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 			throws ServletException, IOException {

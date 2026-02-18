@@ -12,7 +12,7 @@ public interface UserClient {
 
 	@GetMapping("/api/users/admin/employees")
 	List<UserResponse> getMyEmployees();
-	
+
 	@GetMapping("/api/users/by-role")
-    List<UserResponse> getEmployeesByRole(@RequestParam("role") String role);
+	List<UserResponse> getEmployeesByRole(@RequestParam("role") String role);
 }

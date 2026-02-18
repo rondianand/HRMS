@@ -1,10 +1,6 @@
 package com.thrikaal.service;
 
-import com.thrikaal.dto.NotificationDto;
-import com.thrikaal.dto.NotificationRequestDTO;
-import com.thrikaal.dto.NotificationResponseDTO;
-import com.thrikaal.dto.NotificationTeamDto;
-import com.thrikaal.dto.NotificationUserStatusDTO;
+import com.thrikaal.dto.*;
 
 import org.springframework.http.ResponseEntity;
 
@@ -21,7 +17,7 @@ public interface NotificationService {
 
 	ResponseEntity<String> deleteNotification(Long id);
 
-    ResponseEntity<List<NotificationUserStatusDTO>> getNotificationUserStatus(Long id);
+	ResponseEntity<List<NotificationUserStatusDTO>> getNotificationUserStatus(Long id);
 
 	List<NotificationResponseDTO> getMyNotifications(String employeeId);
 

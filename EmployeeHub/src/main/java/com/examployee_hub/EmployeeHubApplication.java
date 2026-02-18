@@ -11,5 +11,4 @@ public class EmployeeHubApplication {
 	public static void main(String[] args) {
 		SpringApplication.run(EmployeeHubApplication.class, args);
 	}
-
 }

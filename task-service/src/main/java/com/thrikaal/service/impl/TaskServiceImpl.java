@@ -6,7 +6,7 @@ import com.thrikaal.client.AuditFeignClient;
 import com.thrikaal.dto.AddTaskReviewRequestDTO;
 import com.thrikaal.dto.CreateTaskRequestDTO;
 import com.thrikaal.dto.NotificationDto;
-import com.thrikaal.dto.NotificationTeamDto;
+
 import com.thrikaal.dto.SelfTaskDTO;
 import com.thrikaal.dto.TaskPerformanceDTO;
 import com.thrikaal.dto.TaskResponseDTO;
@@ -72,83 +72,6 @@ public class TaskServiceImpl implements TaskService {
 				.orElse("UNKNOWN");
 	}
 
-//
-//    @Override
-//    public TaskResponseDTO createTask(CreateTaskRequestDTO request,String createdBy) {
-//
-//        // ---- Assignment validation ----
-//     
-//        if (request.getAssigneeType() == AssigneeType.TEAM) {
-//            if (request.getTeamId() == null)
-//                throw new InvalidAssignmentException("TeamId is required for TEAM assignment");
-//
-//           Team team= teamRepository.findById(request.getTeamId())
-//                    .orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + request.getTeamId()));
-//           
-//        }
-//
-//        if (request.getAssigneeType() == AssigneeType.DEPARTMENT) {
-//            if (request.getDepartment() == null)
-//                throw new DepartmentRequiredException("DepartmentId is required for DEPARTMENT assignment");
-//        }
-//
-//        OffsetDateTime now = OffsetDateTime.now();
-//        OffsetDateTime slaDueAt = now.plus(request.getPriority().getSlaDuration());
-//
-//        Task task = Task.builder()
-//                .title(request.getTitle())
-//                .description(request.getDescription())
-//                .assigneeType(request.getAssigneeType())
-//                .assigneeEmployeeId(request.getEmployeeId())
-//                .assigneeTeamId(request.getTeamId())
-//                .assigneeDepartment(request.getDepartment())
-//                .priority(request.getPriority())
-//                .slaDueAt(slaDueAt)
-//                .createdBy(createdBy)
-//                .deadlineAt(request.getDeadlineAt())
-//                .status(TaskStatus.PENDING)
-//                .active(true)
-//                .build();
-//
-//        taskRepository.save(task);
-//        
-//        String title="Task Assigned "+request.getTitle();
-//		
-//		
-//		NotificationDto dto=new NotificationDto();
-//		dto.setCreatedBy(createdBy);
-//		dto.setEmployeeId(request.getEmployeeId());
-//		dto.setMessage(request.getDescription());
-//		dto.setTitle(title);
-//		notificationClient.createNotificationForServices(dto);
-//
-//		  // ================= AUDIT =================
-//    try
-//    {
-//
-//            auditFeignClient.logAudit(
-//                    AuditRequest.builder()
-//                            .level("CREATE")
-//                            .user(getCurrentEmployeeId())
-//                            .role(getCurrentUserRole())
-//                            .action("CREATE_TASK")
-//                            .message("Task created successfully")
-//                            .module("TASK")
-//                            .entity("Task")
-//                            .entityId(task.getTaskId().toString())
-//                            .serviceName("task-service")
-//                            .details("{\"title\":\"" + task.getTitle() + "\"}")
-//                            .build()
-//            );
-//
-//        } catch (Exception ex) {
-//            System.out.println("Audit failed (CREATE_TASK): " + ex.getMessage());
-//        }
-//
-//        
-//        return mapToResponse(task);
-//    }
-//	
 
 	@Override
 	@Transactional

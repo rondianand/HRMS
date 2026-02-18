@@ -17,7 +17,6 @@ import java.util.List;
 @Component
 @Slf4j
 public class HeaderAuthFilter extends OncePerRequestFilter {
-
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
 			throws ServletException, IOException {
@@ -39,7 +38,6 @@ public class HeaderAuthFilter extends OncePerRequestFilter {
 
 			log.info("Notification Auth email={}, empId={}, dept={}, role={}", email, employeeId, department, role);
 		}
-
 		filterChain.doFilter(request, response);
 	}
 }

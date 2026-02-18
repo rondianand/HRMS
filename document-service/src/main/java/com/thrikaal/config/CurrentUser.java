@@ -3,9 +3,7 @@ package com.thrikaal.config;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
 import java.util.Collection;
 
@@ -13,7 +11,6 @@ import java.util.Collection;
 @AllArgsConstructor
 @NoArgsConstructor
 public class CurrentUser {
-
 	private String email;
 	private String employeeId;
 	private Collection<? extends GrantedAuthority> authorities;

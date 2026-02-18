@@ -7,9 +7,7 @@ import com.thrikaal.config.FeignAuthInterceptor;
 
 import com.thrikaal.dto.NotificationDto;
 
-
-
-@FeignClient(name = "notification-service",configuration = FeignAuthInterceptor.class)
+@FeignClient(name = "notification-service", configuration = FeignAuthInterceptor.class)
 public interface NotificationClient {
 
 	@PostMapping("/api/notifications/service")

@@ -10,8 +10,7 @@ import java.time.LocalTime;
 
 @Entity
 @Table(name = "events")
-@Getter
-@Setter
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

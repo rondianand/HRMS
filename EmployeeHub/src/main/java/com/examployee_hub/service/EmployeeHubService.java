@@ -1,30 +1,12 @@
 package com.examployee_hub.service;
 
 import java.util.List;
-
 import java.util.Map;
-
 import java.util.stream.Collectors;
-
 import org.springframework.stereotype.Service;
-
-import com.examployee_hub.DTO.EmployeeHubResponse;
-
-import com.examployee_hub.DTO.LeaveBalanceDTO;
-import com.examployee_hub.DTO.UserResponse;
-
-import com.examployee_hub.DTO.AuditRequest;
-
-import com.examployee_hub.DTO.UserStatusDTO;
-
-import com.examployee_hub.feignclients.AuditFeignClient;
-
-import com.examployee_hub.feignclients.LeaveBalanceClient;
-
-import com.examployee_hub.feignclients.UserClient;
-
+import com.examployee_hub.DTO.*;
+import com.examployee_hub.feignclients.*;
 import com.examployee_hub.securityconfig.CurrentUser;
-
 import lombok.RequiredArgsConstructor;
 
 @Service

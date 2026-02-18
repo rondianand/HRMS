@@ -1,22 +1,12 @@
 package com.thrikaal.service.impl;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
-import com.thrikaal.dto.AttendanceDTO;
-import com.thrikaal.dto.DepartmentPerformanceDTO;
-import com.thrikaal.dto.EmployeeDTO;
-import com.thrikaal.dto.EmployeePerformanceDTO;
-import com.thrikaal.dto.PerformanceDashboardDTO;
-import com.thrikaal.dto.TaskPerformanceDTO;
-import com.thrikaal.feign.AttendanceClient;
-import com.thrikaal.feign.EmployeeClient;
-import com.thrikaal.feign.TaskClient;
+import com.thrikaal.dto.*;
+import com.thrikaal.feign.*;
 
 import lombok.RequiredArgsConstructor;
 
@@ -54,7 +44,6 @@ public class PerformanceService {
 			double avgAttendance = attList.stream().mapToDouble(AttendanceDTO::getAttendancePercentage).average()
 					.orElse(0);
 
-			// ⭐ NEW: Department Average Rating
 			double avgDeptRating = taskList.stream().mapToDouble(TaskPerformanceDTO::getAvgRating).average().orElse(0);
 
 			DepartmentPerformanceDTO dto = new DepartmentPerformanceDTO();
@@ -63,7 +52,6 @@ public class PerformanceService {
 			dto.setAvgKpi(avgKpi);
 			dto.setAttendance(avgAttendance);
 			dto.setTasks("180/200");
-			// ⭐ SET RATING
 			dto.setAvgRating(avgDeptRating);
 
 			return dto;
@@ -76,7 +64,6 @@ public class PerformanceService {
 		List<TaskPerformanceDTO> tasks = taskClient.getTaskPerformance();
 		List<AttendanceDTO> attendanceList = attendanceClient.getAttendance();
 
-		// Create Task Map
 		Map<String, TaskPerformanceDTO> taskMap = new HashMap<>();
 		for (TaskPerformanceDTO task : tasks) {
 			if (!taskMap.containsKey(task.getEmployeeId())) {
@@ -84,7 +71,6 @@ public class PerformanceService {
 			}
 		}
 
-		// Create Attendance Map
 		Map<String, AttendanceDTO> attendanceMap = new HashMap<>();
 		for (AttendanceDTO att : attendanceList) {
 			if (!attendanceMap.containsKey(att.getEmployeeId())) {
@@ -94,7 +80,6 @@ public class PerformanceService {
 
 		List<EmployeePerformanceDTO> resultList = new ArrayList<>();
 
-		// Loop employees
 		for (EmployeeDTO emp : employees) {
 
 			TaskPerformanceDTO task = taskMap.get(emp.getEmployeeId());
@@ -113,7 +98,6 @@ public class PerformanceService {
 				attendancePercentage = att.getAttendancePercentage();
 			}
 
-			// Status Logic
 			String status;
 			if (kpi >= 85 && rating >= 4.5) {
 				status = "exceeding";
@@ -151,5 +135,4 @@ public class PerformanceService {
 		return PerformanceDashboardDTO.builder().departmentPerformance(department).employeePerformance(employees)
 				.topPerformers(top).lowPerformers(low).build();
 	}
-
 }

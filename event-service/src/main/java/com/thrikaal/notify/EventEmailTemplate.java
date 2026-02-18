@@ -44,5 +44,4 @@ public class EventEmailTemplate {
 				</html>
 				""".formatted(event.getTitle(), event.getStartDate(), event.getStartTime(), event.getEndTime());
 	}
-
 }

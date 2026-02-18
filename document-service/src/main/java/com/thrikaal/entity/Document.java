@@ -9,18 +9,15 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "documents", uniqueConstraints = { @UniqueConstraint(columnNames = { "employee_id", "document_type" }) })
-@Getter
-@Setter
+@Data
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
 public class Document {
-
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	// from user-service
 	@Column(name = "employee_id", nullable = false)
 	private String employeeId;
 

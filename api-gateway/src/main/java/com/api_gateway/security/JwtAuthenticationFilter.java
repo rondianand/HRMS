@@ -44,11 +44,11 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return chain.filter(exchange);
 		}
 
-		// 2️) Read JWT from cookie
+		/** 2️) Read JWT from cookie */
 		HttpCookie cookie = exchange.getRequest().getCookies().getFirst("ACCESS_TOKEN");
 		String token = cookie != null ? cookie.getValue() : null;
 
-		// 3️) Fallback to Authorization header
+		/** 3️) Fallback to Authorization header */
 		if (token == null) {
 			String authHeader = exchange.getRequest().getHeaders().getFirst("Authorization");
 			if (authHeader != null && authHeader.startsWith("Bearer ")) {
@@ -56,7 +56,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 			}
 		}
 
-		// 4️) Reject if no token
+		/** 4️) Reject if no token */
 		if (token == null) {
 			log.warn("[API-GATEWAY] Missing token for {} {}", method, path);
 			exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
@@ -64,7 +64,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		try {
-			// 5️) Validate JWT
+			/** 5️) Validate JWT */
 			Claims claims = jwtUtil.validateToken(token);
 			String email = claims.getSubject();
 			List<String> roles = claims.get("roles", List.class);
@@ -78,25 +78,24 @@ public class JwtAuthenticationFilter implements WebFilter {
 			log.info("[API-GATEWAY] Authenticated email={}, roles={}, method={}", email, roles, method);
 			;
 
-			// 6️) Role-based API authorization
+			/** 6️) Role-based API authorization */
 			if (!isAuthorized(path, roles)) {
 				log.warn("[API-GATEWAY] FORBIDDEN: path={}, roles={}", path, roles);
 				exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
 				return exchange.getResponse().setComplete();
 			}
-			// ✅ Forward headers including employeeId directly
-			String employeeId = claims.get("employeeId", String.class); // add employeeId in JWT when generating login
-																		// token
+			// Forward headers including employeeId directly
+			String employeeId = claims.get("employeeId", String.class);
 			String department = claims.get("department", String.class);
 
-			// 7️) Forward headers to downstream services
+			/** 7️) Forward headers to downstream services */
 			exchange = exchange.mutate()
 					.request(exchange.getRequest().mutate().header("email", email)
 							.header("roles", String.join(",", roles)).header("employeeId", employeeId)
 							.header("department", department).build())
 					.build();
 
-			// 8️) Set Spring Security context
+			/** 8️) Set Spring Security context */
 			var authorities = roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role))
 					.collect(Collectors.toList());
 			var authentication = new UsernamePasswordAuthenticationToken(email, null, authorities);
@@ -111,7 +110,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 	}
 
-	// ✅ Normalize path (remove trailing slash)
+	// Normalize path (remove trailing slash)
 	private String normalizePath(String path) {
 		if (path.endsWith("/") && path.length() > 1) {
 			return path.substring(0, path.length() - 1);
@@ -119,7 +118,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		return path;
 	}
 
-	// 🔐 Role vs API path
+	// Role vs API path
 	private boolean isAuthorized(String path, List<String> roles) {
 
 		// ADMIN or HR can register users
@@ -152,14 +151,13 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
 
-		if (path.startsWith("/api/notifications/getMyNotifications")|| path.startsWith("/api/notifications/service")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE")|| r.equalsIgnoreCase("ADMIN"));
+		if (path.startsWith("/api/notifications/getMyNotifications") || path.startsWith("/api/notifications/service")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
 
 		if (path.startsWith("/api/notifications/create") || path.startsWith("/api/notifications/users")
 				|| path.startsWith("/api/notifications/update") || path.startsWith("/api/notifications/delete")
-				|| path.startsWith("/api/notifications/getAll") || path.startsWith("/api/notifications/get")
-				) {
+				|| path.startsWith("/api/notifications/getAll") || path.startsWith("/api/notifications/get")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
@@ -181,7 +179,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/tasks/") || path.startsWith("/api/tasks/tasks/")
 				|| path.startsWith("/api/tasks/allReviews/") || path.startsWith("/api/tasks/task/")
 				|| path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
-				|| path.startsWith("/api/tasks/summary") || path.startsWith("/api/performance/department-wise") || path.startsWith("/api/performance/employees") || path.startsWith("/api/performance/dashboard")) {
+				|| path.startsWith("/api/tasks/summary") || path.startsWith("/api/performance/department-wise")
+				|| path.startsWith("/api/performance/employees") || path.startsWith("/api/performance/dashboard")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
@@ -189,7 +188,9 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
 
-		if (path.startsWith("/api/teams/create") || path.startsWith("/api/teams/update") || path.startsWith("/api/teams/get") || path.startsWith("/api/teams/delete") || path.startsWith("/api/teams/getTeams")) {
+		if (path.startsWith("/api/teams/create") || path.startsWith("/api/teams/update")
+				|| path.startsWith("/api/teams/get") || path.startsWith("/api/teams/delete")
+				|| path.startsWith("/api/teams/getTeams")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
@@ -201,7 +202,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 				|| path.startsWith("/api/documents/status/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
-
 
 		if (path.startsWith("/api/events/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
@@ -235,7 +235,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 				|| path.startsWith("/api/documents/status/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
-
 		return true;
 	}
 }

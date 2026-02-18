@@ -25,11 +25,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
 	@SuppressWarnings("unchecked")
 	@Override
-	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException{
+	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+			throws ServletException, IOException {
 		String path = request.getRequestURI();
 		if (path.contains("/login") || path.contains("/refresh")) {
 			filterChain.doFilter(request, response);
-		return;
+			return;
 		}
 
 		String email = null;
@@ -45,7 +46,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 						email = claims.getSubject();
 						employeeId = claims.get("employeeId", String.class);
 						roles = claims.get("roles", List.class);
-						break; // token found
+						break;
 					} catch (Exception e) {
 						log.warn("[JWT FILTER] Invalid ACCESS_TOKEN: {}", e.getMessage());
 					}
@@ -53,23 +54,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 			}
 		}
 
-		// 3️⃣ Fallback to headers (API Gateway)
+		/** 3️) Fallback to headers (API Gateway) */
 		if (email == null && request.getHeader("email") != null && request.getHeader("roles") != null) {
 			email = request.getHeader("email");
 			employeeId = request.getHeader("employeeId");
 			roles = List.of(request.getHeader("roles").split(","));
 		}
 
-		// 4️⃣ If no auth info, reject request
+		/** 4️) If no auth info, reject request */
 		if (email == null || roles == null) {
 			log.warn("[JWT FILTER] Missing authentication for path={}", path);
 			response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 			return;
 		}
 
-		// 5️⃣ Set SecurityContext for @PreAuthorize
-		var authorities = roles.stream()
-				.map(role -> new SimpleGrantedAuthority("ROLE_" + role))
+		/** 5️) Set SecurityContext for @PreAuthorize */
+		var authorities = roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role))
 				.collect(Collectors.toList());
 		var auth = new UsernamePasswordAuthenticationToken(email, null, authorities);
 		auth.setDetails(employeeId);

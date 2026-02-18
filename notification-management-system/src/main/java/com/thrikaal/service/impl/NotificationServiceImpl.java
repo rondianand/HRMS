@@ -1,14 +1,6 @@
 package com.thrikaal.service.impl;
 
-
-
-import com.thrikaal.dto.AuditRequest;
-import com.thrikaal.dto.NotificationDto;
-import com.thrikaal.dto.NotificationRequestDTO;
-import com.thrikaal.dto.NotificationResponseDTO;
-import com.thrikaal.dto.NotificationTeamDto;
-import com.thrikaal.dto.NotificationUserStatusDTO;
-import com.thrikaal.dto.UserDTO;
+import com.thrikaal.dto.*;
 
 import com.thrikaal.entity.Notification;
 import com.thrikaal.entity.NotificationRecipient;
@@ -29,10 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -42,27 +31,20 @@ public class NotificationServiceImpl implements NotificationService {
 	private final NotificationRepository notificationRepository;
 	private final UserServiceClient userServiceClient;
 	private final NotificationRecipientRepository notificationRecipientRepository;
-	 private final AuditFeignClient auditFeignClient;
+	private final AuditFeignClient auditFeignClient;
 
-    
-	 private String getCurrentEmployeeId() {
-		    return CurrentUser.getCurrentUser().getEmployeeId();
-		}
+	private String getCurrentEmployeeId() {
+		return CurrentUser.getCurrentUser().getEmployeeId();
+	}
 
-		private String getCurrentUserRole() {
-		    return CurrentUser.getCurrentUser()
-		            .getAuthorities()
-		            .stream()
-		            .findFirst()
-		            .map(a -> a.getAuthority())
-		            .orElse("UNKNOWN");
-		}
-
+	private String getCurrentUserRole() {
+		return CurrentUser.getCurrentUser().getAuthorities().stream().findFirst().map(a -> a.getAuthority())
+				.orElse("UNKNOWN");
+	}
 
 	@Transactional
 	@Override
 	public void createNotification(NotificationRequestDTO request, String createdBy) {
-
 		validateTargetSelection(request);
 
 		Notification notification = notificationRepository.save(Notification.builder().title(request.getTitle())
@@ -74,34 +56,21 @@ public class NotificationServiceImpl implements NotificationService {
 		List<UserDTO> users = resolveTargetUsers(request);
 
 		for (UserDTO user : users) {
-
-			notificationRecipientRepository.save(NotificationRecipient.builder().employeeId(user.getEmployeeId()).viewed(false)
-					.assignedAt(LocalDateTime.now()).notification(notification).build());
+			notificationRecipientRepository.save(NotificationRecipient.builder().employeeId(user.getEmployeeId())
+					.viewed(false).assignedAt(LocalDateTime.now()).notification(notification).build());
 		}
 
-		  // ================= AUDIT =================
-        try {
+		// ================= AUDIT =================
+		try {
+			auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("CREATE_NOTIFICATION")
+					.message("Notification created successfully").module("NOTIFICATION").entity("Notification")
+					.entityId(String.valueOf(notification.getId())).serviceName("notification-service")
+					.details("{\"title\":\"" + request.getTitle() + "\"}").build());
 
-            
-
-            auditFeignClient.logAudit(
-                    AuditRequest.builder()
-                            .level("CREATE")
-                            .user(getCurrentEmployeeId())
-                            .role(getCurrentUserRole())
-                            .action("CREATE_NOTIFICATION")
-                            .message("Notification created successfully")
-                            .module("NOTIFICATION")
-                            .entity("Notification")
-                            .entityId(String.valueOf(notification.getId()))
-                            .serviceName("notification-service")
-                            .details("{\"title\":\"" + request.getTitle() + "\"}")
-                            .build()
-            );
-
-        } catch (Exception ex) {
-            log.warn("Audit logging failed (CREATE_NOTIFICATION): {}", ex.getMessage());
-        }
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (CREATE_NOTIFICATION): {}", ex.getMessage());
+		}
 	}
 
 	@Override
@@ -166,27 +135,18 @@ public class NotificationServiceImpl implements NotificationService {
 
 		log.info("New notification logs created | notificationId={}, userCount={}", notificationId, users.size());
 
-// ================= AUDIT =================
-        try {
+		// ================= AUDIT =================
+		try {
 
-        	auditFeignClient.logAudit(
-                    AuditRequest.builder()
-                            .level("UPDATE")
-                            .user(getCurrentEmployeeId())
-                            .role(getCurrentUserRole())
-                            .action("UPDATE_NOTIFICATION")
-                            .message("Notification updated successfully")
-                            .module("NOTIFICATION")
-                            .entity("Notification")
-                            .entityId(String.valueOf(notificationId))
-                            .serviceName("notification-service")
-                            .details("{\"title\":\"" + request.getTitle() + "\"}")
-                            .build()
-            );
+			auditFeignClient.logAudit(AuditRequest.builder().level("UPDATE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("UPDATE_NOTIFICATION")
+					.message("Notification updated successfully").module("NOTIFICATION").entity("Notification")
+					.entityId(String.valueOf(notificationId)).serviceName("notification-service")
+					.details("{\"title\":\"" + request.getTitle() + "\"}").build());
 
-        } catch (Exception ex) {
-            log.warn("Audit logging failed (UPDATE_NOTIFICATION): {}", ex.getMessage());
-        }
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (UPDATE_NOTIFICATION): {}", ex.getMessage());
+		}
 
 		return ResponseEntity.ok("Notification updated successfully");
 	}
@@ -206,32 +166,18 @@ public class NotificationServiceImpl implements NotificationService {
 		notificationRepository.delete(notification);
 
 		log.info("Notification deleted | id={}", notificationId);
+		// ================= AUDIT =================
+		try {
+			auditFeignClient.logAudit(
+					AuditRequest.builder().level("DELETE").user(getCurrentEmployeeId()).role(getCurrentUserRole())
 
-// ================= AUDIT =================
-        try {
+							.action("DELETE_NOTIFICATION").message("Notification deleted successfully")
+							.module("NOTIFICATION").entity("Notification").entityId(String.valueOf(notificationId))
+							.serviceName("notification-service").details("{}").build());
 
-           
-            auditFeignClient.logAudit(
-                    AuditRequest.builder()
-                            .level("DELETE")
-                            .user(getCurrentEmployeeId())
-                            .role(getCurrentUserRole())
-
-                            .action("DELETE_NOTIFICATION")
-                            .message("Notification deleted successfully")
-                            .module("NOTIFICATION")
-                            .entity("Notification")
-                            .entityId(String.valueOf(notificationId))
-                            .serviceName("notification-service")
-                            .details("{}")
-                            .build()
-            );
-
-        } catch (Exception ex) {
-            log.warn("Audit logging failed (DELETE_NOTIFICATION): {}", ex.getMessage());
-        }
-
-
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (DELETE_NOTIFICATION): {}", ex.getMessage());
+		}
 		return ResponseEntity.ok("Notification deleted successfully");
 	}
 
@@ -240,8 +186,7 @@ public class NotificationServiceImpl implements NotificationService {
 
 		log.debug("Fetching notification user status | id={}", notificationId);
 
-		List<NotificationRecipient> recipients =
-				notificationRecipientRepository.findByNotificationId(notificationId);
+		List<NotificationRecipient> recipients = notificationRecipientRepository.findByNotificationId(notificationId);
 
 		List<NotificationUserStatusDTO> response = recipients.stream().map(recipient -> {
 			NotificationUserStatusDTO dto = new NotificationUserStatusDTO();
@@ -267,8 +212,7 @@ public class NotificationServiceImpl implements NotificationService {
 		dto.setActive(notification.isActive());
 		dto.setCreatedAt(notification.getCreatedAt());
 
-		long employeeCount = notificationRecipientRepository
-				.countByNotificationId(notification.getId());
+		long employeeCount = notificationRecipientRepository.countByNotificationId(notification.getId());
 
 		dto.setEmployeeCount(employeeCount);
 
@@ -323,70 +267,40 @@ public class NotificationServiceImpl implements NotificationService {
 		return responseList.reversed();
 	}
 
-
-
 	@Override
 	@Transactional
 	public void createNotificationForServices(NotificationDto dto) {
-		
-		
-	    Notification notification = Notification.builder()
-	            .title(dto.getTitle())
-	            .message(dto.getMessage())
-	            .createdBy(dto.getCreatedBy())
-	            .createdAt(LocalDateTime.now())
-	            .active(true)
-	            .build();
 
-	   
-	    Notification savedNotification = notificationRepository.save(notification);
+		Notification notification = Notification.builder().title(dto.getTitle()).message(dto.getMessage())
+				.createdBy(dto.getCreatedBy()).createdAt(LocalDateTime.now()).active(true).build();
 
-	    
-	    NotificationRecipient recipient = NotificationRecipient.builder()
-	            .employeeId(dto.getEmployeeId())
-	            .notification(savedNotification)
-	            .viewed(false)
-	            .assignedAt(LocalDateTime.now())
-	            .build();
+		Notification savedNotification = notificationRepository.save(notification);
 
-	   
-	    notificationRecipientRepository.save(recipient);
+		NotificationRecipient recipient = NotificationRecipient.builder().employeeId(dto.getEmployeeId())
+				.notification(savedNotification).viewed(false).assignedAt(LocalDateTime.now()).build();
+
+		notificationRecipientRepository.save(recipient);
 	}
 
-	
 	@Override
 	public void createNotificationForTeamServices(NotificationTeamDto dto) {
-		// TODO Auto-generated method stub
-		
-		 Notification notification = Notification.builder()
-		            .title(dto.getTitle())
-		            .message(dto.getMessage())
-		            .createdBy(dto.getCreatedBy())
-		            .createdAt(LocalDateTime.now())
-		            .active(true)
-		            .build();
+		Notification notification = Notification.builder().title(dto.getTitle()).message(dto.getMessage())
+				.createdBy(dto.getCreatedBy()).createdAt(LocalDateTime.now()).active(true).build();
 
-		   
-		   Notification savedNotification = notificationRepository.save(notification);
+		Notification savedNotification = notificationRepository.save(notification);
 
-		    // 2️⃣ Create recipients for ALL employees
-		    Set<NotificationRecipient> recipients = new HashSet<>();
+		/** 2️) Create recipients for ALL employees */
+		Set<NotificationRecipient> recipients = new HashSet<>();
 
-		    for (String employeeId : dto.getEmployeeIds()) {
+		for (String employeeId : dto.getEmployeeIds()) {
 
-		        NotificationRecipient recipient = NotificationRecipient.builder()
-		                .employeeId(employeeId)
-		                .notification(savedNotification)
-		                .viewed(false)
-		                .assignedAt(LocalDateTime.now())
-		                .build();
+			NotificationRecipient recipient = NotificationRecipient.builder().employeeId(employeeId)
+					.notification(savedNotification).viewed(false).assignedAt(LocalDateTime.now()).build();
 
-		        recipients.add(recipient);
-		    }
+			recipients.add(recipient);
+		}
 
-		    // 3️⃣ Save all recipients in batch
-		    notificationRecipientRepository.saveAll(recipients);
-		
+		/** 3️) Save all recipients in batch */
+		notificationRecipientRepository.saveAll(recipients);
 	}
-
 }

@@ -1,17 +1,16 @@
 package com.thrikaal.dto;
 
-import lombok.Builder;
-import lombok.Getter;
+import lombok.*;
 
 import java.util.Set;
 import java.util.UUID;
 
-@Getter
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 @Builder
 public class TeamResponseDTO {
-
-    private UUID teamId;
-    private String name;
-    private Set<String> employeeIds;
+	private UUID teamId;
+	private String name;
+	private Set<String> employeeIds;
 }
-

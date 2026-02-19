@@ -14,6 +14,7 @@ public class TicketDTO {
 	private String issueDetails;
 	private String priority;
 	private String employeeId;
+	private String status;
 
 	private List<AttachmentDTO> attachments;
 }

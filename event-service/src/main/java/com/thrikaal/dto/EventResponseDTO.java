@@ -24,4 +24,6 @@ public class EventResponseDTO {
 
 	private EventPriority priority;
 	private EventCategory category;
+	
+	private String meetingLink;
 }

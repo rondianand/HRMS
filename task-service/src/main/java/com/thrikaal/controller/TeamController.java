@@ -31,7 +31,7 @@ public class TeamController {
 	}
 
 	@PutMapping("/update/{teamId}")
-	public TeamResponseDTO updateTeam(@PathVariable UUID teamId, @Valid @RequestBody TeamRequestDTO request,
+	public TeamResponseDTO updateTeam(@PathVariable Long teamId, @Valid @RequestBody TeamRequestDTO request,
 			@AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
 		return teamService.updateTeam(teamId, request, user.getEmployeeId());
@@ -43,12 +43,12 @@ public class TeamController {
 	}
 
 	@GetMapping("/get/{teamId}")
-	public TeamResponseDTO getTeamById(@PathVariable UUID teamId) {
+	public TeamResponseDTO getTeamById(@PathVariable Long teamId) {
 		return teamService.getTeamById(teamId);
 	}
 
 	@DeleteMapping("/delete/{teamId}")
-	public void deleteTeam(@PathVariable UUID teamId, @AuthenticationPrincipal CurrentUser user) {
+	public void deleteTeam(@PathVariable Long teamId, @AuthenticationPrincipal CurrentUser user) {
 		validateAuth(user);
 		teamService.deleteTeamById(teamId, user.getEmployeeId());
 	}

@@ -12,8 +12,8 @@ import lombok.*;
 @NoArgsConstructor
 @Builder
 public class TaskReviewResponseDTO {
-	private UUID reviewId;
-	private UUID taskId;
+	private Long reviewId;
+	private Long taskId;
 	private String employeeId;
 	private RatingValue rating;
 	private String comments;

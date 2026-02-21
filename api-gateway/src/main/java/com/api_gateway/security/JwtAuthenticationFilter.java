@@ -122,7 +122,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 	private boolean isAuthorized(String path, List<String> roles) {
 
 		// ADMIN or HR can register users
-		if (path.equals("/api/users/register")|| path.equals("/api/users/by-department")) {
+		if (path.equals("/api/users/register")|| path.equals("/api/users/by-department") || path.equals("/api/users/by-employee")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 

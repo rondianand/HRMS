@@ -19,7 +19,7 @@ public class UpdateTaskRequestDTO {
 
 	private AssigneeType assigneeType;
 	private String employeeId;
-	private UUID teamId;
+	private Long teamId;
 	private String department;
 
 	private TaskPriority priority;

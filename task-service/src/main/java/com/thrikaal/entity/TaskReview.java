@@ -23,11 +23,11 @@ public class TaskReview {
 
 	@Id
 	@GeneratedValue
-	@Column(name = "review_id", columnDefinition = "BINARY(16)", nullable = false, updatable = false)
-	private UUID reviewId;
+	@Column(name = "review_id", nullable = false, updatable = false)
+	private Long reviewId;
 
-	@Column(name = "task_id", columnDefinition = "BINARY(16)", nullable = false)
-	private UUID taskId;
+	@Column(name = "task_id", nullable = false)
+	private Long taskId;
 
 	@Column(name = "employee_id", nullable = false, length = 60)
 	private String employeeId;

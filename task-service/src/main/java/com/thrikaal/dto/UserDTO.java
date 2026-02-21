@@ -8,4 +8,5 @@ public class UserDTO {
 	private String employeeId;
 	private String email;
 	private String department;
+	private String username;
 }

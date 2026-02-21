@@ -7,11 +7,12 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
-@Data
-@AllArgsConstructor
+@Getter
+@Setter
 @NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class CreateTaskRequestDTO {
 
     @NotBlank
@@ -22,10 +23,13 @@ public class CreateTaskRequestDTO {
     @NotNull
     private AssigneeType assigneeType;
 
+    // Used only when assigneeType = EMPLOYEE
     private String employeeId;
 
-    private UUID teamId;
+    // Used only when assigneeType = TEAM
+    private Long teamId;
 
+    // Used only when assigneeType = DEPARTMENT
     private String department;
 
     @NotNull
@@ -33,6 +37,4 @@ public class CreateTaskRequestDTO {
 
     @NotNull
     private OffsetDateTime deadlineAt;
-    
-    private String createdBy;
 }

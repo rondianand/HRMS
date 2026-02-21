@@ -46,7 +46,8 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(DepartmentRequiredException.class)
 	public ResponseEntity<ApiError> handleDepartmentRequired(DepartmentRequiredException ex) {
-
+		ApiError error = new ApiError(HttpStatus.INTERNAL_SERVER_ERROR.value(), "Something went wrong",
+				LocalDateTime.now());
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
     

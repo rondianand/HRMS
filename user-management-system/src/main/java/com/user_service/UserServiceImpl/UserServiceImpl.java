@@ -571,4 +571,12 @@ public class UserServiceImpl implements UserService {
                 .map(this::toUserResponse)
                 .toList();
     }
+
+	@Override
+	public UserResponseDTO getEmployeeByDepartment(String employeeId) {
+		User user = userRepository.findByEmployeeId(employeeId)
+				.orElseThrow(() -> new RuntimeException("User not found"));
+		
+		return toUserResponse(user);
+	}
 }

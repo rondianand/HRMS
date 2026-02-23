@@ -6,6 +6,7 @@ import jakarta.persistence.Column;
 import lombok.*;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -19,7 +20,7 @@ public class TaskResponseDTO {
 	private String description;
 
 	private AssigneeType assigneeType;
-	private String employeeId;
+
 	private Long teamId;
 	private String department;
 
@@ -32,12 +33,9 @@ public class TaskResponseDTO {
     private int totalTasksCreated;
     
 
- 	private String assigneeEmployeeName;
-
  	
- 	private String assigneeEmployeeEmail;
-
-
- 	private String assigneeDepartmentSnapshot;
+ 	
+ // 🔥 NEW
+    private List<AssignedEmployeeDTO> assignedEmployees;
 
 }

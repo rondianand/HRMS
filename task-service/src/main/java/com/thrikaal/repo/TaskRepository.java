@@ -1,6 +1,7 @@
 package com.thrikaal.repo;
 
 import com.thrikaal.entity.Task;
+import com.thrikaal.enums.AssigneeType;
 import com.thrikaal.enums.TaskStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -11,6 +12,5 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 	List<Task> findByActiveTrueOrderByCreatedAtDesc();
 
 	List<Task> findByStatusAndActiveTrueOrderByCreatedAtDesc(TaskStatus status);
-
-	List<Task> findByAssigneeEmployeeId(String assigneeEmployeeId);
+	List<Task> findByAssigneeType(AssigneeType type);
 }

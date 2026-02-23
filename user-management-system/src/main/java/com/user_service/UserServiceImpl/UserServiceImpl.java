@@ -573,6 +573,7 @@ public class UserServiceImpl implements UserService {
     }
 
 	@Override
+@Transactional(readOnly = true)
 	public UserResponseDTO getEmployeeByDepartment(String employeeId) {
 		User user = userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new RuntimeException("User not found"));

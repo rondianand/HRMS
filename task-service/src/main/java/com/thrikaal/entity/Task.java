@@ -37,31 +37,14 @@ public class Task extends AuditableEntity {
 	@Enumerated(EnumType.STRING)
 	@Column(name = "assignee_type", nullable = false, length = 20)
 	private AssigneeType assigneeType;
-
-	// if assigneeType = EMPLOYEE (employeeId is String, from user-service)
-	@Column(name = "assignee_employee_id", length = 60)
-	private String assigneeEmployeeId;
-	
-	// ===== User Snapshot Fields =====
-	@Column(name = "assignee_employee_name", length = 120)
-	private String assigneeEmployeeName;
-
-	@Column(name = "assignee_employee_email", length = 150)
-	private String assigneeEmployeeEmail;
-
-	@Column(name = "assignee_department_snapshot", length = 50)
-	private String assigneeDepartmentSnapshot;
-	
 	
 
 	// if assigneeType = TEAM
 	@Column(name = "assignee_team_id")
 	private Long assigneeTeamId;
 
-	// if assigneeType = DEPARTMENT
-
-	@Column(name = "assignee_department", length = 50)
-	private String assigneeDepartment;
+	@Column(name = "department")
+	private String department;
 
 	// ----- Priority & SLA -----
 	@Enumerated(EnumType.STRING)

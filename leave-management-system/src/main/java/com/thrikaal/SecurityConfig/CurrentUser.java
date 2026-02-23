@@ -4,50 +4,47 @@ import java.util.Collection;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import lombok.*;
+
+/**
+ * Represents the authenticated user details stored in the Spring Security
+ * context.
+ *
+ * This object is populated during authentication and can be accessed throughout
+ * the application to retrieve user identity and authorization data.
+ */
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class CurrentUser {
 
-    private String email;
-    private String employeeId;
-    private String department;
-    private String role; // ✅ Added role field
-    private Collection<? extends GrantedAuthority> authorities;
+	/** Email address of the authenticated user */
+	private String email;
 
-    public CurrentUser(String email, String employeeId, String department, String role,
-                       Collection<? extends GrantedAuthority> authorities) {
-        this.email = email;
-        this.employeeId = employeeId;
-        this.department = department;
-        this.role = role;
-        this.authorities = authorities;
-    }
+	/** Unique employee identifier */
+	private String employeeId;
 
-    public String getEmail() {
-        return email;
-    }
+	/** Department to which the user belongs */
+	private String department;
 
-    public String getEmployeeId() {
-        return employeeId;
-    }
+	/** Role assigned to the user (e.g., USER, ADMIN) */
+	private String role;
 
-    public String getDepartment() {
-        return department;
-    }
+	/** Granted authorities used by Spring Security for authorization */
+	private Collection<? extends GrantedAuthority> authorities;
 
-    public String getRole() {
-        return role; // ✅ getter for role
-    }
+	/**
+	 * Retrieves the currently authenticated user from the security context.
+	 *
+	 * @return CurrentUser of the logged-in user
+	 * @throws RuntimeException if no authenticated user is found
+	 */
+	public static CurrentUser getCurrentUser() {
+		Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
 
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        return authorities;
-    }
-
-    // ✅ Utility to get currently logged-in user
-    public static CurrentUser getCurrentUser() {
-        Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-        if (principal instanceof CurrentUser cu) {
-            return cu;
-        }
-        throw new RuntimeException("No authenticated user found in context");
-    }
+		if (principal instanceof CurrentUser cu) {
+			return cu;
+		}
+		throw new RuntimeException("No authenticated user found in context");
+	}
 }
-

@@ -10,9 +10,7 @@ import java.util.List;
 @FeignClient(name = "user-service")
 public interface UserServiceClient {
 
-    @GetMapping("/internal/employees")
-    List<UserDTO> getEmployees(
-            @RequestParam(required = false) List<String> employeeIds,
-            @RequestParam(required = false) List<String> departments
-    );
+	@GetMapping("/api/users/internal/employees")
+	List<UserDTO> getEmployees(@RequestParam(required = false) List<String> employeeIds,
+			@RequestParam(required = false) List<String> departments);
 }

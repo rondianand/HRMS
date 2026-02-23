@@ -19,100 +19,64 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AuditServiceImpl implements AuditService {
 
-    private final AuditLogRepository repo;
+	private final AuditLogRepository repo;
 
-    // ================= SAVE AUDIT =================
-    @Override
-    public void save(AuditRequest r) {
+	// ================= SAVE AUDIT =================
+	@Override
+	public void save(AuditRequest r) {
 
-        AuditLog log = AuditLog.builder()
-                .timestamp(LocalDateTime.now())
-                .level(r.getLevel())
-                .user(r.getUser())
-                .role(r.getRole())
-                .action(r.getAction())
-                .message(r.getMessage())
-                .module(r.getModule())
-                .entity(r.getEntity())
-                .entityId(r.getEntityId())
-                .ipAddress(r.getIpAddress())
-                .serviceName(r.getServiceName())
-                .details(r.getDetails())
-                .build();
+		AuditLog log = AuditLog.builder().timestamp(LocalDateTime.now()).level(r.getLevel()).user(r.getUser())
+				.role(r.getRole()).action(r.getAction()).message(r.getMessage()).module(r.getModule())
+				.entity(r.getEntity()).entityId(r.getEntityId()).ipAddress(r.getIpAddress())
+				.serviceName(r.getServiceName()).details(r.getDetails()).build();
 
-        repo.save(log);
-    }
+		repo.save(log);
+	}
 
-    // ================= ADMIN FILTERS =================
-    @Override
-    public Page<AuditLog> getAudits(
-            String user,
-            String module,
-            String level,
-            String search,
-            LocalDateTime from,
-            LocalDateTime to,
-            Pageable pageable
-    ) {
+	// ================= ADMIN FILTERS =================
+	@Override
+	public Page<AuditLog> getAudits(String user, String module, String level, String search, LocalDateTime from,
+			LocalDateTime to, Pageable pageable) {
 
-        Specification<AuditLog> spec = (root, query, cb) -> {
+		Specification<AuditLog> spec = (root, query, cb) -> {
 
-            Predicate p = cb.conjunction();
+			Predicate p = cb.conjunction();
 
-            if (user != null && !user.isBlank()) {
-                p = cb.and(p, cb.like(
-                        cb.lower(root.get("user")),
-                        "%" + user.toLowerCase() + "%"
-                ));
-            }
+			if (user != null && !user.isBlank()) {
+				p = cb.and(p, cb.like(cb.lower(root.get("user")), "%" + user.toLowerCase() + "%"));
+			}
 
-            if (module != null && !module.isBlank()) {
-                p = cb.and(p, cb.equal(root.get("module"), module));
-            }
+			if (module != null && !module.isBlank()) {
+				p = cb.and(p, cb.equal(root.get("module"), module));
+			}
 
-            if (level != null && !level.isBlank() && !"ALL".equalsIgnoreCase(level)) {
-                p = cb.and(p, cb.equal(root.get("level"), level));
-            }
+			if (level != null && !level.isBlank() && !"ALL".equalsIgnoreCase(level)) {
+				p = cb.and(p, cb.equal(root.get("level"), level));
+			}
 
-            if (search != null && !search.isBlank()) {
-                String s = "%" + search.toLowerCase() + "%";
-                p = cb.and(p,
-                        cb.or(
-                                cb.like(cb.lower(root.get("message")), s),
-                                cb.like(cb.lower(root.get("user")), s),
-                                cb.like(cb.lower(root.get("ipAddress")), s)
-                        )
-                );
-            }
+			if (search != null && !search.isBlank()) {
+				String s = "%" + search.toLowerCase() + "%";
+				p = cb.and(p, cb.or(cb.like(cb.lower(root.get("message")), s), cb.like(cb.lower(root.get("user")), s),
+						cb.like(cb.lower(root.get("ipAddress")), s)));
+			}
 
-            if (from != null) {
-                p = cb.and(p, cb.greaterThanOrEqualTo(
-                        root.get("timestamp"), from
-                ));
-            }
+			if (from != null) {
+				p = cb.and(p, cb.greaterThanOrEqualTo(root.get("timestamp"), from));
+			}
 
-            if (to != null) {
-                p = cb.and(p, cb.lessThanOrEqualTo(
-                        root.get("timestamp"), to
-                ));
-            }
+			if (to != null) {
+				p = cb.and(p, cb.lessThanOrEqualTo(root.get("timestamp"), to));
+			}
 
-            return p;
-        };
+			return p;
+		};
 
-        return repo.findAll(spec, pageable);
-    }
+		return repo.findAll(spec, pageable);
+	}
 
-    // ================= EMPLOYEE VIEW =================
-    @Override
-    public Page<AuditLog> getAuditsForUser(
-            String employeeId,
-            Pageable pageable
-    ) {
-        return repo.findAll(
-                (root, query, cb) ->
-                        cb.equal(root.get("user"), employeeId),
-                pageable
-        );
-    }
+	// ================= EMPLOYEE VIEW =================
+	@Override
+	public Page<AuditLog> getAuditsForUser(String employeeId, Pageable pageable) {
+		return repo.findAll((root, query, cb) -> cb.equal(root.get("user"), employeeId), pageable);
+	}
 }

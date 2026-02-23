@@ -37,7 +37,7 @@ public class CustomUserDetails implements UserDetails {
 	}
 
 	/**
-	 * 🔐 IMPORTANT: Spring Security username = EMAIL
+	 * IMPORTANT: Spring Security username = EMAIL
 	 */
 	@Override
 	public String getUsername() {

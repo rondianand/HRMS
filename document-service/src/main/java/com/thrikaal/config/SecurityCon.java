@@ -10,16 +10,15 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @RequiredArgsConstructor
 public class SecurityCon {
-
 	private final HeaderAuthFilter headerAuthFilter;
 
-	@Bean 
-	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception { 
+	@Bean
+	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 		http.csrf(csrf -> csrf.disable())
-		.authorizeHttpRequests( auth -> auth.requestMatchers("/api/documents/**")
-				.authenticated().anyRequest().permitAll())
-		.addFilterBefore(headerAuthFilter, UsernamePasswordAuthenticationFilter.class);
-					
-		return http.build(); 
-		}
+				.authorizeHttpRequests(
+						auth -> auth.requestMatchers("/api/documents/**").authenticated().anyRequest().permitAll())
+				.addFilterBefore(headerAuthFilter, UsernamePasswordAuthenticationFilter.class);
+
+		return http.build();
+	}
 }

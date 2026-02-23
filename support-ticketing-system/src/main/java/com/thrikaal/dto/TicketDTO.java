@@ -1,15 +1,12 @@
 package com.thrikaal.dto;
 
 import java.util.List;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 
-@Data // ✅ REQUIRED
+@Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class TicketDTO {
-
 	private String ticketId;
 	private String category;
 	private String type;
@@ -17,6 +14,7 @@ public class TicketDTO {
 	private String issueDetails;
 	private String priority;
 	private String employeeId;
+	private String status;
 
 	private List<AttachmentDTO> attachments;
 }

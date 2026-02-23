@@ -13,5 +13,4 @@ public class SupportTicketingSystemApplication {
 	public static void main(String[] args) {
 		SpringApplication.run(SupportTicketingSystemApplication.class, args);
 	}
-
 }

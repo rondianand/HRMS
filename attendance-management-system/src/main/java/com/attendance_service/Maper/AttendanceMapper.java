@@ -7,12 +7,11 @@ import com.attendance_service.Entity.Attendance;
 
 @Component
 public class AttendanceMapper {
-
 	public AttendanceResponseDTO toDto(Attendance attendance) {
 		AttendanceResponseDTO dto = new AttendanceResponseDTO();
 		dto.setId(attendance.getId());
 		dto.setDate(attendance.getDate());
-		
+
 		dto.setTimeIn(attendance.getTimeIn());
 		dto.setEmployeeId(attendance.getEmployeeId());
 		dto.setTimeOut(attendance.getTimeOut());

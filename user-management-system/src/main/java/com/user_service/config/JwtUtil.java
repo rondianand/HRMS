@@ -19,19 +19,23 @@ public class JwtUtil {
 
 	private static final String SECRET_KEY = "my-super-secret-key-which-is-at-least-32-bytes-long";
 
-	private static final long ACCESS_EXP = 1000 * 60 * 15; // 15 min
-	private static final long REFRESH_EXP = 1000 * 60 * 60 * 24 * 7; // 7 days
+	private static final long ACCESS_EXP = 1000 * 60 * 15;
+	private static final long REFRESH_EXP = 1000 * 60 * 60 * 24 * 7;
 
 	private final Key key = Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8));
 
-	// ===========================
-	// GENERATE ACCESS TOKEN (EMAIL)
-	// ===========================
+	/**
+	 * =============== GENERATE ACCESS TOKEN (EMAIL) ===============
+	 * 
+	 * @param email
+	 * @param roles
+	 * @param department
+	 * @param employeeId
+	 * @return
+	 */
 	public String generateAccessToken(String email, List<String> roles, String department, String employeeId) {
 
-		String token = Jwts.builder().setSubject(email) // ✅ EMAIL AS SUBJECT
-				.claim("roles", roles) // ✅ Roles
-				.claim("employeeId", employeeId) // ✅ Employee ID
+		String token = Jwts.builder().setSubject(email).claim("roles", roles).claim("employeeId", employeeId)
 				.claim("department", department).setIssuedAt(new Date())
 				.setExpiration(new Date(System.currentTimeMillis() + ACCESS_EXP))
 				.signWith(key, SignatureAlgorithm.HS256).compact();
@@ -40,29 +44,38 @@ public class JwtUtil {
 		return token;
 	}
 
-	// ===========================
-	// GENERATE REFRESH TOKEN
-	// ===========================
+	/**
+	 * ================= GENERATE REFRESH TOKEN =================
+	 * 
+	 * @param email
+	 * @return
+	 */
 	public String generateRefreshToken(String email) {
 
-		String token = Jwts.builder().setSubject(email) // ✅ EMAIL
-				.setIssuedAt(new Date()).setExpiration(new Date(System.currentTimeMillis() + REFRESH_EXP))
+		String token = Jwts.builder().setSubject(email).setIssuedAt(new Date())
+				.setExpiration(new Date(System.currentTimeMillis() + REFRESH_EXP))
 				.signWith(key, SignatureAlgorithm.HS256).compact();
 
 		log.info("Generated REFRESH token for email={}", email);
 		return token;
 	}
 
-	// ===========================
-	// VALIDATE TOKEN
-	// ===========================
+	/**
+	 * =========================== VALIDATE TOKEN ===========================
+	 * 
+	 * @param token
+	 * @return
+	 */
 	public Claims validateToken(String token) {
 		return Jwts.parserBuilder().setSigningKey(key).build().parseClaimsJws(token).getBody();
 	}
 
-	// ===========================
-	// EXTRACT EMAIL
-	// ===========================
+	/**
+	 * =========================== EXTRACT EMAIL ===========================
+	 * 
+	 * @param token
+	 * @return
+	 */
 	public String extractEmail(String token) {
 		try {
 			String email = validateToken(token).getSubject();
@@ -74,9 +87,12 @@ public class JwtUtil {
 		}
 	}
 
-	// ===========================
-	// EXTRACT ROLES
-	// ===========================
+	/**
+	 * =========================== EXTRACT ROLES ===========================
+	 * 
+	 * @param token
+	 * @return
+	 */
 	@SuppressWarnings("unchecked")
 	public List<String> extractRoles(String token) {
 		try {
@@ -87,9 +103,12 @@ public class JwtUtil {
 		}
 	}
 
-	// ===========================
-	// CHECK EXPIRATION
-	// ===========================
+	/**
+	 * =========================== CHECK EXPIRATION ===========================
+	 *
+	 * @param token
+	 * @return
+	 */
 	public boolean isTokenExpired(String token) {
 		try {
 			return validateToken(token).getExpiration().before(new Date());

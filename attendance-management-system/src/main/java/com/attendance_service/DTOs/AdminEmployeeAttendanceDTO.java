@@ -4,22 +4,20 @@ import java.time.LocalDate;
 import java.util.List;
 import lombok.*;
 
-@Getter
-@Setter
+@Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class AdminEmployeeAttendanceDTO {
-
-    private String employeeId;
-    private String username;
-    private String department;
-    private String profileImage;   // Base64
-    private LocalDate dateOfJoining;
-    private String email;
-    private String phoneNumber;
-    private String createdByRole;
+	private String employeeId;
+	private String username;
+	private String department;
+	private String profileImage;
+	private LocalDate dateOfJoining;
+	private String email;
+	private String phoneNumber;
+	private String createdByRole;
 	private String createdByName;
 	private String userType;
-    private List<AttendanceResponseDTO> attendance;
+	private List<AttendanceResponseDTO> attendance;
 }

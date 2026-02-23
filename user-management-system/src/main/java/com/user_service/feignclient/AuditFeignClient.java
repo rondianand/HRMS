@@ -9,6 +9,6 @@ import com.user_service.DTO.AuditRequest;
 @FeignClient(name = "audit-service")
 public interface AuditFeignClient {
 
-    @PostMapping("/api/audit-log/log")
-    void logAudit(@RequestBody AuditRequest request);
+	@PostMapping("/api/audit-log/log")
+	void logAudit(@RequestBody AuditRequest request);
 }

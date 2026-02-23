@@ -1,406 +1,405 @@
 package com.thrikaal.service.impl;
 
+import com.thrikaal.dto.*;
 
-import com.thrikaal.dto.AdminEventRequestDTO;
-import com.thrikaal.dto.EmailRequestDTO;
-import com.thrikaal.dto.EventResponseDTO;
-import com.thrikaal.dto.UserDTO;
 import com.thrikaal.entity.Event;
-import com.thrikaal.entity.EventEmployee;
+import com.thrikaal.entity.EventRecipient;
 import com.thrikaal.enums.EventStatus;
 import com.thrikaal.enums.MeetingType;
 import com.thrikaal.exception.*;
-import com.thrikaal.feign.UserServiceClient;
+import com.thrikaal.feign.*;
 import com.thrikaal.notify.EmailService;
+import com.thrikaal.notify.EventAsyncService;
 import com.thrikaal.notify.EventEmailTemplate;
-import com.thrikaal.notify.EventNotificationService;
-import com.thrikaal.repo.EventEmployeeRepository;
-import com.thrikaal.repo.EventNotificationLogRepository;
-import com.thrikaal.repo.EventNotificationRepository;
+import com.thrikaal.repo.EventRecepientRepository;
 import com.thrikaal.repo.EventRepository;
+import com.thrikaal.securityconfig.CurrentUser;
 import com.thrikaal.service.EventService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class EventServiceImpl  implements EventService {
+public class EventServiceImpl implements EventService {
 
-    private final EventRepository eventRepository;
-    private final EventEmployeeRepository eventEmployeeRepository;
-    private final EventNotificationService notificationService;
-    private final EmailService emailService;
-    private final UserServiceClient userServiceClient;
-    private final EventNotificationRepository eventNotificationRepository;
-    private final EventNotificationLogRepository eventNotificationLogRepository;
+   private final EventRepository eventRepository;
+	private final UserServiceClient userServiceClient;
+	private final EventRecepientRepository eventRecepientRepository;
+	private final NotificationClient notificationClient;
+	private final AuditFeignClient auditFeignClient;
+	private final EventAsyncService eventAsyncService;
 
-    // =====================================================
-    // CREATE EVENT
-    // =====================================================
-    @Transactional
-    @Override
-    public ResponseEntity<String> createEvent(AdminEventRequestDTO request, String createdBy) {
+	private String getCurrentEmployeeId() {
+		return CurrentUser.getCurrentUser().getEmployeeId();
+	}
 
-        log.info("Creating event by [{}]", createdBy);
+	private String getCurrentUserRole() {
+		return CurrentUser.getCurrentUser().getAuthorities().stream().findFirst().map(a -> a.getAuthority())
+				.orElse("UNKNOWN");
+	}
 
-        validateEvent(request);
+	@Transactional
+	@Override
+	public void createEvent(AdminEventRequestDTO request, String createdBy) {
 
-        Event event = Event.builder()
-                .title(request.getTitle())
-                .description(request.getDescription())
-                .startDate(request.getStartDate())
-                .startTime(request.getStartTime())
-                .endDate(request.getEndDate())
-                .endTime(request.getEndTime())
-                .priority(request.getPriority())
-                .category(request.getCategory())
-                .targetType(request.getTargetType())
-                .meetingType(request.getMeetingType())
-                .meetingLink(request.getMeetingLink())
-                .createdAt(LocalDateTime.now())
-                .createdBy(createdBy)
-                .status(EventStatus.UPCOMING) // default
-                .build();
+		log.info("Creating event by [{}]", createdBy);
 
-        // 🔥 Calculate initial status
-        event.setStatus(calculateStatus(event));
+		validateEvent(request);
 
-        event = eventRepository.save(event);
+		Event event = Event.builder().title(request.getTitle()).description(request.getDescription())
+				.startDate(request.getStartDate()).startTime(request.getStartTime()).endDate(request.getEndDate())
+				.endTime(request.getEndTime()).priority(request.getPriority()).category(request.getCategory())
+				.targetType(request.getTargetType()).meetingType(request.getMeetingType())
+				.meetingLink(request.getMeetingLink()).createdAt(LocalDateTime.now()).createdBy(createdBy)
+				.status(EventStatus.UPCOMING) // default
+				.build();
 
-        log.info("Event [{}] created with id [{}]", event.getTitle(), event.getId());
+		event.setStatus(calculateStatus(event));
 
-        notifyUsers(event, request, "New Event Created");
+		event = eventRepository.save(event);
 
-        return ResponseEntity.ok("Event created successfully");
-    }
+		log.info("Event [{}] created with id [{}]", event.getTitle(), event.getId());
 
-    // =====================================================
-    // UPDATE EVENT
-    // =====================================================
-    @Transactional
-    @Override
-    public ResponseEntity<String> updateEvent(Long eventId, AdminEventRequestDTO request, String updatedBy) {
+		List<UserDTO> users = resolveTargetUsers(request);
+		eventAsyncService.notifyUsers(event, users, "New Event Created", createdBy);
 
-        log.info("Updating event [{}] by [{}]", eventId, updatedBy);
-
-        validateEvent(request);
-
-        Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new EventNotFoundException(eventId));
-
-        // update fields
-        event.setTitle(request.getTitle());
-        event.setDescription(request.getDescription());
-        event.setStartDate(request.getStartDate());
-        event.setStartTime(request.getStartTime());
-        event.setEndDate(request.getEndDate());
-        event.setEndTime(request.getEndTime());
-        event.setPriority(request.getPriority());
-        event.setCategory(request.getCategory());
-        event.setTargetType(request.getTargetType());
-        event.setMeetingType(request.getMeetingType());
-        event.setMeetingLink(request.getMeetingLink());
-        event.setStatus(calculateStatus(event));
-
-        eventRepository.save(event);
-
-        // remove old mappings
-        eventEmployeeRepository.deleteByEventId(eventId);
-
-        // notify new users
-        notifyUsers(event, request, "Event Updated");
-
-        return ResponseEntity.ok("Event updated successfully");
-    }
-
-    // =====================================================
-    // DELETE EVENT
-    // =====================================================
-    @Transactional
-    @Override
-    public ResponseEntity<String> deleteEvent(Long eventId) {
-
-        log.info("Deleting event [{}]", eventId);
-
-        Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new EventNotFoundException(eventId));
-
-        notifyUsersOnDelete(event);
-
-        // 🔥 ORDER MATTERS
-        eventEmployeeRepository.deleteByEventId(eventId);
-        eventNotificationLogRepository.deleteByEventId(eventId);
-        eventNotificationRepository.deleteByEventId(eventId);
-        eventRepository.deleteById(eventId);
-
-        log.info("Event [{}] deleted successfully", eventId);
-
-        return ResponseEntity.ok("Event deleted successfully");
-    }
-
-
-
-
-    // =====================================================
-    // GET EVENT BY ID
-    // =====================================================
-    @Override
-    public ResponseEntity<EventResponseDTO> getEventById(Long eventId) {
-
-        Event event = eventRepository.findById(eventId)
-                .orElseThrow(() -> new RuntimeException("Event not found"));
-
-        return ResponseEntity.ok(mapToResponseDTO(event));
-    }
-
-    // =====================================================
-    // GET ALL EVENTS (LATEST FIRST)
-    // =====================================================
-    @Override
-    public List<EventResponseDTO> getEvents() {
-
-        List<Event> events = eventRepository.findAllByOrderByCreatedAtDesc();
-
-        return events.stream()
-                .map(this::mapToResponseDTO)
-                .collect(Collectors.toList());
-    }
-
-    // =====================================================
-    // STATUS CALCULATION
-    // =====================================================
-    private EventStatus calculateStatus(Event event) {
-
-        if (event.getStartDate() == null || event.getEndDate() == null
-                || event.getStartTime() == null || event.getEndTime() == null) {
-
-            log.error("Invalid event date/time for event id [{}]", event.getId());
-            throw new InvalidEventStateException("Event date/time configuration is invalid");
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime start = LocalDateTime.of(event.getStartDate(), event.getStartTime());
-        LocalDateTime end = LocalDateTime.of(event.getEndDate(), event.getEndTime());
-
-        if (now.isBefore(start)) return EventStatus.UPCOMING;
-        else if (!now.isAfter(end)) return EventStatus.ONGOING;
-        else return EventStatus.COMPLETED;
-    }
-
-    // =====================================================
-    // NOTIFY USERS (COMMON LOGIC)
-    // =====================================================
-    private void notifyUsers(Event event, AdminEventRequestDTO request, String messagePrefix) {
-
-        log.info("Resolving users for event [{}]", event.getId());
-
-        List<UserDTO> users = resolveTargetUsers(request);
-
-        if (users.isEmpty()) {
-            log.warn("No users found for event [{}]", event.getId());
-            return;
-        }
-
-        // 🔥 build once, reuse everywhere
-        String subject = messagePrefix + ": " + event.getTitle();
+		String subject =  "Event Created " + event.getTitle();
         String content = EventEmailTemplate.buildEventMail(event);
+		 // send notification-service call once
+		
+		 try {
+	            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-        for (UserDTO user : users) {
-            try {
-                // Mapping
-                eventEmployeeRepository.save(
-                        EventEmployee.builder()
-                                .eventId(event.getId())
-                                .employeeId(user.getEmployeeId())
-                                .email(user.getEmail())
-                                .department(user.getDepartment())
-                                .build()
-                );
+	            NotificationTeamDto dto = NotificationTeamDto.builder()
+	                    .employeeIds(employeeIds)
+	                    .createdBy(createdBy)
+	                    .title(subject)
+	                    .message(content)
+	                    .build();
 
-                // In-app notification
-                notificationService.sendEventNotification(
-                        user.getEmployeeId(),
-                        subject,
-                        content,
-                        event.getId(),
-                        event.getStartDate()
-                );
+	            notificationClient.createNotificationForTeamServices(dto);
 
-                // Email
-                emailService.sendEmail(
-                        EmailRequestDTO.builder()
-                                .to(user.getEmail())
-                                .subject(subject)
-                                .body(content)
-                                .build()
-                );
+	        } catch (Exception ex) {
+	            log.error("notification-service call failed", ex);
+	        }
 
-            } catch (Exception ex) {
-                log.error("Failed to notify user [{}] for event [{}]",
-                        user.getEmployeeId(), event.getId(), ex);
 
-                throw new NotificationDispatchException(
-                        "Failed to notify users for event: " + event.getId(), ex);
-            }
-        }
+		// ================= AUDIT =================
+		try {
 
-        log.info("Successfully notified [{}] users for event [{}]",
-                users.size(), event.getId());
-    }
+			auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("CREATE_EVENT").message("Event created successfully")
+					.module("EVENT").entity("Event").entityId(String.valueOf(event.getId()))
+					.serviceName("event-service").details("{\"title\":\"" + event.getTitle() + "\"}").build());
 
-    private void notifyUsersOnDelete(Event event) {
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (CREATE_EVENT): {}", ex.getMessage());
+		}
+	}
 
-        log.info("Notifying users about cancellation of event [{}]", event.getId());
+	@Transactional
+	@Override
+	public void updateEvent(Long eventId, AdminEventRequestDTO request, String createdBy) {
 
-        List<UserDTO> users;
+		log.info("Updating event [{}] by [{}]", eventId, createdBy);
 
+		validateEvent(request);
+
+		Event event = eventRepository.findById(eventId).orElseThrow(() -> new EventNotFoundException(eventId));
+
+		event.setTitle(request.getTitle());
+		event.setDescription(request.getDescription());
+		event.setStartDate(request.getStartDate());
+		event.setStartTime(request.getStartTime());
+		event.setEndDate(request.getEndDate());
+		event.setEndTime(request.getEndTime());
+		event.setPriority(request.getPriority());
+		event.setCategory(request.getCategory());
+		event.setTargetType(request.getTargetType());
+		event.setMeetingType(request.getMeetingType());
+		event.setMeetingLink(request.getMeetingLink());
+		event.setStatus(calculateStatus(event));
+
+		eventRepository.save(event);
+		eventRecepientRepository.deleteByEventId(eventId);
+		eventRecepientRepository.flush(); // IMPORTANT: ensures delete executes before insert
+		List<UserDTO> users = resolveTargetUsers(request);
+		//saveRecipients(event, users);
+		eventAsyncService.notifyUsers(event, users, " Event Updated", createdBy);
+		
+		String subject =  "Event Updated " + event.getTitle();
+        String content = EventEmailTemplate.buildEventMail(event);
+		 // send notification-service call once
         try {
-            switch (event.getTargetType()) {
-                case ALL -> users = userServiceClient.getEmployees(null, null);
-                case SELECTED -> users = userServiceClient.getEmployees(
-                        eventEmployeeRepository.findEmployeeIdsByEventId(event.getId()), null);
-                case DEPARTMENT -> users = userServiceClient.getEmployees(
-                        null, eventEmployeeRepository.findDepartmentsByEventId(event.getId()));
-                default -> throw new InvalidEventStateException("Invalid target type");
-            }
+            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
+
+            NotificationTeamDto dto = NotificationTeamDto.builder()
+                    .employeeIds(employeeIds)
+                    .createdBy(createdBy)
+                    .title(subject)
+                    .message(content)
+                    .build();
+
+            notificationClient.createNotificationForTeamServices(dto);
+
         } catch (Exception ex) {
-            log.error("Failed to resolve users for event deletion [{}]", event.getId(), ex);
-            throw new UserServiceException("Failed to resolve users during event deletion");
+            log.error("notification-service call failed", ex);
         }
 
-        if (users.isEmpty()) {
-            log.warn("No users to notify for deleted event [{}]", event.getId());
-            return;
-        }
+		// ================= AUDIT =================
+		try {
 
-        String subject = "❌ Event Cancelled: " + event.getTitle();
-        String content = EventEmailTemplate.buildEventCancelledMail(event);
+			auditFeignClient.logAudit(AuditRequest.builder().level("UPDATE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("UPDATE_EVENT").message("Event updated successfully")
+					.module("EVENT").entity("Event").entityId(String.valueOf(eventId)).serviceName("event-service")
+					.details("{\"title\":\"" + event.getTitle() + "\"}").build());
 
-        for (UserDTO user : users) {
-            try {
-                notificationService.sendEventNotification(
-                        user.getEmployeeId(),
-                        subject,
-                        content,
-                        event.getId(),
-                        event.getStartDate()
-                );
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (UPDATE_EVENT): {}", ex.getMessage());
+		}
+	}
+	
+	private void saveRecipients(Event event, List<UserDTO> users) {
+	    List<EventRecipient> recipients = users.stream()
+	            .map(u -> EventRecipient.builder()
+	                    .event(event)
+	                    .employeeId(u.getEmployeeId())
+	                    .assignedAt(LocalDateTime.now())
+	                    .viewed(false)
+	                    .build())
+	            .toList();
 
-                emailService.sendEmail(
-                        EmailRequestDTO.builder()
-                                .to(user.getEmail())
-                                .subject(subject)
-                                .body(content)
-                                .build()
-                );
-            } catch (Exception ex) {
-                log.error("Failed to send cancellation notice to [{}]",
-                        user.getEmployeeId(), ex);
-            }
-        }
-
-        log.info("Event [{}] cancellation sent to [{}] users",
-                event.getId(), users.size());
-    }
+	    eventRecepientRepository.saveAll(recipients);
+	}
 
 
-    // =====================================================
-    // TARGET USERS
-    // =====================================================
-    private List<UserDTO> resolveTargetUsers(AdminEventRequestDTO request) {
+	@Transactional
+	@Override
+	public void deleteEvent(Long eventId, String createdBy) {
 
-        switch (request.getTargetType()) {
-            case ALL:
-                return userServiceClient.getEmployees(null, null);
-            case SELECTED:
-                return userServiceClient.getEmployees(request.getEmployeeIds(), null);
-            case DEPARTMENT:
-                return userServiceClient.getEmployees(null, request.getDepartments());
-            default:
-                throw new UserServiceException("Failed to fetch users from user-service");
-        }
-    }
+		log.info("Deleting event [{}]", eventId);
 
-    // =====================================================
-    // VALIDATION
-    // =====================================================
-    private void validateEvent(AdminEventRequestDTO request) {
+		Event event = eventRepository.findById(eventId).orElseThrow(() -> new EventNotFoundException(eventId));
 
-        if (request.getStartDate().isAfter(request.getEndDate())) {
-            throw new InvalidEventException("Start date must be before end date");
-        }
+	    // 🔹 Extract required data BEFORE delete
+	    List<String> employeeIds2 = eventRecepientRepository.findByEventId(eventId)
+	            .stream()
+	            .map(EventRecipient::getEmployeeId)
+	            .toList();
 
-        if (request.getStartDate().isEqual(request.getEndDate())
-                && request.getStartTime().isAfter(request.getEndTime())) {
-            throw new InvalidEventException("Start time must be before end time");
-        }
-
-        if (request.getMeetingType() == null) {
-            throw new InvalidEventException("Meeting type is required");
-        }
-
-        if (request.getMeetingType() == MeetingType.VIRTUAL
-                && (request.getMeetingLink() == null || request.getMeetingLink().isBlank())) {
-            throw new InvalidEventException("Meeting link required for virtual meetings");
-        }
-
-        if (request.getMeetingType() == MeetingType.PHYSICAL
-                && (request.getMeetingLink() == null || request.getMeetingLink().isBlank())) {
-            throw new InvalidEventException("Location is required for physical meetings");
-        }
-    }
-
-    // =====================================================
-    // SCHEDULER TO UPDATE STATUS
-    // =====================================================
-    @Scheduled(fixedRate = 60000) // every 1 min
-    @Transactional
-    public void updateEventStatus() {
-
-        List<Event> events = eventRepository.findAll();
-
-        for (Event event : events) {
-
-            EventStatus newStatus = calculateStatus(event);
-
-            if (event.getStatus() != newStatus) {
-                event.setStatus(newStatus);
-                eventRepository.save(event);
-                log.info("Event [{}] status updated to [{}]", event.getTitle(), newStatus);
-            }
-        }
-    }
-
-    // =====================================================
-    // MAPPING HELPER
-    // =====================================================
-    private EventResponseDTO mapToResponseDTO(Event event) {
-
-        if (event == null) {
-            log.error("Attempted to map null event");
-            throw new InvalidEventStateException("Event data is corrupted");
-        }
+	    List<UserDTO> users = fetchUsersFromUserService(employeeIds2);
+	    eventAsyncService.notifyUsersOnDelete(event, users, employeeIds2, createdBy);
 
 
-        EventResponseDTO dto = new EventResponseDTO();
-        dto.setTitle(event.getTitle());
-        dto.setDescription(event.getDescription());
-        dto.setStartDate(event.getStartDate());
-        dto.setStartTime(event.getStartTime());
-        dto.setEndDate(event.getEndDate());
-        dto.setEndTime(event.getEndTime());
-        dto.setPriority(event.getPriority());
-        dto.setCategory(event.getCategory());
+		eventRecepientRepository.deleteAllByEvent(event);
+		eventRepository.delete(event);
 
-        return dto;
-    }
+		log.info("Event [{}] deleted successfully", eventId);
+
+	    log.info("Event [{}] deleted successfully", eventId);
+	    
+	    String subject =  "Event Updated " + event.getTitle();
+        String content = EventEmailTemplate.buildEventMail(event);
+		 // send notification-service call once
+		
+		 try {
+	            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
+
+	            NotificationTeamDto dto = NotificationTeamDto.builder()
+	                    .employeeIds(employeeIds)
+	                    .createdBy(createdBy)
+	                    .title(subject)
+	                    .message(content)
+	                    .build();
+
+	            notificationClient.createNotificationForTeamServices(dto);
+
+	        } catch (Exception ex) {
+	            log.error("notification-service call failed", ex);
+	        }
+
+			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(getCurrentEmployeeId())
+					.role(getCurrentUserRole()).action("DELETE_EVENT").message("Event deleted successfully")
+					.module("EVENT").entity("Event").entityId(String.valueOf(eventId)).serviceName("event-service")
+					.details("{}").build());
+
+		} catch (Exception ex) {
+			log.warn("Audit logging failed (DELETE_EVENT): {}", ex.getMessage());
+		}
+	}
+	
+	
+	@Override
+	public ResponseEntity<EventResponseDTO> getEventById(Long eventId) {
+		Event event = eventRepository.findById(eventId).orElseThrow(() -> new RuntimeException("Event not found"));
+		return ResponseEntity.ok(mapToResponseDTO(event));
+	}
+
+	@Override
+	public List<EventResponseDTO> getEvents() {
+		List<Event> events = eventRepository.findAllByOrderByCreatedAtDesc();
+		return events.stream().map(this::mapToResponseDTO).collect(Collectors.toList());
+	}
+
+	@Override
+	public List<EmployeeNotificationResponseDTO> getNotificationsByEmployeeId(String employeeId) {
+
+		List<Object[]> results = eventRecepientRepository.findNotificationsByEmployeeId(employeeId);
+		List<EmployeeNotificationResponseDTO> responseList = new ArrayList<>();
+
+		if (results == null || results.isEmpty()) {
+			log.info("No notifications found for employee {}", employeeId);
+			return responseList;
+		}
+
+		for (Object[] obj : results) {
+			EventRecipient recipient = (EventRecipient) obj[0];
+			Event event = (Event) obj[1];
+			EmployeeNotificationResponseDTO dto = EmployeeNotificationResponseDTO.builder()
+					.notificationId(event.getId()).title(event.getTitle()).message(event.getDescription())
+					.eventId(event.getId()).eventDate(event.getStartDate()).readStatus(recipient.isViewed())
+					.createdAt(recipient.getAssignedAt()).build();
+
+			responseList.add(dto);
+		}
+		System.out.println(responseList);
+		return responseList.reversed();
+	}
+
+	@Override
+	public List<EventResponseDTO> getMyEvents(String employeeId) {
+		List<EventRecipient> assigned = eventRecepientRepository.findByEmployeeId(employeeId);
+
+		List<EventResponseDTO> responseList = new ArrayList<>();
+
+		for (EventRecipient recipient : assigned) {
+
+			Event event = recipient.getEvent();
+
+			responseList.add(mapToResponseDTO(event));
+		}
+
+		return responseList.reversed();
+	}
+
+	private List<UserDTO> fetchUsersFromUserService(List<String> employeeIds) {
+
+		try {
+			return userServiceClient.getEmployees(employeeIds, null);
+		} catch (Exception ex) {
+			log.error("Failed to fetch users from user-service for employeeIds {}", employeeIds, ex);
+			throw new UserServiceException("Failed to fetch users from user-service");
+		}
+	}
+
+	private EventResponseDTO mapToResponseDTO(Event event) {
+
+		if (event == null) {
+			log.error("Attempted to map null event");
+			throw new InvalidEventStateException("Event data is corrupted");
+		}
+
+		EventResponseDTO dto = new EventResponseDTO();
+		dto.setId(event.getId());
+		dto.setTitle(event.getTitle());
+		dto.setDescription(event.getDescription());
+		dto.setStartDate(event.getStartDate());
+		dto.setStartTime(event.getStartTime());
+		dto.setEndDate(event.getEndDate());
+		dto.setEndTime(event.getEndTime());
+		dto.setPriority(event.getPriority());
+		dto.setCategory(event.getCategory());
+
+		return dto;
+	}
+
+	private List<UserDTO> resolveTargetUsers(AdminEventRequestDTO request) {
+
+		return switch (request.getTargetType()) {
+		case ALL -> userServiceClient.getEmployees(null, null);
+		case SELECTED -> userServiceClient.getEmployees(request.getEmployeeIds(), null);
+		case DEPARTMENT -> userServiceClient.getEmployees(null, request.getDepartments());
+		default -> throw new UserServiceException("Failed to fetch users from user-service");
+		};
+	}
+
+	private void validateEvent(AdminEventRequestDTO request) {
+
+		if (request.getStartDate().isAfter(request.getEndDate())) {
+			throw new InvalidEventException("Start date must be before end date");
+		}
+
+		if (request.getStartDate().isEqual(request.getEndDate())
+				&& request.getStartTime().isAfter(request.getEndTime())) {
+			throw new InvalidEventException("Start time must be before end time");
+		}
+
+		if (request.getMeetingType() == null) {
+			throw new InvalidEventException("Meeting type is required");
+		}
+
+		if (request.getMeetingType() == MeetingType.VIRTUAL
+				&& (request.getMeetingLink() == null || request.getMeetingLink().isBlank())) {
+			throw new InvalidEventException("Meeting link required for virtual meetings");
+		}
+
+		if (request.getMeetingType() == MeetingType.PHYSICAL
+				&& (request.getMeetingLink() == null || request.getMeetingLink().isBlank())) {
+			throw new InvalidEventException("Location is required for physical meetings");
+		}
+	}
+
+	private EventStatus calculateStatus(Event event) {
+
+		if (event.getStartDate() == null || event.getEndDate() == null || event.getStartTime() == null
+				|| event.getEndTime() == null) {
+
+			log.error("Invalid event date/time for event id [{}]", event.getId());
+			throw new InvalidEventStateException("Event date/time configuration is invalid");
+		}
+
+		LocalDateTime now = LocalDateTime.now();
+		LocalDateTime start = LocalDateTime.of(event.getStartDate(), event.getStartTime());
+		LocalDateTime end = LocalDateTime.of(event.getEndDate(), event.getEndTime());
+
+		if (now.isBefore(start))
+			return EventStatus.UPCOMING;
+		else if (!now.isAfter(end))
+			return EventStatus.ONGOING;
+		else
+			return EventStatus.COMPLETED;
+	}
+
+	
+
+	@Scheduled(fixedRate = 60000) // every 1 min
+	@Transactional
+	public void updateEventStatus() {
+
+		List<Event> events = eventRepository.findAll();
+
+		for (Event event : events) {
+
+			EventStatus newStatus = calculateStatus(event);
+
+			if (event.getStatus() != newStatus) {
+				event.setStatus(newStatus);
+				eventRepository.save(event);
+				log.info("Event [{}] status updated to [{}]", event.getTitle(), newStatus);
+			}
+		}
+	}
 }

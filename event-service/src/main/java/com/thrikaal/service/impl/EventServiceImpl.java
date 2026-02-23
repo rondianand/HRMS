@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class EventServiceImpl implements EventService {
 
-	private final EventRepository eventRepository;
+   private final EventRepository eventRepository;
 	private final UserServiceClient userServiceClient;
 	private final EventRecepientRepository eventRecepientRepository;
 	private final NotificationClient notificationClient;
@@ -73,21 +73,26 @@ public class EventServiceImpl implements EventService {
 		List<UserDTO> users = resolveTargetUsers(request);
 		eventAsyncService.notifyUsers(event, users, "New Event Created", createdBy);
 
-		String subject = "Event Created " + event.getTitle();
-		String content = EventEmailTemplate.buildEventMail(event);
-		// send notification-service call once
+		String subject =  "Event Created " + event.getTitle();
+        String content = EventEmailTemplate.buildEventMail(event);
+		 // send notification-service call once
+		
+		 try {
+	            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-		try {
-			Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
+	            NotificationTeamDto dto = NotificationTeamDto.builder()
+	                    .employeeIds(employeeIds)
+	                    .createdBy(createdBy)
+	                    .title(subject)
+	                    .message(content)
+	                    .build();
 
-			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(employeeIds).createdBy(createdBy)
-					.title(subject).message(content).build();
+	            notificationClient.createNotificationForTeamServices(dto);
 
-			notificationClient.createNotificationForTeamServices(dto);
+	        } catch (Exception ex) {
+	            log.error("notification-service call failed", ex);
+	        }
 
-		} catch (Exception ex) {
-			log.error("notification-service call failed", ex);
-		}
 
 		// ================= AUDIT =================
 		try {
@@ -129,23 +134,27 @@ public class EventServiceImpl implements EventService {
 		eventRecepientRepository.deleteByEventId(eventId);
 		eventRecepientRepository.flush(); // IMPORTANT: ensures delete executes before insert
 		List<UserDTO> users = resolveTargetUsers(request);
-		// saveRecipients(event, users);
+		//saveRecipients(event, users);
 		eventAsyncService.notifyUsers(event, users, " Event Updated", createdBy);
+		
+		String subject =  "Event Updated " + event.getTitle();
+        String content = EventEmailTemplate.buildEventMail(event);
+		 // send notification-service call once
+        try {
+            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-		String subject = "Event Updated " + event.getTitle();
-		String content = EventEmailTemplate.buildEventMail(event);
-		// send notification-service call once
-		try {
-			Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
+            NotificationTeamDto dto = NotificationTeamDto.builder()
+                    .employeeIds(employeeIds)
+                    .createdBy(createdBy)
+                    .title(subject)
+                    .message(content)
+                    .build();
 
-			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(employeeIds).createdBy(createdBy)
-					.title(subject).message(content).build();
+            notificationClient.createNotificationForTeamServices(dto);
 
-			notificationClient.createNotificationForTeamServices(dto);
-
-		} catch (Exception ex) {
-			log.error("notification-service call failed", ex);
-		}
+        } catch (Exception ex) {
+            log.error("notification-service call failed", ex);
+        }
 
 		// ================= AUDIT =================
 		try {
@@ -159,14 +168,20 @@ public class EventServiceImpl implements EventService {
 			log.warn("Audit logging failed (UPDATE_EVENT): {}", ex.getMessage());
 		}
 	}
-
-	@SuppressWarnings("unused")
+	
 	private void saveRecipients(Event event, List<UserDTO> users) {
-		List<EventRecipient> recipients = users.stream().map(u -> EventRecipient.builder().event(event)
-				.employeeId(u.getEmployeeId()).assignedAt(LocalDateTime.now()).viewed(false).build()).toList();
+	    List<EventRecipient> recipients = users.stream()
+	            .map(u -> EventRecipient.builder()
+	                    .event(event)
+	                    .employeeId(u.getEmployeeId())
+	                    .assignedAt(LocalDateTime.now())
+	                    .viewed(false)
+	                    .build())
+	            .toList();
 
-		eventRecepientRepository.saveAll(recipients);
+	    eventRecepientRepository.saveAll(recipients);
 	}
+
 
 	@Transactional
 	@Override
@@ -176,38 +191,45 @@ public class EventServiceImpl implements EventService {
 
 		Event event = eventRepository.findById(eventId).orElseThrow(() -> new EventNotFoundException(eventId));
 
-		// 🔹 Extract required data BEFORE delete
-		List<String> employeeIds2 = eventRecepientRepository.findByEventId(eventId).stream()
-				.map(EventRecipient::getEmployeeId).toList();
+	    // 🔹 Extract required data BEFORE delete
+	    List<String> employeeIds2 = eventRecepientRepository.findByEventId(eventId)
+	            .stream()
+	            .map(EventRecipient::getEmployeeId)
+	            .toList();
 
-		List<UserDTO> users = fetchUsersFromUserService(employeeIds2);
-		eventAsyncService.notifyUsersOnDelete(event, users, employeeIds2, createdBy);
+	    List<UserDTO> users = fetchUsersFromUserService(employeeIds2);
+	    eventAsyncService.notifyUsersOnDelete(event, users, employeeIds2, createdBy);
+
 
 		eventRecepientRepository.deleteAllByEvent(event);
 		eventRepository.delete(event);
 
 		log.info("Event [{}] deleted successfully", eventId);
 
-		log.info("Event [{}] deleted successfully", eventId);
+	    log.info("Event [{}] deleted successfully", eventId);
+	    
+	    String subject =  "Event Deleted " + event.getTitle();
+        String content = EventEmailTemplate.buildEventMail(event);
+		 // send notification-service call once
+		
+		 try {
+	            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-		String subject = "Event Deleted " + event.getTitle();
-		String content = EventEmailTemplate.buildEventMail(event);
-		// send notification-service call once
+	            NotificationTeamDto dto = NotificationTeamDto.builder()
+	                    .employeeIds(employeeIds)
+	                    .createdBy(createdBy)
+	                    .title(subject)
+	                    .message(content)
+	                    .build();
 
-		try {
-			Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
+	            notificationClient.createNotificationForTeamServices(dto);
 
-			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(employeeIds).createdBy(createdBy)
-					.title(subject).message(content).build();
+	        } catch (Exception ex) {
+	            log.error("notification-service call failed", ex);
+	        }
 
-			notificationClient.createNotificationForTeamServices(dto);
-
-		} catch (Exception ex) {
-			log.error("notification-service call failed", ex);
-		}
-
-		// ================= AUDIT =================
-		try {
+		 // ================= AUDIT =================
+	        try {
 			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(getCurrentEmployeeId())
 					.role(getCurrentUserRole()).action("DELETE_EVENT").message("Event deleted successfully")
 					.module("EVENT").entity("Event").entityId(String.valueOf(eventId)).serviceName("event-service")
@@ -217,7 +239,8 @@ public class EventServiceImpl implements EventService {
 			log.warn("Audit logging failed (DELETE_EVENT): {}", ex.getMessage());
 		}
 	}
-
+	
+	
 	@Override
 	public ResponseEntity<EventResponseDTO> getEventById(Long eventId) {
 		Event event = eventRepository.findById(eventId).orElseThrow(() -> new RuntimeException("Event not found"));
@@ -359,6 +382,8 @@ public class EventServiceImpl implements EventService {
 		else
 			return EventStatus.COMPLETED;
 	}
+
+	
 
 	@Scheduled(fixedRate = 60000) // every 1 min
 	@Transactional

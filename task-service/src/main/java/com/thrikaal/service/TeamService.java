@@ -4,7 +4,6 @@ import com.thrikaal.dto.TeamRequestDTO;
 import com.thrikaal.dto.TeamResponseDTO;
 
 import java.util.List;
-import java.util.UUID;
 
 public interface TeamService {
 	TeamResponseDTO createTeam(TeamRequestDTO request, String createdBy);

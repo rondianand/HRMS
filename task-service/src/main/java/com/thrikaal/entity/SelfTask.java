@@ -1,7 +1,5 @@
 package com.thrikaal.entity;
 
-import java.util.UUID;
-
 import jakarta.persistence.*;
 import lombok.*;
 

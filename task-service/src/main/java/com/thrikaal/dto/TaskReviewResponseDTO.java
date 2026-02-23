@@ -1,7 +1,6 @@
 package com.thrikaal.dto;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 import com.thrikaal.enums.RatingValue;
 

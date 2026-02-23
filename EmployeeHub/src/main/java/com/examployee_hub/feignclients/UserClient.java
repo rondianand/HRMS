@@ -12,11 +12,11 @@ import com.examployee_hub.DTO.UserStatusDTO;
 public interface UserClient {
 
 	@PutMapping("/api/users/admin/terminate/{employeeId}")
-	void terminateEmployee(@PathVariable("employeeId") String employeeId,
+	void terminateEmployee(@PathVariable String employeeId,
 			@RequestParam(required = false) String reason);
 
 	@GetMapping("/api/users/admin/{employeeId}")
-	UserStatusDTO getEmployeeStatus(@PathVariable("employeeId") String employeeId);
+	UserStatusDTO getEmployeeStatus(@PathVariable String employeeId);
 
 	@GetMapping("/api/users/admin/employees")
 	List<UserResponse> getAdminEmployeees();

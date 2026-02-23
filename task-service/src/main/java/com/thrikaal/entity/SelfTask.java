@@ -5,7 +5,8 @@ import lombok.*;
 
 @Entity
 @Table(name = "self_tasks")
-@Data
+@Setter
+@Getter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

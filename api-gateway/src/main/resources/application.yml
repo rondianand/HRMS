@@ -7,14 +7,17 @@ spring:
 
   cloud:
     gateway:
+
+      # Enable service discovery routing
       discovery:
         locator:
           enabled: true
           lower-case-service-id: true
 
+      # Global CORS Configuration
       globalcors:
         cors-configurations:
-          '[/**]':
+          "[/**]":
             allowed-origins:
               - "http://localhost:3000"
             allowed-methods:
@@ -28,31 +31,85 @@ spring:
               - "*"
             allow-credentials: true
 
+      # Gateway Routes
       routes:
+
+        # USER SERVICE
         - id: user-service
           uri: lb://user-service
           predicates:
             - Path=/api/users/**
-           
 
+        # ATTENDANCE SERVICE
         - id: attendance-service
           uri: lb://attendance-service
           predicates:
             - Path=/api/employee_attend/**
 
+        # LEAVE SERVICE
         - id: leave-management-system
           uri: lb://leave-management-system
           predicates:
             - Path=/leave-requests/**
 
+        # SUPPORT TICKETING
         - id: support-ticketing-system
           uri: lb://support-ticketing-system
           predicates:
             - Path=/tickets/**
 
+        - id: employee-hub
+          uri: lb://employee-hub
+          predicates:
+            - Path=/api/admin-hub/**
+
+        - id: audit-service
+          uri: lb://audit-service
+          predicates:
+            - Path=/api/audit-log/**
+
+        # NOTIFICATION SERVICE
+        - id: notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/notifications/**
+
+        # DOCUMENT SERVICE
+        - id: document-service
+          uri: lb://document-service
+          predicates:
+            - Path=/api/documents/**
+
+        # EVENT SERVICE
+        - id: event-service
+          uri: lb://event-service
+          predicates:
+            - Path=/api/events/**
+
+        # TASK SERVICE
+        - id: task-service
+          uri: lb://task-service
+          predicates:
+            - Path=/api/tasks/**,/api/teams/**
+
+        # ✅ PERFORMANCE SERVICE (NEW)
+        - id: performance-service
+          uri: lb://performance-service
+          predicates:
+            - Path=/api/performance/**
+
+      # Optional: Gateway Timeouts (recommended)
+      httpclient:
+        connect-timeout: 5000
+        response-timeout: 10s
+
+
+# JWT Configuration
 jwt:
   secret: my-super-secret-key-which-is-at-least-32-bytes-long
 
+
+# Eureka Configuration
 eureka:
   instance:
     prefer-ip-address: true
@@ -63,3 +120,14 @@ eureka:
       defaultZone: http://localhost:8761/eureka
     register-with-eureka: true
     fetch-registry: true
+
+
+# Actuator (Recommended for Monitoring)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: always

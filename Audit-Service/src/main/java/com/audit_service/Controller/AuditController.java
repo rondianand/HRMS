@@ -1,0 +1,40 @@
+package com.audit_service.Controller;
+
+import java.time.LocalDateTime;
+import org.springframework.data.domain.*;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import com.audit_service.DTO.AuditRequest;
+import com.audit_service.entity.AuditLog;
+import com.audit_service.service.AuditService;
+
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping("/api/audit-log")
+@RequiredArgsConstructor
+public class AuditController {
+
+	private final AuditService auditService;
+
+	/** Called by other services */
+	@PostMapping("/log")
+	public ResponseEntity<Void> logAudit(@RequestBody AuditRequest request) {
+
+		auditService.save(request);
+		return ResponseEntity.ok().build();
+	}
+
+	/** Admin dashboard */
+	@GetMapping("/admin")
+	public Page<AuditLog> getAdminAudits(@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "10") int size, @RequestParam(required = false) String user,
+			@RequestParam(required = false) String module, @RequestParam(required = false) String level,
+			@RequestParam(required = false) String search, @RequestParam(required = false) LocalDateTime from,
+			@RequestParam(required = false) LocalDateTime to) {
+		Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "timestamp"));
+
+		return auditService.getAudits(user, module, level, search, from, to, pageable);
+	}
+}

@@ -19,17 +19,13 @@ public class SecurityConfig {
 	private final JwtAuthenticationFilter jwtAuthenticationFilter;
 	private final CustomUserDetailsService customUserDetailsService;
 
-	// 🔐 EMAIL-based Authentication Provider
-	@SuppressWarnings("deprecation")
+	/** EMAIL-based Authentication Provider */
 	@Bean
 	public DaoAuthenticationProvider authenticationProvider() {
-
 		DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
 
 		provider.setUserDetailsService(customUserDetailsService);
 		provider.setPasswordEncoder(passwordEncoder());
-
-		// Optional but helpful for debugging
 		provider.setHideUserNotFoundExceptions(false);
 
 		return provider;

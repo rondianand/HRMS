@@ -1,38 +1,37 @@
 package com.thrikaal.entity;
 
+import com.thrikaal.enums.NotificationPriority;
+import com.thrikaal.enums.TargetSelection;
+import jakarta.persistence.*;
+import lombok.*;
+
 import java.time.LocalDateTime;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
 @Entity
+@Table(name = "notifications")
 @Data
-@Table(name = "notification")
 @NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Notification {
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id; // Primary Key for Notification
+	private Long id;
 
-	@Column(nullable = false)
-	private String employeeId; // New field: Employee ID
+	@Lob
+	@Column(columnDefinition = "LONGTEXT")
+	private String message;
 
-	@Column(nullable = false)
-	private String message; // The notification message
+	private LocalDateTime createdAt;
 
-	private LocalDateTime timestamp; // The time of the notification
+	private String title;
+	private boolean active;
 
-	public Notification(String employeeId, String message, LocalDateTime timestamp) {
-		super();
-		this.employeeId = employeeId;
-		this.message = message;
-		this.timestamp = timestamp;
-	}
+	@Enumerated(EnumType.STRING)
+	private TargetSelection targetSelection;
 
+	@Enumerated(EnumType.STRING)
+	private NotificationPriority priority;
+
+	private String createdBy;
 }

@@ -1,7 +1,8 @@
 package com.attendance_service.controller;
 
+import com.attendance_service.DTOs.AdminEmployeeAttendanceDTO;
 import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
-
+import com.attendance_service.DTOs.AttendanceDTO;
 import com.attendance_service.DTOs.AttendanceResponseDTO;
 import com.attendance_service.SecurityConfig.CurrentUser;
 import com.attendance_service.Service.AttendanceService;
@@ -34,10 +35,12 @@ public class AttendanceController {
 	public AttendanceResponseDTO checkIn(@RequestBody AttendanceCheckInRequestDTO request) {
 
 		CurrentUser user = currentUser();
+		System.out.println(
+				"Current User: " + user.getEmployeeId() + ", " + user.getEmail() + ", " + user.getDepartment());
 
 		log.info("[CONTROLLER] /check-in called by employeeId={}, email={}", currentUser().getEmployeeId(),
 				currentUser().getEmail());
-		return attendanceService.checkIn(user.getEmployeeId(), user.getEmail(), request);
+		return attendanceService.checkIn(user.getEmployeeId(), user.getDepartment(), user.getEmail(), request);
 	}
 
 	@PostMapping("/check-out")
@@ -58,17 +61,24 @@ public class AttendanceController {
 
 	@GetMapping("/history")
 	public List<AttendanceResponseDTO> history(@RequestParam String employeeId,
-			@RequestParam(required = false) LocalDate from, // Optional
-			@RequestParam(required = false) LocalDate to, // Optional
-			@RequestParam(defaultValue = "All") String status // Default to ALL
-	) {
-		// If dates are not provided, use last 30 days as default
+			@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
+			@RequestParam(defaultValue = "All") String status) {
+		/** If dates are not provided, use last 30 days as default */
 		if (from == null || to == null) {
 			to = LocalDate.now();
 			from = to.minusDays(30);
 		}
-
 		return attendanceService.getAttendanceBetweenDates(employeeId, from, to, status);
 	}
 
+	@GetMapping("/percentage")
+	public List<AttendanceDTO> getAttendance() {
+		return attendanceService.getAttendancePercentage();
+	}
+
+	@GetMapping("/admin/attendance")
+	public List<AdminEmployeeAttendanceDTO> adminAttendance(@RequestParam(required = false) LocalDate from,
+			@RequestParam(required = false) LocalDate to, @RequestParam(required = false) String status) {
+		return attendanceService.getAttendanceForAdmin(from, to, status);
+	}
 }

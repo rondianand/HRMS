@@ -6,7 +6,7 @@ spring:
     name: attendance-service
 
   datasource:
-    url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
     username: root
     password: buddy
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -16,6 +16,10 @@ spring:
       ddl-auto: update
     show-sql: true
     open-in-view: false
+  security:
+    user:
+      name: chandrabose
+      password: chandra@143
 
 eureka:
   instance:

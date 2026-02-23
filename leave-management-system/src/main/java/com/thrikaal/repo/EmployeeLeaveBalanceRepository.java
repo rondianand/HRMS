@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-
-=======
->>>>>>> main
 package com.thrikaal.repo;
 
 import java.util.Optional;
@@ -15,12 +11,6 @@ import com.thrikaal.entity.EmployeeLeaveBalance;
  * leave balance data.
  */
 public interface EmployeeLeaveBalanceRepository extends JpaRepository<EmployeeLeaveBalance, Long> {
-<<<<<<< HEAD
-    Optional<EmployeeLeaveBalance> findByEmployeeId(String employeeId);
-
-}
-
-=======
 
 	/**
 	 * Retrieves the leave balance record for a specific employee.
@@ -30,4 +20,3 @@ public interface EmployeeLeaveBalanceRepository extends JpaRepository<EmployeeLe
 	 */
 	Optional<EmployeeLeaveBalance> findByEmployeeId(String employeeId);
 }
->>>>>>> main

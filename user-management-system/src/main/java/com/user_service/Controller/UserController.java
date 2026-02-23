@@ -102,11 +102,6 @@ public class UserController {
 		}
 		return (String) auth.getDetails();
 	}
-<<<<<<< HEAD
-	
-
-=======
->>>>>>> main
 
 	/** LOGOUT ENDPOINT */
 	@PostMapping("/logout")
@@ -124,32 +119,12 @@ public class UserController {
 		response.addCookie(refresh);
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
 	}
-<<<<<<< HEAD
-	
-//to fetch the employees created by the admin
-=======
 
 	/** to fetch the employees created by the admin */
->>>>>>> main
 	@GetMapping("/admin/employees")
 	public ResponseEntity<List<UserResponseDTO>> getMyEmployees() {
 		return ResponseEntity.ok(userService.getEmployeesCreatedByAdmin());
 	}
-<<<<<<< HEAD
-	
-	// 🔑 SOURCE OF TRUTH API (FOR OTHER SERVICES)
-	@GetMapping("/admin/active-employee-ids")
-	public List<String> getActiveEmployeeIds() {
-	    return userService.getActiveEmployeeIds();
-	}
-
-	
-	@PutMapping("/admin/terminate/{employeeId}")
-	public ResponseEntity<String> terminateEmployee(
-	        @PathVariable String employeeId,
-	        @RequestParam(required = false) String reason) {
-=======
->>>>>>> main
 
 	/** SOURCE OF TRUTH API (FOR OTHER SERVICES) */
 	@GetMapping("/admin/active-employee-ids")
@@ -164,7 +139,6 @@ public class UserController {
 		return ResponseEntity.ok("Employee terminated successfully");
 	}
 
-	
 	@GetMapping("/admin/{employeeId}")
 	public ResponseEntity<UserStatusDTO> getEmployeeStatus(@PathVariable String employeeId) {
 		UserStatusDTO status = userService.getEmployeeStatusByEmployeeId(employeeId);
@@ -198,30 +172,9 @@ public class UserController {
 		userService.removeAdminProfileImage(employeeId);
 		return ResponseEntity.ok(Map.of("message", "Profile image removed successfully"));
 	}
-	
-<<<<<<< HEAD
-	
-	
-	@GetMapping("/employees")
-	public List<EmployeeDTO> findAll() {
-		
-		List<EmployeeDTO> allEmps = userService.findAll();
-		
-		return allEmps;
+
+	@GetMapping("/by-role")
+	public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
+		return userService.getEmployeesByRole(role);
 	}
-
 }
-=======
-	 @GetMapping("/by-role")
-	    public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
-	        return userService.getEmployeesByRole(role);
-	    }
-	 
-	 @GetMapping("/by-department")
-	 public ResponseEntity<List<UserResponseDTO>> getEmployeesByDepartment(
-	         @RequestParam String department) {
-
-	     return ResponseEntity.ok(userService.getEmployeesByDepartment(department));
-	 }
-}
->>>>>>> main

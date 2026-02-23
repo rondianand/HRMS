@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-
-=======
->>>>>>> main
 package com.thrikaal.entity;
 
 import java.time.LocalDate;
@@ -24,17 +20,6 @@ public class EmployeeLeaveBalance {
 	private LocalDate lastCasualAccruedDate;
 	private LocalDate lastSickAccruedDate;
 
-<<<<<<< HEAD
-
-    @PrePersist
-    @PreUpdate
-    public void updateTimestamps() {
-        if (this.lastAccruedDate == null) {
-            this.lastAccruedDate = LocalDate.now();
-        }
-    }
-}
-=======
 	public EmployeeLeaveBalance(String employeeId, int casualLeaveBalance, int sickLeaveBalance,
 			LocalDate dateOfJoining) {
 		this.employeeId = employeeId;
@@ -44,4 +29,3 @@ public class EmployeeLeaveBalance {
 		this.lastSickAccruedDate = dateOfJoining;
 	}
 }
->>>>>>> main

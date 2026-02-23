@@ -54,20 +54,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 			}
 		}
 
-<<<<<<< HEAD
-//HEAD
-        if (path.contains("/login") || path.contains("/refresh") ) {
-//=======
-//        if (path.contains("/login") || path.contains("/refresh") || path.contains("/register")) {
-//>>>>>>> origin/vijay
-=======
 		/** 3️) Fallback to headers (API Gateway) */
 		if (email == null && request.getHeader("email") != null && request.getHeader("roles") != null) {
 			email = request.getHeader("email");
 			employeeId = request.getHeader("employeeId");
 			roles = List.of(request.getHeader("roles").split(","));
 		}
->>>>>>> main
 
 		/** 4️) If no auth info, reject request */
 		if (email == null || roles == null) {

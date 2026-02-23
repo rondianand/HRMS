@@ -112,22 +112,6 @@ public class LeaveRequestController {
 			return "Error generating leave balance: " + e.getMessage();
 		}
 	}
-<<<<<<< HEAD
-	
-    // Endpoint to get leave balances for all employees
-    @GetMapping("/leave-balance")
-    public List<LeaveBalanceDTO> getAllLeaveBalances() {
-        // Call the service to get all leave balances
-        return leaveBalanceService.getAllLeaveBalances();
-    }
-
-
-    
-    @GetMapping("/name")
-    public String getName() {
-    	return "chandrabose";
-    }
-=======
 
 	/**
 	 * Retrieves leave balances for all employees. Typically used for administrative
@@ -174,5 +158,4 @@ public class LeaveRequestController {
 		}
 		return ResponseEntity.ok(response);
 	}
->>>>>>> main
 }

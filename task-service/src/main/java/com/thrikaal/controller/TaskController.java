@@ -48,30 +48,6 @@ public class TaskController {
 		return taskService.getAllTasks();
 	}
 
-    @DeleteMapping("/delete/{taskId}")
-    public void deleteTask(@PathVariable UUID taskId) {
-        taskService.deleteTaskById(taskId);
-    }
-    
-    @DeleteMapping("/self/delete/{taskId}")
-    public void deleteSelfTask(@PathVariable UUID taskId) {
-        taskService.deleteSelfTaskById(taskId);
-    }
-    
-    
-    
-    private void validateAuth(CurrentUser user) {
-        if (user == null || user.getEmployeeId() == null) {
-            log.error("Unauthorized access attempt");
-            throw new UnauthorizedException("Authentication required");
-        }
-    }
-    
-  
-    @GetMapping("/top-performers")
-    public List<TaskPerformanceDTO> getTopPerformers() {
-        return taskService.getTop5Employees();
-    }
 	@GetMapping("/get/{taskId}")
 	public TaskResponseDTO getTaskById(@PathVariable UUID taskId) {
 		return taskService.getTaskById(taskId);

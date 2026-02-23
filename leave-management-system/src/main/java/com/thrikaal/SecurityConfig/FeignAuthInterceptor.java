@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-
-=======
->>>>>>> main
 package com.thrikaal.SecurityConfig;
 
 import org.springframework.stereotype.Component;

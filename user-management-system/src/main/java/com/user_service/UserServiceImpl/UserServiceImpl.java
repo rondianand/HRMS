@@ -385,20 +385,6 @@ public class UserServiceImpl implements UserService {
 	@Override
 	public List<UserResponseDTO> getEmployees(List<String> employeeIds, List<String> departments) {
 
-<<<<<<< HEAD
-	        return UserResponseDTO.builder()
-	                .employeeId(user.getEmployeeId())
-	                .email(user.getEmail())
-	                .department(user.getDepartment())
-	                .build();
-	    }
-//	
-//	 @Override
-//	    public Boolean existsByEmployeeId(String employeeId) {
-//	        log.info("Checking existence of employeeId: {}", employeeId);
-//	        return userRepository.existsByEmployeeId(employeeId);
-//	    }
-=======
 		List<User> users;
 
 		if (employeeIds != null && !employeeIds.isEmpty()) {
@@ -417,7 +403,6 @@ public class UserServiceImpl implements UserService {
 		return UserResponseDTO.builder().employeeId(user.getEmployeeId()).email(user.getEmail())
 				.department(user.getDepartment()).build();
 	}
->>>>>>> main
 
 	@Override
 	@Transactional(readOnly = true)
@@ -434,16 +419,8 @@ public class UserServiceImpl implements UserService {
 			throw new AuthenticationServiceException("Only ADMIN can access employees");
 		}
 
-<<<<<<< HEAD
-	    // 🎯 CORE LOGIC (THIS IS THE POINT)
-	    List<User> employees =
-	    	    userRepository.findByCreatedByAndRole_NameAndActiveTrue(admin,"EMPLOYEE");
-
-
-=======
 		/** CORE LOGIC (THIS IS THE POINT) */
 		List<User> employees = userRepository.findByCreatedByAndRole_NameAndActiveTrue(admin, "EMPLOYEE");
->>>>>>> main
 
 		return employees.stream().map(userMapper::toResponse).toList();
 	}
@@ -519,15 +496,8 @@ public class UserServiceImpl implements UserService {
 	@Override
 	@Transactional(readOnly = true)
 	public List<String> getActiveEmployeeIds() {
-<<<<<<< HEAD
-	    return userRepository.findActiveEmployeeIds();
-	}
-
-
-=======
 		return userRepository.findActiveEmployeeIds();
 	}
->>>>>>> main
 
 	@Override
 	public UserResponseDTO updateAdminProfileImage(String employeeId, MultipartFile image) {
@@ -578,27 +548,10 @@ public class UserServiceImpl implements UserService {
 		return r.startsWith("ROLE_") ? r.substring(5) : r;
 	}
 
-    private UserResponseDTO toUserResponse(User user) {
-        return UserResponseDTO.builder()
-                .employeeId(user.getEmployeeId())
-                .email(user.getEmail())
-                .firstName(user.getFirstName())
-                .lastName(user.getLastName())
-                .username(user.getUsername())
-                .userType(user.getUserType())
-                .designation(user.getDesignation())
-                .department(user.getDepartment())
-                .build();
-    }
-    
-    @Override
-    public List<UserResponseDTO> getEmployeesByDepartment(String department) {
-
-        List<User> users = userRepository
-                .findByDepartmentAndActiveTrue(department);
-
-        return users.stream()
-                .map(this::toUserResponse)
-                .toList();
-    }
+	private UserResponseDTO toUserResponse(User user) {
+		return UserResponseDTO.builder().employeeId(user.getEmployeeId()).email(user.getEmail())
+				.firstName(user.getFirstName()).lastName(user.getLastName()).username(user.getUsername())
+				.userType(user.getUserType()).designation(user.getDesignation()).department(user.getDepartment())
+				.build();
+	}
 }

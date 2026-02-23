@@ -18,27 +18,6 @@ public interface UserService {
 	UserResponseDTO updateProfile(String employeeId, UserProfileUpdateDTO request);
 
 	User findByEmail(String email);
-<<<<<<< HEAD
-	
-//<<<<<<< HEAD
-	List<UserResponseDTO> getEmployeesCreatedByAdmin();
-	
-	UserStatusDTO getEmployeeStatusByEmployeeId(String employeeId);
-
-	List<String> getActiveEmployeeIds();
-
-	
-	void terminateEmployee(String employeeId, String reason);
-	
-	
-
-	List<EmployeeDTO> findAll();
-
-	List<UserResponseDTO> getEmployees(List<String> employeeIds, List<String> departments);
-
-	//Boolean existsByEmployeeId(String employeeId);
-//>>>>>>> origin/vijay
-=======
 
 	List<UserResponseDTO> getEmployeesCreatedByAdmin();
 
@@ -61,7 +40,4 @@ public interface UserService {
 	void removeAdminProfileImage(String employeeId);
 
 	List<UserResponseDTO> getEmployeesByRole(String role);
-
-	List<UserResponseDTO> getEmployeesByDepartment(String department);
->>>>>>> main
 }

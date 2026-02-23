@@ -1,7 +1,3 @@
-<<<<<<< HEAD
-
-=======
->>>>>>> main
 package com.thrikaal.dto;
 
 import lombok.*;

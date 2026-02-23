@@ -145,7 +145,7 @@ public class TicketService {
 		// Return response DTO
 		return new TicketDTO(savedTicket.getTicketId(), savedTicket.getCategory(), savedTicket.getType(),
 				savedTicket.getSubject(), savedTicket.getIssueDetails(), savedTicket.getPriority(),
-				savedTicket.getEmployeeId(), null);
+				savedTicket.getEmployeeId(), ticket.getStatus(), null);
 	}
 
 	// ================== UPDATE STATUS ==================
@@ -206,7 +206,7 @@ public class TicketService {
 		return tickets.stream()
 				.map(ticket -> new TicketDTO(ticket.getTicketId(), ticket.getCategory(), ticket.getType(),
 						ticket.getSubject(), ticket.getIssueDetails(), ticket.getPriority(), ticket.getEmployeeId(),
-						null))
+						ticket.getStatus(), null))
 				.collect(Collectors.toList());
 	}
 
@@ -247,7 +247,7 @@ public class TicketService {
 		return tickets.stream()
 				.map(ticket -> new TicketDTO(ticket.getTicketId(), ticket.getCategory(), ticket.getType(),
 						ticket.getSubject(), ticket.getIssueDetails(), ticket.getPriority(), ticket.getEmployeeId(),
-						null))
+						ticket.getStatus(), null))
 				.collect(Collectors.toList());
 	}
 
@@ -272,7 +272,7 @@ public class TicketService {
 			auditLogRepository.logAudit(auditRequest);
 
 		} catch (Exception e) {
-			e.printStackTrace(); // Audit failure should not block main flow
+			e.printStackTrace();
 		}
 	}
 }

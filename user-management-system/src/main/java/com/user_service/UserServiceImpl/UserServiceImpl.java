@@ -364,7 +364,7 @@ public class UserServiceImpl implements UserService {
 
 		List<EmployeeDTO> employeeDTOList = allEmployees
 				.stream().map(user -> new EmployeeDTO(user.getEmployeeId(), user.getDateOfJoining(),
-						user.getDepartment(), user.getFirstName(), user.getLastName(), user.getProfileImage()))
+						user.getDepartment(), user.getFirstName(), user.getLastName(), user.getRole().getName(), user.getProfileImage()))
 				.collect(Collectors.toList());
 
 		return employeeDTOList;

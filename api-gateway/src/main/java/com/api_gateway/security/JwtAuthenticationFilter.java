@@ -168,7 +168,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/events/create") || path.startsWith("/api/events/getAll")
 				|| path.startsWith("/api/events/update") || path.startsWith("/api/events/getEvent")
 				|| path.startsWith("/api/events/deleteEvent")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")||r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		if (path.startsWith("/api/tasks/mytasks") || path.startsWith("/api/tasks/selftasks")
@@ -176,14 +176,22 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
 
-		if (path.startsWith("/api/tasks/") || path.startsWith("/api/tasks/tasks/")
-				|| path.startsWith("/api/tasks/allReviews/") || path.startsWith("/api/tasks/task/")
-				|| path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
-				|| path.startsWith("/api/tasks/summary") || path.startsWith("/api/performance/department-wise")
-				|| path.startsWith("/api/performance/employees") || path.startsWith("/api/performance/dashboard")) {
+		if (path.startsWith("/api/tasks/create") || path.startsWith("/api/tasks/update/") || path.startsWith("/api/tasks/getAll/")
+				|| path.startsWith("/api/tasks/delete/")
+				|| path.startsWith("/api/tasks/allReviews/") || path.startsWith("/api/tasks/task/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
+		if( path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
+				|| path.startsWith("/api/tasks/summary") || path.startsWith("/api/performance/department-wise")
+				|| path.startsWith("/api/performance/employees") || path.startsWith("/api/performance/dashboard")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")||r.equalsIgnoreCase("SUPER_ADMIN"));
+		}
+		
+		if (path.startsWith("/api/tasks/status")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE")||r.equalsIgnoreCase("ADMIN"));
+		}
+		
 		if (path.startsWith("/api/teams/myteams")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}

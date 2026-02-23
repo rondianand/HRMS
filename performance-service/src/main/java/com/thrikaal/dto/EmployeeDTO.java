@@ -8,5 +8,6 @@ import lombok.*;
 public class EmployeeDTO {
 	private String employeeId;
 	private String department;
-	private String employeeName;
+	private String username;
+	private String role;
 }

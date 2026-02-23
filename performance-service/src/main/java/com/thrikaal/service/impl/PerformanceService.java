@@ -5,6 +5,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.*;
 import com.thrikaal.feign.*;
 
@@ -14,125 +15,221 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PerformanceService {
 
-	private final EmployeeClient employeeClient;
-	private final TaskClient taskClient;
-	private final AttendanceClient attendanceClient;
+    private final EmployeeClient employeeClient;
+    private final TaskClient taskClient;
+    private final AttendanceClient attendanceClient;
 
-	public List<DepartmentPerformanceDTO> getDepartmentPerformance() {
+    // ================= MAIN DASHBOARD =================
 
-		var employees = employeeClient.findAll();
-		var tasks = taskClient.getTaskPerformance();
-		var attendance = attendanceClient.getAttendance();
+   public PerformanceDashboardDTO getFullDashboard(CurrentUser user) {
 
-		Map<String, String> empDeptMap = employees.stream()
-				.collect(Collectors.toMap(EmployeeDTO::getEmployeeId, EmployeeDTO::getDepartment));
+    String role = user.getRole();
 
-		Map<String, List<TaskPerformanceDTO>> taskByDept = tasks.stream()
-				.collect(Collectors.groupingBy(t -> empDeptMap.get(t.getEmployeeId())));
+    List<EmployeeDTO> allEmployees = employeeClient.findAll();
 
-		Map<String, List<AttendanceDTO>> attendanceByDept = attendance.stream()
-				.collect(Collectors.groupingBy(a -> empDeptMap.get(a.getEmployeeId())));
+    // ROLE FILTER
+    List<EmployeeDTO> filteredEmployees = filterEmployeesByRole(allEmployees, role);
 
-		return employees.stream().map(EmployeeDTO::getDepartment).distinct().map(dept -> {
+    List<DepartmentPerformanceDTO> department =
+            getDepartmentPerformance(filteredEmployees);
 
-			List<TaskPerformanceDTO> taskList = taskByDept.getOrDefault(dept, List.of());
+    List<EmployeePerformanceDTO> employees =
+            getEmployeePerformanceList(filteredEmployees);
 
-			List<AttendanceDTO> attList = attendanceByDept.getOrDefault(dept, List.of());
+    List<TaskPerformanceDTO> top =
+            getTopPerformers(filteredEmployees);
 
-			double avgKpi = taskList.stream().mapToDouble(TaskPerformanceDTO::getKpiPercentage).average().orElse(0);
+    List<TaskPerformanceDTO> low =
+            getLowPerformers(filteredEmployees);
 
-			double avgAttendance = attList.stream().mapToDouble(AttendanceDTO::getAttendancePercentage).average()
-					.orElse(0);
+    return PerformanceDashboardDTO.builder()
+            .departmentPerformance(department)
+            .employeePerformance(employees)
+            .topPerformers(top)
+            .lowPerformers(low)
+            .build();
+}
+   
+   private List<EmployeeDTO> filterEmployeesByRole(List<EmployeeDTO> employees, String role) {
 
-			double avgDeptRating = taskList.stream().mapToDouble(TaskPerformanceDTO::getAvgRating).average().orElse(0);
+	    if ("ADMIN".equalsIgnoreCase(role)) {
+	        return employees.stream()
+	                .filter(emp -> "EMPLOYEE".equalsIgnoreCase(emp.getRole()))
+	                .toList();
+	    }
 
-			DepartmentPerformanceDTO dto = new DepartmentPerformanceDTO();
-			dto.setDepartment(dept);
-			dto.setEmployees((int) employees.stream().filter(e -> e.getDepartment().equals(dept)).count());
-			dto.setAvgKpi(avgKpi);
-			dto.setAttendance(avgAttendance);
-			dto.setTasks("180/200");
-			dto.setAvgRating(avgDeptRating);
+	    if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
+	        return employees.stream()
+	                .filter(emp ->
+	                        "ADMIN".equalsIgnoreCase(emp.getRole()) ||
+	                        "EMPLOYEE".equalsIgnoreCase(emp.getRole()))
+	                .toList();
+	    }
 
-			return dto;
-		}).toList();
+	    return List.of();
 	}
 
-	public List<EmployeePerformanceDTO> getEmployeePerformanceList() {
+    // ================= DEPARTMENT PERFORMANCE =================
 
-		List<EmployeeDTO> employees = employeeClient.findAll();
-		List<TaskPerformanceDTO> tasks = taskClient.getTaskPerformance();
-		List<AttendanceDTO> attendanceList = attendanceClient.getAttendance();
+    public List<DepartmentPerformanceDTO> getDepartmentPerformance(List<EmployeeDTO> employees) {
 
-		Map<String, TaskPerformanceDTO> taskMap = new HashMap<>();
-		for (TaskPerformanceDTO task : tasks) {
-			if (!taskMap.containsKey(task.getEmployeeId())) {
-				taskMap.put(task.getEmployeeId(), task);
-			}
-		}
+        var tasks = taskClient.getTaskPerformance();
+        var attendance = attendanceClient.getAttendance();
 
-		Map<String, AttendanceDTO> attendanceMap = new HashMap<>();
-		for (AttendanceDTO att : attendanceList) {
-			if (!attendanceMap.containsKey(att.getEmployeeId())) {
-				attendanceMap.put(att.getEmployeeId(), att);
-			}
-		}
+        Map<String, String> empDeptMap = employees.stream()
+                .collect(Collectors.toMap(
+                        EmployeeDTO::getEmployeeId,
+                        EmployeeDTO::getDepartment));
 
-		List<EmployeePerformanceDTO> resultList = new ArrayList<>();
+        Map<String, List<TaskPerformanceDTO>> taskByDept = tasks.stream()
+                .filter(t -> empDeptMap.containsKey(t.getEmployeeId()))
+                .collect(Collectors.groupingBy(
+                        t -> empDeptMap.get(t.getEmployeeId())));
 
-		for (EmployeeDTO emp : employees) {
+        Map<String, List<AttendanceDTO>> attendanceByDept = attendance.stream()
+                .filter(a -> empDeptMap.containsKey(a.getEmployeeId()))
+                .collect(Collectors.groupingBy(
+                        a -> empDeptMap.get(a.getEmployeeId())));
 
-			TaskPerformanceDTO task = taskMap.get(emp.getEmployeeId());
-			AttendanceDTO att = attendanceMap.get(emp.getEmployeeId());
+        return employees.stream()
+                .map(EmployeeDTO::getDepartment)
+                .distinct()
+                .map(dept -> {
 
-			double kpi = 0;
-			double rating = 0;
-			double attendancePercentage = 0;
+                    List<TaskPerformanceDTO> taskList =
+                            taskByDept.getOrDefault(dept, List.of());
 
-			if (task != null) {
-				kpi = task.getKpiPercentage();
-				rating = task.getAvgRating();
-			}
+                    List<AttendanceDTO> attList =
+                            attendanceByDept.getOrDefault(dept, List.of());
 
-			if (att != null) {
-				attendancePercentage = att.getAttendancePercentage();
-			}
+                    double avgKpi = taskList.stream()
+                            .mapToDouble(TaskPerformanceDTO::getKpiPercentage)
+                            .average().orElse(0);
 
-			String status;
-			if (kpi >= 85 && rating >= 4.5) {
-				status = "exceeding";
-			} else if (kpi >= 70) {
-				status = "meeting";
-			} else {
-				status = "poor";
-			}
+                    double avgAttendance = attList.stream()
+                            .mapToDouble(AttendanceDTO::getAttendancePercentage)
+                            .average().orElse(0);
 
-			EmployeePerformanceDTO dto = EmployeePerformanceDTO.builder().employeeId(emp.getEmployeeId())
-					.employeeName(emp.getEmployeeName()).department(emp.getDepartment()).kpiPercentage(kpi)
-					.attendancePercentage(attendancePercentage).avgRating(rating).status(status).build();
+                    double avgDeptRating = taskList.stream()
+                            .mapToDouble(TaskPerformanceDTO::getAvgRating)
+                            .average().orElse(0);
 
-			resultList.add(dto);
-		}
+                    DepartmentPerformanceDTO dto =
+                            new DepartmentPerformanceDTO();
 
-		return resultList;
-	}
+                    dto.setDepartment(dept);
+                    dto.setEmployees((int) employees.stream()
+                            .filter(e -> e.getDepartment().equals(dept))
+                            .count());
+                    dto.setAvgKpi(avgKpi);
+                    dto.setAttendance(avgAttendance);
+                    dto.setTasks("180/200");
+                    dto.setAvgRating(avgDeptRating);
 
-	public List<TaskPerformanceDTO> getTopPerformers() {
-		return taskClient.getTopPerformers();
-	}
+                    return dto;
+                })
+                .toList();
+    }
 
-	public List<TaskPerformanceDTO> getLowPerformers() {
-		return taskClient.getLowPerformers();
-	}
+    // ================= EMPLOYEE PERFORMANCE =================
 
-	public PerformanceDashboardDTO getFullDashboard() {
+    public List<EmployeePerformanceDTO> getEmployeePerformanceList(
+            List<EmployeeDTO> employees) {
 
-		List<DepartmentPerformanceDTO> department = getDepartmentPerformance();
-		List<EmployeePerformanceDTO> employees = getEmployeePerformanceList();
-		List<TaskPerformanceDTO> top = getTopPerformers();
-		List<TaskPerformanceDTO> low = getLowPerformers();
+        List<TaskPerformanceDTO> tasks =
+                taskClient.getTaskPerformance();
 
-		return PerformanceDashboardDTO.builder().departmentPerformance(department).employeePerformance(employees)
-				.topPerformers(top).lowPerformers(low).build();
-	}
+        List<AttendanceDTO> attendanceList =
+                attendanceClient.getAttendance();
+
+        Map<String, TaskPerformanceDTO> taskMap =
+                tasks.stream()
+                        .collect(Collectors.toMap(
+                                TaskPerformanceDTO::getEmployeeId,
+                                t -> t,
+                                (existing, replacement) -> existing));
+
+        Map<String, AttendanceDTO> attendanceMap =
+                attendanceList.stream()
+                        .collect(Collectors.toMap(
+                                AttendanceDTO::getEmployeeId,
+                                a -> a,
+                                (existing, replacement) -> existing));
+
+        List<EmployeePerformanceDTO> resultList =
+                new ArrayList<>();
+
+        for (EmployeeDTO emp : employees) {
+
+            TaskPerformanceDTO task =
+                    taskMap.get(emp.getEmployeeId());
+
+            AttendanceDTO att =
+                    attendanceMap.get(emp.getEmployeeId());
+
+            double kpi = task != null ?
+                    task.getKpiPercentage() : 0;
+
+            double rating = task != null ?
+                    task.getAvgRating() : 0;
+
+            double attendancePercentage = att != null ?
+                    att.getAttendancePercentage() : 0;
+
+            String status;
+
+            if (kpi >= 85 && rating >= 4.5) {
+                status = "exceeding";
+            } else if (kpi >= 70) {
+                status = "meeting";
+            } else {
+                status = "poor";
+            }
+
+            EmployeePerformanceDTO dto =
+                    EmployeePerformanceDTO.builder()
+                            .employeeId(emp.getEmployeeId())
+                            .employeeName(emp.getUsername())
+                            .department(emp.getDepartment())
+                            .kpiPercentage(kpi)
+                            .attendancePercentage(attendancePercentage)
+                            .avgRating(rating)
+                            .status(status)
+                            .build();
+            
+            
+
+            resultList.add(dto);
+        }
+
+        return resultList;
+    }
+
+    // ================= TOP & LOW PERFORMERS =================
+
+    public List<TaskPerformanceDTO> getTopPerformers(List<EmployeeDTO> allowedEmployees) {
+
+        List<TaskPerformanceDTO> topPerformers = taskClient.getTopPerformers();
+
+        Set<String> allowedIds = allowedEmployees.stream()
+                .map(EmployeeDTO::getEmployeeId)
+                .collect(Collectors.toSet());
+
+        return topPerformers.stream()
+                .filter(t -> allowedIds.contains(t.getEmployeeId()))
+                .toList();
+    }
+
+    public List<TaskPerformanceDTO> getLowPerformers(List<EmployeeDTO> allowedEmployees) {
+
+        List<TaskPerformanceDTO> lowPerformers = taskClient.getLowPerformers();
+
+        Set<String> allowedIds = allowedEmployees.stream()
+                .map(EmployeeDTO::getEmployeeId)
+                .collect(Collectors.toSet());
+
+        return lowPerformers.stream()
+                .filter(t -> allowedIds.contains(t.getEmployeeId()))
+                .toList();
+    }
 }

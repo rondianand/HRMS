@@ -1,6 +1,8 @@
 package com.thrikaal.service;
 
 import com.thrikaal.dto.*;
+import com.thrikaal.enums.TaskStatus;
+
 import jakarta.validation.Valid;
 
 import java.util.*;
@@ -35,4 +37,6 @@ public interface TaskService {
 	List<TaskResponseDTO> getAllSelfTasks();
 	
 	void deleteSelfTaskById(Long taskId);
+
+	void updateTaskStatus(Long taskId, String employeeId, TaskStatus status);
 }

@@ -1,12 +1,15 @@
 package com.thrikaal.controller;
 
 import com.thrikaal.dto.*;
+import com.thrikaal.enums.TaskStatus;
 import com.thrikaal.exception.UnauthorizedException;
 import com.thrikaal.securityconfig.CurrentUser;
 import com.thrikaal.service.TaskService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -92,6 +95,17 @@ public class TaskController {
 		return taskService.getAllSelfTasks();
 	}
 
+	
+	@PutMapping("/status/{taskId}")
+	public ResponseEntity<String> updateStatus(
+	        @PathVariable Long taskId,
+	        @RequestParam TaskStatus status,
+	        @AuthenticationPrincipal CurrentUser user) {
+
+	    taskService.updateTaskStatus(taskId, user.getEmployeeId(), status);
+
+	    return ResponseEntity.ok("Status updated successfully");
+	}
 	
 
 	@GetMapping("/low-performers")

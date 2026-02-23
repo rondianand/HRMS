@@ -25,7 +25,7 @@ public class PerformanceController {
 	public ResponseEntity<PerformanceDashboardDTO> getDashboard(@AuthenticationPrincipal CurrentUser user) {
 
 		validateAuth(user);
-		return ResponseEntity.ok(service.getFullDashboard());
+		return ResponseEntity.ok(service.getFullDashboard(user));
 	}
 
 	private void validateAuth(CurrentUser user) {

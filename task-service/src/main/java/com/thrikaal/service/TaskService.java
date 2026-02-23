@@ -10,17 +10,17 @@ public interface TaskService {
 
 	List<TaskResponseDTO> getAllTasks();
 
-	TaskResponseDTO getTaskById(UUID taskId);
+	TaskResponseDTO getTaskById(Long taskId);
 
-	void deleteTaskById(UUID taskId);
+	void deleteTaskById(Long taskId);
 
-	TaskResponseDTO updateTask(UUID taskId, @Valid UpdateTaskRequestDTO request, String string);
+	TaskResponseDTO updateTask(Long taskId, @Valid UpdateTaskRequestDTO request, String string);
 
 	TaskResponseDTO selfTask(@Valid SelfTaskDTO request, String employeeId);
 
 	List<TaskResponseDTO> getAllTasks(String employeeId);
 
-	TaskReviewResponseDTO addOrUpdateReview(UUID taskId, String reviewerEmployeeId, AddTaskReviewRequestDTO request);
+	TaskReviewResponseDTO addOrUpdateReview(Long taskId, String reviewerEmployeeId, AddTaskReviewRequestDTO request);
 
 	List<TaskPerformanceDTO> getPerformance();
 
@@ -34,5 +34,5 @@ public interface TaskService {
 
 	List<TaskResponseDTO> getAllSelfTasks();
 	
-	void deleteSelfTaskById(UUID taskId);
+	void deleteSelfTaskById(Long taskId);
 }

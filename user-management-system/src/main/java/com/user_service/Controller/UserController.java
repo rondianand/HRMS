@@ -9,6 +9,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.user_service.DTO.*;
 import com.user_service.Entity.User;
 import com.user_service.Service.UserService;
@@ -172,9 +173,23 @@ public class UserController {
 		userService.removeAdminProfileImage(employeeId);
 		return ResponseEntity.ok(Map.of("message", "Profile image removed successfully"));
 	}
+	
+	 @GetMapping("/by-role")
+	    public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
+	        return userService.getEmployeesByRole(role);
+	    }
+	 
+	 @GetMapping("/by-department")
+	 public ResponseEntity<List<UserResponseDTO>> getEmployeesByDepartment(
+	         @RequestParam String department) {
 
-	@GetMapping("/by-role")
-	public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
-		return userService.getEmployeesByRole(role);
-	}
+	     return ResponseEntity.ok(userService.getEmployeesByDepartment(department));
+	 }
+	 
+	 @GetMapping("/by-employee")
+	 public ResponseEntity<UserResponseDTO> getEmployeeByEmployeeId(
+	         @RequestParam String employeeId) {
+
+	     return ResponseEntity.ok(userService.getEmployeeByDepartment(employeeId));
+	 }
 }

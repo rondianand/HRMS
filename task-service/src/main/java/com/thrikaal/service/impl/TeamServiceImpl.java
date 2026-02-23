@@ -44,7 +44,7 @@ public class TeamServiceImpl implements TeamService {
 	}
 
 	@Override
-	public TeamResponseDTO updateTeam(UUID teamId, TeamRequestDTO request, String createdBy) {
+	public TeamResponseDTO updateTeam(Long teamId, TeamRequestDTO request, String createdBy) {
 		Team team = teamRepository.findById(teamId)
 				.orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + teamId));
 
@@ -104,7 +104,7 @@ public class TeamServiceImpl implements TeamService {
 	}
 
 	@Override
-	public TeamResponseDTO getTeamById(UUID teamId) {
+	public TeamResponseDTO getTeamById(Long teamId) {
 
 		Team team = teamRepository.findById(teamId)
 				.orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + teamId));
@@ -113,7 +113,7 @@ public class TeamServiceImpl implements TeamService {
 	}
 
 	@Override
-	public void deleteTeamById(UUID teamId, String createdBy) {
+	public void deleteTeamById(Long teamId, String createdBy) {
 		Team team = teamRepository.findById(teamId)
 				.orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + teamId));
 		team.setActive(false);

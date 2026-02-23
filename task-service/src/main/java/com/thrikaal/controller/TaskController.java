@@ -11,7 +11,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/tasks")
@@ -36,7 +35,7 @@ public class TaskController {
 	}
 
 	@PutMapping("/update/{taskId}")
-	public TaskResponseDTO updateTask(@PathVariable UUID taskId, @Valid @RequestBody UpdateTaskRequestDTO request,
+	public TaskResponseDTO updateTask(@PathVariable Long taskId, @Valid @RequestBody UpdateTaskRequestDTO request,
 			@AuthenticationPrincipal CurrentUser user) {
 
 		validateAuth(user);
@@ -48,8 +47,32 @@ public class TaskController {
 		return taskService.getAllTasks();
 	}
 
+    @DeleteMapping("/delete/{taskId}")
+    public void deleteTask(@PathVariable Long taskId) {
+        taskService.deleteTaskById(taskId);
+    }
+    
+    @DeleteMapping("/self/delete/{taskId}")
+    public void deleteSelfTask(@PathVariable Long taskId) {
+        taskService.deleteSelfTaskById(taskId);
+    }
+    
+    
+    
+    private void validateAuth(CurrentUser user) {
+        if (user == null || user.getEmployeeId() == null) {
+            log.error("Unauthorized access attempt");
+            throw new UnauthorizedException("Authentication required");
+        }
+    }
+    
+  
+    @GetMapping("/top-performers")
+    public List<TaskPerformanceDTO> getTopPerformers() {
+        return taskService.getTop5Employees();
+    }
 	@GetMapping("/get/{taskId}")
-	public TaskResponseDTO getTaskById(@PathVariable UUID taskId) {
+	public TaskResponseDTO getTaskById(@PathVariable Long taskId) {
 		return taskService.getTaskById(taskId);
 	}
 
@@ -68,22 +91,7 @@ public class TaskController {
 		return taskService.getAllSelfTasks();
 	}
 
-	@DeleteMapping("/delete/{taskId}")
-	public void deleteTask(@PathVariable UUID taskId) {
-		taskService.deleteTaskById(taskId);
-	}
-
-	private void validateAuth(CurrentUser user) {
-		if (user == null || user.getEmployeeId() == null) {
-			log.error("Unauthorized access attempt");
-			throw new UnauthorizedException("Authentication required");
-		}
-	}
-
-	@GetMapping("/top-performers")
-	public List<TaskPerformanceDTO> getTopPerformers() {
-		return taskService.getTop5Employees();
-	}
+	
 
 	@GetMapping("/low-performers")
 	public List<TaskPerformanceDTO> getLowPerformers() {
@@ -96,7 +104,7 @@ public class TaskController {
 	}
 
 	@PostMapping("/review/{taskId}")
-	public TaskReviewResponseDTO addReviewForTask(@PathVariable UUID taskId, @AuthenticationPrincipal CurrentUser user,
+	public TaskReviewResponseDTO addReviewForTask(@PathVariable Long taskId, @AuthenticationPrincipal CurrentUser user,
 			@Valid @RequestBody AddTaskReviewRequestDTO request) {
 		return taskService.addOrUpdateReview(taskId, user.getEmployeeId(), request);
 	}

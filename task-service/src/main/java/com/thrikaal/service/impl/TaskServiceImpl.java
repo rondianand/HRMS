@@ -4,6 +4,7 @@ import com.thrikaal.client.NotificationClient;
 import com.thrikaal.client.UserServiceClient;
 import com.thrikaal.client.AuditFeignClient;
 import com.thrikaal.dto.AddTaskReviewRequestDTO;
+import com.thrikaal.dto.AssignedEmployeeDTO;
 import com.thrikaal.dto.CreateTaskRequestDTO;
 import com.thrikaal.dto.NotificationDto;
 
@@ -15,6 +16,7 @@ import com.thrikaal.dto.UpdateTaskRequestDTO;
 import com.thrikaal.dto.UserDTO;
 import com.thrikaal.entity.SelfTask;
 import com.thrikaal.entity.Task;
+import com.thrikaal.entity.TaskAssignment;
 import com.thrikaal.entity.TaskReview;
 import com.thrikaal.entity.Team;
 import com.thrikaal.enums.AssigneeType;
@@ -26,6 +28,7 @@ import com.thrikaal.exception.InvalidAssignmentException;
 import com.thrikaal.exception.TaskNotFoundException;
 import com.thrikaal.exception.TeamNotFoundException;
 import com.thrikaal.repo.SelfTaskRepository;
+import com.thrikaal.repo.TaskAssignmentRepository;
 import com.thrikaal.repo.TaskRepository;
 import com.thrikaal.repo.TaskReviewRepository;
 import com.thrikaal.repo.TeamRepository;
@@ -62,6 +65,7 @@ public class TaskServiceImpl implements TaskService {
 	private final SelfTaskRepository selfTaskRepository;
 	private final AuditFeignClient auditFeignClient;
 	private final UserServiceClient userServiceClient;
+	private final TaskAssignmentRepository taskAssignmentRepository;
 
 	private String getCurrentEmployeeId() {
 		return CurrentUser.getCurrentUser().getEmployeeId();
@@ -71,7 +75,6 @@ public class TaskServiceImpl implements TaskService {
 		return CurrentUser.getCurrentUser().getAuthorities().stream().findFirst().map(a -> a.getAuthority())
 				.orElse("UNKNOWN");
 	}
-
 
 	@Override
 	@Transactional
@@ -86,32 +89,56 @@ public class TaskServiceImpl implements TaskService {
 			if (request.getTeamId() == null)
 				throw new InvalidAssignmentException("TeamId is required for TEAM assignment");
 
+			if (request.getEmployeeId() != null || request.getDepartment() != null)
+				throw new InvalidAssignmentException("Do not send employeeId or department for TEAM assignment");
+
 			Team team = teamRepository.findById(request.getTeamId())
 					.orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + request.getTeamId()));
 
 			if (team.getEmployeeIds() == null || team.getEmployeeIds().isEmpty())
 				throw new EmployeeNotFoundException("No employees found in the team");
 
-			int totalTasks = team.getEmployeeIds().size();
+			// ✅ Create ONE task only
+			Task task = Task.builder().title(request.getTitle()).description(request.getDescription())
+					.assigneeType(AssigneeType.TEAM).assigneeTeamId(request.getTeamId()).priority(request.getPriority())
+					.slaDueAt(slaDueAt).deadlineAt(request.getDeadlineAt()).createdBy(createdBy)
+					.status(TaskStatus.PENDING).active(true).build();
 
-			team.getEmployeeIds().forEach(employeeId -> {
+			taskRepository.save(task);
 
-			    Task task = buildTask(request, createdBy, slaDueAt,
-			            employeeId,
-			            team.getTeamId(),
-			            request.getDepartment(),request.getAssigneeType(),totalTasks);
-			    		
-			    taskRepository.save(task);
+			List<TaskAssignment> assignments = new ArrayList<>();
+			List<AssignedEmployeeDTO> assignedList = new ArrayList<>();
 
-			    sendNotification(employeeId, request, createdBy);
-			    sendAudit(task);
-			});
+			for (String employeeId : team.getEmployeeIds()) {
 
-			return TaskResponseDTO.builder()
-			        .message("Task assigned successfully to team")
-			        .totalTasksCreated(totalTasks)
-			        .build();
+				UserDTO user = userServiceClient.getEmployeeByEmployeeId(employeeId);
 
+				if (user == null)
+					throw new EmployeeNotFoundException("Employee not found: " + employeeId);
+
+				TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
+						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
+						.department(user.getDepartment()).status(TaskStatus.PENDING).assignedAt(OffsetDateTime.now())
+						.build();
+
+				assignments.add(assignment);
+
+				assignedList.add(AssignedEmployeeDTO.builder().taskId(task.getTaskId()).employeeId(user.getEmployeeId())
+						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
+						.department(user.getDepartment()).status(TaskStatus.PENDING).build());
+
+				sendNotification(user.getEmployeeId(), request, createdBy);
+			}
+
+			taskAssignmentRepository.saveAll(assignments);
+
+			sendAudit(task);
+
+			return TaskResponseDTO.builder().taskId(task.getTaskId()).title(task.getTitle())
+					.description(task.getDescription()).assigneeType(AssigneeType.TEAM).teamId(request.getTeamId())
+					.priority(task.getPriority()).slaDueAt(task.getSlaDueAt()).deadlineAt(task.getDeadlineAt())
+					.status(task.getStatus()).message("Task assigned successfully to team")
+					.totalTasksCreated(assignedList.size()).assignedEmployees(assignedList).build();
 		}
 
 		// ================= DEPARTMENT =================
@@ -120,59 +147,126 @@ public class TaskServiceImpl implements TaskService {
 			if (request.getDepartment() == null)
 				throw new DepartmentRequiredException("Department is required for DEPARTMENT assignment");
 
+			if (request.getEmployeeId() != null || request.getTeamId() != null)
+				throw new InvalidAssignmentException("Do not send employeeId or teamId for DEPARTMENT assignment");
+
 			List<UserDTO> employees = userServiceClient.getEmployeesByDepartment(request.getDepartment());
 
 			if (employees == null || employees.isEmpty())
 				throw new EmployeeNotFoundException("No employees found in department: " + request.getDepartment());
 
-			int totalTasks = employees.size();
-			
-			
-			employees.forEach(employee -> {
-
-				Task task = buildTask(request, createdBy, slaDueAt, employee.getEmployeeId(), null,
-						request.getDepartment(),request.getAssigneeType(),totalTasks);
-
-				taskRepository.save(task);
-
-				sendNotification(employee.getEmployeeId(), request, createdBy);
-				sendAudit(task);
-			});
-
-			return TaskResponseDTO.builder()
-			        .message("Task assigned successfully to department")
-			        .totalTasksCreated(totalTasks)
-			        .build();
-		}
-
-		// ================= EMPLOYEE =================
-		if (request.getAssigneeType() == AssigneeType.EMPLOYEE) {
-
-			if (request.getEmployeeId() == null)
-				throw new InvalidAssignmentException("EmployeeId is required");
-
-			Task task = buildTask(request, createdBy, slaDueAt, request.getEmployeeId(), null, request.getDepartment(),request.getAssigneeType(),1);
+			// ✅ Create ONE task only
+			Task task = Task.builder().title(request.getTitle()).description(request.getDescription())
+					.assigneeType(AssigneeType.DEPARTMENT).department(request.getDepartment())
+					.priority(request.getPriority()).slaDueAt(slaDueAt).deadlineAt(request.getDeadlineAt())
+					.createdBy(createdBy).status(TaskStatus.PENDING).active(true).build();
 
 			taskRepository.save(task);
 
-			sendNotification(request.getEmployeeId(), request, createdBy);
+			List<TaskAssignment> assignments = new ArrayList<>();
+			List<AssignedEmployeeDTO> assignedList = new ArrayList<>();
+
+			for (UserDTO user : employees) {
+
+				TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
+						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
+						.department(user.getDepartment()).status(TaskStatus.PENDING).assignedAt(OffsetDateTime.now())
+						.build();
+
+				assignments.add(assignment);
+
+				assignedList.add(AssignedEmployeeDTO.builder().taskId(task.getTaskId()).employeeId(user.getEmployeeId())
+						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
+						.department(user.getDepartment()).status(TaskStatus.PENDING).build());
+
+				sendNotification(user.getEmployeeId(), request, createdBy);
+			}
+
+			taskAssignmentRepository.saveAll(assignments);
+
 			sendAudit(task);
 
-			return mapToResponse(task);
+			return TaskResponseDTO.builder().taskId(task.getTaskId()).title(task.getTitle())
+					.description(task.getDescription()).assigneeType(AssigneeType.DEPARTMENT)
+					.department(request.getDepartment()).priority(task.getPriority()).slaDueAt(task.getSlaDueAt())
+					.deadlineAt(task.getDeadlineAt()).status(task.getStatus())
+					.message("Task assigned successfully to department").totalTasksCreated(assignedList.size())
+					.assignedEmployees(assignedList).build();
 		}
+
+		// ================= EMPLOYEE =================
+if (request.getAssigneeType() == AssigneeType.EMPLOYEE) {
+
+    if (request.getEmployeeId() == null)
+        throw new InvalidAssignmentException("EmployeeId is required");
+
+    if (request.getTeamId() != null || request.getDepartment() != null)
+        throw new InvalidAssignmentException("Do not send teamId or department for EMPLOYEE assignment");
+
+    UserDTO user = userServiceClient.getEmployeeByEmployeeId(request.getEmployeeId());
+
+    if (user == null)
+        throw new EmployeeNotFoundException("Employee not found: " + request.getEmployeeId());
+
+    // Step 1: Build & Save Task
+    Task task = buildTask(request, createdBy, slaDueAt, user, null,
+            AssigneeType.EMPLOYEE, 1);
+
+    task = taskRepository.save(task);
+
+    // Step 2: Create TaskAssignment
+    TaskAssignment assignment = TaskAssignment.builder()
+            .task(task)
+            .employeeId(user.getEmployeeId())
+            .employeeName(user.getUsername())
+            .employeeEmail(user.getEmail())
+            .department(user.getDepartment())
+            .status(TaskStatus.PENDING)
+            .assignedAt(OffsetDateTime.now())
+            .build();
+
+    taskAssignmentRepository.save(assignment);
+
+    // Step 3: Response DTO
+    AssignedEmployeeDTO assigned = AssignedEmployeeDTO.builder()
+            .taskId(task.getTaskId())
+            .employeeId(user.getEmployeeId())
+            .employeeName(user.getUsername())
+            .employeeEmail(user.getEmail())
+            .department(user.getDepartment())
+            .status(TaskStatus.PENDING)
+            .build();
+
+    // Step 4: Notification & Audit
+    sendNotification(user.getEmployeeId(), request, createdBy);
+    sendAudit(task);
+
+    return TaskResponseDTO.builder()
+    		.taskId(task.getTaskId())
+            .title(task.getTitle())
+            .description(task.getDescription())
+            .assigneeType(AssigneeType.EMPLOYEE)
+            .priority(task.getPriority())
+            .slaDueAt(slaDueAt)
+            .status(TaskStatus.PENDING)
+            .department(task.getDepartment())
+            .deadlineAt(task.getDeadlineAt())
+            .message("Task assigned successfully")
+            .totalTasksCreated(1)
+            .assignedEmployees(List.of(assigned))
+            .build();
+}
 
 		throw new InvalidAssignmentException("Invalid assignee type");
 	}
 
-	private Task buildTask(CreateTaskRequestDTO request, String createdBy, OffsetDateTime slaDueAt, String employeeId,
-			UUID teamId, String department,AssigneeType assignType,int count) {
+	private Task buildTask(CreateTaskRequestDTO request, String createdBy, OffsetDateTime slaDueAt, UserDTO user,
+			Long teamId, AssigneeType assignType, int count) {
 
-		return Task.builder().title(request.getTitle()).description(request.getDescription())
-				.assigneeType(assignType).assigneeEmployeeId(employeeId) // String now
-				.assigneeTeamId(teamId).assigneeDepartment(department).priority(request.getPriority())
-				.slaDueAt(slaDueAt).createdBy(createdBy).deadlineAt(request.getDeadlineAt()).status(TaskStatus.PENDING)
-				.totalTasksCreated(count)
-				.active(true).build();
+		return Task.builder().title(request.getTitle()).description(request.getDescription()).assigneeType(assignType)
+				.assigneeTeamId(teamId).department(user.getDepartment()).priority(request.getPriority())
+				.slaDueAt(slaDueAt).deadlineAt(request.getDeadlineAt()).createdBy(createdBy).status(TaskStatus.PENDING)
+				.totalTasksCreated(count).active(true).build();
 	}
 
 	private void sendAudit(Task task) {
@@ -242,43 +336,59 @@ public class TaskServiceImpl implements TaskService {
 	}
 
 	@Override
-	public TaskResponseDTO getTaskById(UUID taskId) {
+	public TaskResponseDTO getTaskById(Long taskId) {
 		Task task = taskRepository.findById(taskId)
 				.orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + taskId));
 		return mapToResponse(task);
 	}
 
 	@Override
-	public void deleteTaskById(UUID taskId) {
+	@Transactional
+	public void deleteTaskById(Long taskId) {
+
 		Task task = taskRepository.findById(taskId)
 				.orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + taskId));
-		task.setActive(false);
+
+		// Fetch all assignments
+		List<TaskAssignment> assignments = taskAssignmentRepository.findByTask_TaskId(taskId);
+
+		if (assignments == null || assignments.isEmpty()) {
+			throw new TaskNotFoundException("No employee assignments found for task id: " + taskId);
+		}
+
+		String title = "Task Deleted: " + task.getTitle();
+
+		// ================= SEND NOTIFICATIONS =================
+		for (TaskAssignment assignment : assignments) {
+
+			NotificationDto dto = new NotificationDto();
+			dto.setCreatedBy(task.getCreatedBy());
+			dto.setEmployeeId(assignment.getEmployeeId());
+			dto.setTitle(title);
+			dto.setMessage("Task '" + task.getTitle() + "' has been deleted.");
+
+			notificationClient.createNotificationForServices(dto);
+		}
+
+		// ================= DELETE ASSIGNMENTS =================
+		taskAssignmentRepository.deleteAll(assignments);
+
+		// ================= DELETE TASK =================
 		taskRepository.delete(task);
 
 		// ================= AUDIT =================
 		try {
-
 			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(getCurrentEmployeeId())
-					.role(getCurrentUserRole()).action("DELETE_TASK").message("Task deleted").module("TASK")
-					.entity("Task").entityId(taskId.toString()).serviceName("task-service").details("{}").build());
-
+					.role(getCurrentUserRole()).action("DELETE_TASK").message("Task deleted successfully")
+					.module("TASK").entity("Task").entityId(taskId.toString()).serviceName("task-service")
+					.details("{\"title\":\"" + task.getTitle() + "\"}").build());
 		} catch (Exception ex) {
-			System.out.println("Audit failed (DELETE_TASK): " + ex.getMessage());
+			log.warn("Audit failed (DELETE_TASK): {}", ex.getMessage());
 		}
-
-		String title = "Task Deleted " + task.getTitle();
-
-		NotificationDto dto = new NotificationDto();
-		dto.setCreatedBy(task.getCreatedBy());
-		dto.setEmployeeId(task.getAssigneeEmployeeId());
-		dto.setMessage(task.getDescription());
-		dto.setTitle(title);
-
-		notificationClient.createNotificationForServices(dto);
 	}
 
 	@Override
-	public void deleteSelfTaskById(UUID taskId) {
+	public void deleteSelfTaskById(Long taskId) {
 		SelfTask task = selfTaskRepository.findById(taskId)
 				.orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + taskId));
 		task.setActive(false);
@@ -308,189 +418,297 @@ public class TaskServiceImpl implements TaskService {
 	}
 
 	@Override
-	public TaskResponseDTO updateTask(UUID taskId, UpdateTaskRequestDTO request, String createdBy) {
+	@Transactional
+	public TaskResponseDTO updateTask(Long taskId, UpdateTaskRequestDTO request, String createdBy) {
 
 		Task task = taskRepository.findById(taskId)
 				.orElseThrow(() -> new TaskNotFoundException("Task not found with id: " + taskId));
 
-		if (request.getAssigneeType() == AssigneeType.TEAM) {
-			if (request.getTeamId() == null)
-				throw new InvalidAssignmentException("TeamId is required for TEAM assignment");
+		OffsetDateTime slaDueAt = task.getSlaDueAt();
 
-			teamRepository.findById(request.getTeamId())
-					.orElseThrow(() -> new TeamNotFoundException("Team not found with id: " + request.getTeamId()));
-
-			task.setAssigneeTeamId(request.getTeamId());
-			task.setAssigneeEmployeeId(null);
-			task.setAssigneeDepartment(null);
-		}
-
-		if (request.getAssigneeType() == AssigneeType.DEPARTMENT) {
-			if (request.getDepartment() == null)
-				throw new DepartmentRequiredException("DepartmentId is required for DEPARTMENT assignment");
-
-			task.setAssigneeDepartment(request.getDepartment());
-			task.setAssigneeEmployeeId(null);
-			task.setAssigneeTeamId(null);
-		}
-
-		// ---- Update basic fields ----
+		// ================= BASIC FIELD UPDATE =================
 		task.setTitle(request.getTitle());
 		task.setDescription(request.getDescription());
-		task.setAssigneeType(request.getAssigneeType());
 		task.setDeadlineAt(request.getDeadlineAt());
 		task.setStatus(request.getStatus());
 
-		// ---- Priority & SLA recalculation ----
 		if (request.getPriority() != null && request.getPriority() != task.getPriority()) {
 
 			task.setPriority(request.getPriority());
-			task.setSlaDueAt(OffsetDateTime.now().plus(request.getPriority().getSlaDuration()));
+			slaDueAt = OffsetDateTime.now().plus(request.getPriority().getSlaDuration());
+			task.setSlaDueAt(slaDueAt);
+		}
+
+		// ================= CHECK IF ASSIGNEE TYPE CHANGED =================
+		boolean assigneeChanged = request.getAssigneeType() != null
+				&& request.getAssigneeType() != task.getAssigneeType();
+
+		if (assigneeChanged) {
+
+			// Delete old assignments
+			List<TaskAssignment> oldAssignments = taskAssignmentRepository.findByTask_TaskId(taskId);
+
+			taskAssignmentRepository.deleteAll(oldAssignments);
+
+			task.setAssigneeType(request.getAssigneeType());
+			task.setAssigneeTeamId(null);
+			task.setDepartment(null);
+
+			List<TaskAssignment> newAssignments = new ArrayList<>();
+
+			// ================= EMPLOYEE =================
+			if (request.getAssigneeType() == AssigneeType.EMPLOYEE) {
+
+				if (request.getEmployeeId() == null)
+					throw new InvalidAssignmentException("EmployeeId required");
+
+				UserDTO user = userServiceClient.getEmployeeByEmployeeId(request.getEmployeeId());
+
+				if (user == null)
+					throw new EmployeeNotFoundException("Employee not found: " + request.getEmployeeId());
+
+				TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
+						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
+						.department(user.getDepartment()).status(TaskStatus.PENDING).assignedAt(OffsetDateTime.now())
+						.build();
+
+				newAssignments.add(assignment);
+				
+				
+
+			}
+
+			// ================= TEAM =================
+			if (request.getAssigneeType() == AssigneeType.TEAM) {
+
+				if (request.getTeamId() == null)
+					throw new InvalidAssignmentException("TeamId required");
+
+				Team team = teamRepository.findById(request.getTeamId())
+						.orElseThrow(() -> new TeamNotFoundException("Team not found"));
+
+				task.setAssigneeTeamId(request.getTeamId());
+
+				for (String employeeId : team.getEmployeeIds()) {
+
+					UserDTO user = userServiceClient.getEmployeeByEmployeeId(employeeId);
+
+					TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
+							.employeeName(user.getUsername()).employeeEmail(user.getEmail())
+							.department(user.getDepartment()).status(TaskStatus.PENDING)
+							.assignedAt(OffsetDateTime.now()).build();
+
+					newAssignments.add(assignment);
+				}
+			}
+
+			// ================= DEPARTMENT =================
+			if (request.getAssigneeType() == AssigneeType.DEPARTMENT) {
+
+				if (request.getDepartment() == null)
+					throw new DepartmentRequiredException("Department required");
+
+				task.setDepartment(request.getDepartment());
+
+				List<UserDTO> employees = userServiceClient.getEmployeesByDepartment(request.getDepartment());
+
+				for (UserDTO user : employees) {
+
+					TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
+							.employeeName(user.getUsername()).employeeEmail(user.getEmail())
+							.department(user.getDepartment()).status(TaskStatus.PENDING)
+							.assignedAt(OffsetDateTime.now()).build();
+
+					newAssignments.add(assignment);
+				}
+			}
+
+			taskAssignmentRepository.saveAll(newAssignments);
 		}
 
 		taskRepository.save(task);
 
-		String title = "Task Updated " + request.getTitle();
+		// ================= SEND NOTIFICATION TO ALL ASSIGNED =================
+		List<TaskAssignment> assignments = taskAssignmentRepository.findByTask_TaskId(taskId);
 
-		NotificationDto dto = new NotificationDto();
-		dto.setCreatedBy(createdBy);
-		dto.setEmployeeId(request.getEmployeeId());
-		dto.setMessage(request.getDescription());
-		dto.setTitle(title);
-		notificationClient.createNotificationForServices(dto);
+		for (TaskAssignment assignment : assignments) {
+
+			NotificationDto dto = new NotificationDto();
+			dto.setCreatedBy(createdBy);
+			dto.setEmployeeId(assignment.getEmployeeId());
+			dto.setTitle("Task Updated: " + task.getTitle());
+			dto.setMessage(task.getDescription());
+
+			notificationClient.createNotificationForServices(dto);
+		}
 
 		// ================= AUDIT =================
 		try {
-
 			auditFeignClient.logAudit(AuditRequest.builder().level("UPDATE").user(getCurrentEmployeeId())
-					.role(getCurrentUserRole()).action("UPDATE_TASK").message("Task updated").module("TASK")
-					.entity("Task").entityId(taskId.toString()).serviceName("task-service")
+					.role(getCurrentUserRole()).action("UPDATE_TASK").message("Task updated successfully")
+					.module("TASK").entity("Task").entityId(taskId.toString()).serviceName("task-service")
 					.details("{\"title\":\"" + task.getTitle() + "\"}").build());
-
 		} catch (Exception ex) {
-			System.out.println("Audit failed (UPDATE_TASK): " + ex.getMessage());
+			log.warn("Audit failed (UPDATE_TASK): {}", ex.getMessage());
 		}
 
 		return mapToResponse(task);
 	}
 
 	private TaskResponseDTO mapToResponse(Task task) {
-		return TaskResponseDTO.builder().taskId(task.getTaskId()).title(task.getTitle())
-				.description(task.getDescription()).assigneeType(task.getAssigneeType())
-				.employeeId(task.getAssigneeEmployeeId()).teamId(task.getAssigneeTeamId())
-				.department(task.getAssigneeDepartment()).priority(task.getPriority()).slaDueAt(task.getSlaDueAt())
-				.deadlineAt(task.getDeadlineAt()).status(task.getStatus()).totalTasksCreated(task.getTotalTasksCreated())
-				.build();
-	}
 
+	    List<TaskAssignment> assignments =
+	            taskAssignmentRepository.findByTask_TaskId(task.getTaskId());
+
+	    List<AssignedEmployeeDTO> assignedEmployees =
+	            assignments.stream()
+	                    .map(a -> AssignedEmployeeDTO.builder()
+	                            .taskId(task.getTaskId())
+	                            .employeeId(a.getEmployeeId())
+	                            .employeeName(a.getEmployeeName())
+	                            .employeeEmail(a.getEmployeeEmail())
+	                            .department(a.getDepartment())
+	                            .status(a.getStatus())
+	                            .build())
+	                    .toList();
+
+	    return TaskResponseDTO.builder()
+	            .taskId(task.getTaskId())
+	            .title(task.getTitle())
+	            .description(task.getDescription())
+	            .assigneeType(task.getAssigneeType())
+	            .teamId(task.getAssigneeTeamId())
+	            .department(task.getDepartment())
+	            .priority(task.getPriority())
+	            .slaDueAt(task.getSlaDueAt())
+	            .deadlineAt(task.getDeadlineAt())
+	            .status(task.getStatus())
+	            .message("Task fetched successfully")
+	            .totalTasksCreated(assignedEmployees.size())
+	            .assignedEmployees(assignedEmployees)
+	            .build();
+	}
 	private TaskResponseDTO mapToSelfResponse(SelfTask task) {
 		return TaskResponseDTO.builder().taskId(task.getTaskId()).title(task.getTitle())
 				.description(task.getDescription()).build();
 	}
 
+
 	@Override
 	public List<TaskResponseDTO> getAllTasks(String employeeId) {
-		List<Task> tasks = taskRepository.findByAssigneeEmployeeId(employeeId);
 
-		System.out.println("Tasks found: " + tasks.size());
+	    List<TaskAssignment> assignments =
+	            taskAssignmentRepository.findByEmployeeId(employeeId);
 
-		return tasks.stream().map(this::mapToResponse).toList().reversed();
+	    List<Task> tasks = assignments.stream()
+	            .map(TaskAssignment::getTask)
+	            .distinct()
+	            .toList();
+
+	    return tasks.stream()
+	            .map(this::mapToResponse)
+	            .toList()
+	            .reversed();
 	}
+	
+	@Override
+public List<TaskPerformanceDTO> getPerformance() {
+
+    List<TaskAssignment> assignments = taskAssignmentRepository.findAll();
+    List<TaskReview> reviews = taskReviewRepository.findAll();
+
+    Map<String, List<TaskAssignment>> assignmentMap = new HashMap<>();
+
+    // ---- Group assignments by employee ----
+    for (TaskAssignment assignment : assignments) {
+
+        String empId = assignment.getEmployeeId();
+        if (empId == null)
+            continue;
+
+        if (!assignmentMap.containsKey(empId)) {
+            assignmentMap.put(empId, new ArrayList<>());
+        }
+
+        assignmentMap.get(empId).add(assignment);
+    }
+
+    List<TaskPerformanceDTO> result = new ArrayList<>();
+
+    // ---- For each employee ----
+    for (String employeeId : assignmentMap.keySet()) {
+
+        List<TaskAssignment> employeeAssignments =
+                assignmentMap.get(employeeId);
+
+        int total = employeeAssignments.size();
+        int completed = 0;
+
+        for (TaskAssignment assignment : employeeAssignments) {
+            if (assignment.getStatus() == TaskStatus.COMPLETED) {
+                completed++;
+            }
+        }
+
+        double kpi = (total == 0) ? 0 :
+                (completed * 100.0) / total;
+
+        // ⭐ Average Rating Calculation
+        int ratingSum = 0;
+        int ratingCount = 0;
+
+        for (TaskReview review : reviews) {
+
+            if (review.getEmployeeId() != null &&
+                    review.getEmployeeId().equals(employeeId) &&
+                    review.getRating() != null) {
+
+                RatingValue rating = review.getRating();
+
+                int numericValue = 0;
+
+                switch (rating) {
+                    case ONE:
+                        numericValue = 1;
+                        break;
+                    case TWO:
+                        numericValue = 2;
+                        break;
+                    case THREE:
+                        numericValue = 3;
+                        break;
+                    case FOUR:
+                        numericValue = 4;
+                        break;
+                    case FIVE:
+                        numericValue = 5;
+                        break;
+                }
+
+                ratingSum += numericValue;
+                ratingCount++;
+            }
+        }
+
+        double avgRating =
+                (ratingCount == 0) ? 0 :
+                        (double) ratingSum / ratingCount;
+
+        TaskPerformanceDTO dto = new TaskPerformanceDTO();
+        dto.setEmployeeId(employeeId);
+        dto.setCompletedTasks(completed);
+        dto.setTotalTasks(total);
+        dto.setKpiPercentage(kpi);
+        dto.setAvgRating(avgRating);
+
+        result.add(dto);
+    }
+
+    return result;
+}
 
 	@Override
-	public List<TaskPerformanceDTO> getPerformance() {
-
-		List<Task> tasks = taskRepository.findAll();
-		List<TaskReview> reviews = taskReviewRepository.findAll();
-
-		Map<String, List<Task>> taskMap = new HashMap<>();
-
-		// ---- Group tasks by employee manually ----
-		for (Task task : tasks) {
-
-			String empId = task.getAssigneeEmployeeId();
-			if (empId == null)
-				continue;
-
-			if (!taskMap.containsKey(empId)) {
-				taskMap.put(empId, new ArrayList<>());
-			}
-
-			taskMap.get(empId).add(task);
-		}
-
-		List<TaskPerformanceDTO> result = new ArrayList<>();
-
-		// ---- For each employee ----
-		for (String employeeId : taskMap.keySet()) {
-
-			List<Task> employeeTasks = taskMap.get(employeeId);
-
-			int total = employeeTasks.size();
-			int completed = 0;
-
-			for (Task task : employeeTasks) {
-				if (task.getStatus() == TaskStatus.COMPLETED) {
-					completed++;
-				}
-			}
-
-			double kpi = (total == 0) ? 0 : (completed * 100.0) / total;
-
-			// ⭐ Average Rating Calculation (Manual)
-			int ratingSum = 0;
-			int ratingCount = 0;
-
-			for (TaskReview review : reviews) {
-
-				if (review.getEmployeeId() != null && review.getEmployeeId().equals(employeeId)
-						&& review.getRating() != null) {
-
-					RatingValue rating = review.getRating();
-
-					int numericValue = 0;
-
-					// Convert ENUM to number manually
-					switch (rating) {
-					case ONE:
-						numericValue = 1;
-						break;
-					case TWO:
-						numericValue = 2;
-						break;
-					case THREE:
-						numericValue = 3;
-						break;
-					case FOUR:
-						numericValue = 4;
-						break;
-					case FIVE:
-						numericValue = 5;
-						break;
-					}
-
-					ratingSum += numericValue;
-					ratingCount++;
-				}
-			}
-
-			double avgRating = (ratingCount == 0) ? 0 : (double) ratingSum / ratingCount;
-
-			TaskPerformanceDTO dto = new TaskPerformanceDTO();
-			dto.setEmployeeId(employeeId);
-			dto.setCompletedTasks(completed);
-			dto.setTotalTasks(total);
-			dto.setKpiPercentage(kpi);
-			dto.setAvgRating(avgRating);
-
-			result.add(dto);
-		}
-
-		return result;
-	}
-
-	@Override
-	public TaskReviewResponseDTO addOrUpdateReview(UUID taskId, String reviewerEmployeeId,
+	public TaskReviewResponseDTO addOrUpdateReview(Long taskId, String reviewerEmployeeId,
 			AddTaskReviewRequestDTO request) {
 
 		TaskReview review = taskReviewRepository

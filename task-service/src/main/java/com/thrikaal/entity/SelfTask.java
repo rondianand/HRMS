@@ -16,7 +16,7 @@ public class SelfTask extends AuditableEntity {
 	@Id
 	@GeneratedValue
 	@Column(name = "task_id", nullable = false, updatable = false)
-	private UUID taskId;
+	private Long taskId;
 
 	@Column(name = "title", nullable = false, length = 160)
 	private String title;

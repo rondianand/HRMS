@@ -270,4 +270,33 @@ public class DocumentServiceImpl implements DocumentService {
 		return new DocumentResponseDTO(doc.getId(), doc.getEmployeeId(), doc.getFileName(), doc.getFileType(),
 				doc.getDocumentType(), doc.getUploadedAt());
 	}
+
+	@Override
+	public String verifyDocument(Long documentId, String employeeId) {
+		Document document=documentRepository.findByIdAndEmployeeId(documentId, employeeId).orElseThrow(()->{
+			log.warn("Verify failed | Document not found | documentId={}, employeeId={}", documentId, employeeId);
+			return new DocumentNotFoundException("Document not found");
+		});
+		document.setVerified(true);
+		
+		String type = document.getDocumentType().name();
+		String createdBy = document.getCreatedBy();
+		
+		documentRepository.save(document);
+		
+
+		log.info("Document Verified successfully | documentId={}, employeeId={}", documentId, employeeId);
+
+		String message = "Document Verified successfully for " + employeeId;
+		String title = "Document Verified: " + type;
+
+		NotificationDto dto = new NotificationDto();
+		dto.setCreatedBy(createdBy);
+		dto.setEmployeeId(employeeId);
+		dto.setMessage(message);
+		dto.setTitle(title);
+		notificationClient.createNotificationForServices(dto);
+		return "Document Verified Successfully";
+	}
+	
 }

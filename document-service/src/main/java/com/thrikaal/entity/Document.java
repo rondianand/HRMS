@@ -41,4 +41,7 @@ public class Document {
 	private String createdBy;
 
 	private LocalDateTime uploadedAt;
+	
+    @Column(nullable = false)
+	private boolean isVerified=false;
 }

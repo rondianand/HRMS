@@ -133,6 +133,20 @@ public class DocumentController {
 		return ResponseEntity.ok(docs);
 	}
 
+	
+	@GetMapping("/verify/{employeeId}/{documentId}")
+	public ResponseEntity<String> verifyDocument(@PathVariable String employeeId, @PathVariable Long documentId,
+			@AuthenticationPrincipal CurrentUser user) {
+
+		log.warn("Verify API called | employeeId={}, documentId={}", user.getEmployeeId(), documentId);
+
+		String status=documentService.verifyDocument(documentId, employeeId);
+
+		log.info("Document Verified | documentId={}", documentId);
+
+		return ResponseEntity.ok(status);
+	}
+	
 	private void validateAuth(CurrentUser user) {
 		if (user == null || user.getEmployeeId() == null) {
 			log.error("Unauthorized access attempt");

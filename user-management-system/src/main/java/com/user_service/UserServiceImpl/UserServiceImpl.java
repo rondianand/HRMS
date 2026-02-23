@@ -548,10 +548,36 @@ public class UserServiceImpl implements UserService {
 		return r.startsWith("ROLE_") ? r.substring(5) : r;
 	}
 
-	private UserResponseDTO toUserResponse(User user) {
-		return UserResponseDTO.builder().employeeId(user.getEmployeeId()).email(user.getEmail())
-				.firstName(user.getFirstName()).lastName(user.getLastName()).username(user.getUsername())
-				.userType(user.getUserType()).designation(user.getDesignation()).department(user.getDepartment())
-				.build();
+    private UserResponseDTO toUserResponse(User user) {
+        return UserResponseDTO.builder()
+                .employeeId(user.getEmployeeId())
+                .email(user.getEmail())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .username(user.getUsername())
+                .userType(user.getUserType())
+                .designation(user.getDesignation())
+                .department(user.getDepartment())
+                .build();
+    }
+    
+    @Override
+    public List<UserResponseDTO> getEmployeesByDepartment(String department) {
+
+        List<User> users = userRepository
+                .findByDepartmentAndActiveTrue(department);
+
+        return users.stream()
+                .map(this::toUserResponse)
+                .toList();
+    }
+
+	@Override
+@Transactional(readOnly = true)
+	public UserResponseDTO getEmployeeByDepartment(String employeeId) {
+		User user = userRepository.findByEmployeeId(employeeId)
+				.orElseThrow(() -> new RuntimeException("User not found"));
+		
+		return toUserResponse(user);
 	}
 }

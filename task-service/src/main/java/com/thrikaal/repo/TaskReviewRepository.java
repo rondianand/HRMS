@@ -6,9 +6,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.thrikaal.entity.TaskReview;
 
-public interface TaskReviewRepository extends JpaRepository<TaskReview, UUID> {
+public interface TaskReviewRepository extends JpaRepository<TaskReview, Long> {
 
-	Optional<TaskReview> findByTaskIdAndEmployeeIdAndReviewedBy(UUID taskId, String employeeId, String reviewedBy);
+	Optional<TaskReview> findByTaskIdAndEmployeeIdAndReviewedBy(Long taskId, String employeeId, String reviewedBy);
 
 	List<TaskReview> findByTaskId(UUID taskId);
 

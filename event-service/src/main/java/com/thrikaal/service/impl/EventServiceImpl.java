@@ -147,10 +147,8 @@ public class EventServiceImpl implements EventService {
 		eventRepository.delete(event);
 
 		log.info("Event [{}] deleted successfully", eventId);
-
-		// ================= AUDIT =================
-		try {
-
+		 // ================= AUDIT =================
+	        try {
 			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(getCurrentEmployeeId())
 					.role(getCurrentUserRole()).action("DELETE_EVENT").message("Event deleted successfully")
 					.module("EVENT").entity("Event").entityId(String.valueOf(eventId)).serviceName("event-service")
@@ -241,6 +239,7 @@ public class EventServiceImpl implements EventService {
 		dto.setEndTime(event.getEndTime());
 		dto.setPriority(event.getPriority());
 		dto.setCategory(event.getCategory());
+		dto.setMeetingLink(event.getMeetingLink());
 
 		return dto;
 	}

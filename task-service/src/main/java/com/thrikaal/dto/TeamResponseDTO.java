@@ -10,7 +10,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @Builder
 public class TeamResponseDTO {
-	private UUID teamId;
+	private Long teamId;
 	private String name;
 	private Set<String> employeeIds;
 }

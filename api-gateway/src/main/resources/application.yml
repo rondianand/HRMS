@@ -94,11 +94,17 @@ spring:
           predicates:
             - Path=/api/tasks/**,/api/teams/**
 
-        # ✅ PERFORMANCE SERVICE (NEW)
+        # PERFORMANCE SERVICE (NEW)
         - id: performance-service
           uri: lb://performance-service
           predicates:
             - Path=/api/performance/**
+
+        # PROJECT SERVICE (NEW)
+        - id: project-service
+          uri: lb://project-management-system
+          predicates:
+          - Path=/api/projects/**
 
       # Optional: Gateway Timeouts (recommended)
       httpclient:

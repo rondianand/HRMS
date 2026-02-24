@@ -15,7 +15,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  */
 @Configuration
 @RequiredArgsConstructor
-public class SecurityCon {
+public class SecurityConfig {
 
 	/** Custom filter that authenticates requests using HTTP headers */
 	private final HeaderAuthFilter headerAuthFilter;

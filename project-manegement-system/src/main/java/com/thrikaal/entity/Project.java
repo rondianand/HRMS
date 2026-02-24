@@ -14,7 +14,6 @@ import java.util.List;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
 public class Project {
 
     @Id
@@ -52,7 +51,7 @@ public class Project {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    private Boolean isActive = true;
+    private Boolean isActive;
 
     @OneToMany(
             mappedBy = "project",

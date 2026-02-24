@@ -99,10 +99,10 @@ public class TaskController {
 	@PutMapping("/status/{taskId}")
 	public ResponseEntity<String> updateStatus(
 	        @PathVariable Long taskId,
-	        @RequestParam TaskStatus status,
+	        @RequestBody UpdateStatusRequest request,
 	        @AuthenticationPrincipal CurrentUser user) {
 
-	    taskService.updateTaskStatus(taskId, user.getEmployeeId(), status);
+	    taskService.updateTaskStatus(taskId, user.getEmployeeId(), request.getStatus());
 
 	    return ResponseEntity.ok("Status updated successfully");
 	}

@@ -122,7 +122,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 	private boolean isAuthorized(String path, List<String> roles) {
 
 		// ADMIN or HR can register users
-		if (path.equals("/api/users/register")|| path.equals("/api/users/by-department") || path.equals("/api/users/by-employee")) {
+		if (path.equals("/api/users/register") || path.equals("/api/users/by-department")
+				|| path.equals("/api/users/by-employee")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
@@ -150,6 +151,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/tickets/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
+		
+		//NOTIFICATIONS PATH MATCHING
 
 		if (path.startsWith("/api/notifications/getMyNotifications") || path.startsWith("/api/notifications/service")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
@@ -158,6 +161,47 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/notifications/create") || path.startsWith("/api/notifications/users")
 				|| path.startsWith("/api/notifications/update") || path.startsWith("/api/notifications/delete")
 				|| path.startsWith("/api/notifications/getAll") || path.startsWith("/api/notifications/get")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
+		}
+		
+		//TASKS PATH MATCHING
+
+		if (path.startsWith("/api/tasks/selftasks")
+				|| path.startsWith("/api/tasks/self") || path.startsWith("/api/tasks/reviews")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
+		}
+
+		if (path.startsWith("/api/tasks/update/") || path.startsWith("/api/tasks/getAll/")
+				|| path.startsWith("/api/tasks/delete/") || path.startsWith("/api/tasks/allReviews/")
+				|| path.startsWith("/api/tasks/task/")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
+
+		if (path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
+				|| path.startsWith("/api/tasks/summary") || path.startsWith("/api/performance/department-wise")
+				|| path.startsWith("/api/performance/employees") || path.startsWith("/api/performance/dashboard")
+				|| path.startsWith("/api/tasks/review") || path.startsWith("/api/tasks/create")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
+		}
+
+		if (path.startsWith("/api/tasks/status")|| path.startsWith("/api/tasks/mytasks") ) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
+		}
+		
+		//DOCUMENTS PATH MATCHING
+
+		if (path.startsWith("/api/documents/download") || path.startsWith("/api/documents/my")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
+		}
+
+		if (path.startsWith("/api/documents/upload") || path.startsWith("/api/documents/")
+				|| path.startsWith("/api/documents/status/")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
+
+		//EVENTS PATH MATCHING
+		
+		if (path.startsWith("/api/events/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
@@ -168,30 +212,11 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/events/create") || path.startsWith("/api/events/getAll")
 				|| path.startsWith("/api/events/update") || path.startsWith("/api/events/getEvent")
 				|| path.startsWith("/api/events/deleteEvent")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")||r.equalsIgnoreCase("SUPER_ADMIN"));
-		}
-
-		if (path.startsWith("/api/tasks/mytasks") || path.startsWith("/api/tasks/selftasks")
-				|| path.startsWith("/api/tasks/self") || path.startsWith("/api/tasks/reviews")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
-		}
-
-		if (path.startsWith("/api/tasks/create") || path.startsWith("/api/tasks/update/") || path.startsWith("/api/tasks/getAll/")
-				|| path.startsWith("/api/tasks/delete/")
-				|| path.startsWith("/api/tasks/allReviews/") || path.startsWith("/api/tasks/task/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
-		}
-
-		if( path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
-				|| path.startsWith("/api/tasks/summary") || path.startsWith("/api/performance/department-wise")
-				|| path.startsWith("/api/performance/employees") || path.startsWith("/api/performance/dashboard")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")||r.equalsIgnoreCase("SUPER_ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 		
-		if (path.startsWith("/api/tasks/status")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE")||r.equalsIgnoreCase("ADMIN"));
-		}
-		
+		//TEAMS Path matching
+
 		if (path.startsWith("/api/teams/myteams")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
@@ -202,47 +227,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
-		if (path.startsWith("/api/documents/download") || path.startsWith("/api/documents/my")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
-		}
-
-		if (path.startsWith("/api/documents/upload") || path.startsWith("/api/documents/")
-				|| path.startsWith("/api/documents/status/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
-		}
-
-		if (path.startsWith("/api/events/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
-		}
-
-		if (path.startsWith("/api/tasks/mytasks") || path.startsWith("/api/tasks/selftasks")
-				|| path.startsWith("/api/tasks/self") || path.startsWith("/api/tasks/reviews")|| path.startsWith("/api/tasks/self/delete")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
-		}
-
-		if (path.startsWith("/api/tasks/") || path.startsWith("/api/tasks/tasks/")
-				|| path.startsWith("/api/tasks/allReviews/") || path.startsWith("/api/tasks/task/")
-				|| path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
-				|| path.startsWith("/api/tasks/summary")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
-		}
-
-		if (path.startsWith("/api/teams/myteams")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
-		}
-
-		if (path.startsWith("/api/teams/create")|| path.startsWith("/api/teams/update")|| path.startsWith("/api/teams/delete")|| path.startsWith("/api/teams/getTeams")|| path.startsWith("/api/teams/get/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
-		}
-
-		if (path.startsWith("/api/documents/download") || path.startsWith("/api/documents/my")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
-		}
-
-		if (path.startsWith("/api/documents/upload") || path.startsWith("/api/documents/")
-				|| path.startsWith("/api/documents/status/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
-		}
 		return true;
 	}
 }

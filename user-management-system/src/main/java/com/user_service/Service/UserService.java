@@ -44,4 +44,10 @@ public interface UserService {
 	List<UserResponseDTO> getEmployeesByDepartment(String department);
 
 	UserResponseDTO getEmployeeByDepartment(String employeeId);
+
+	/**
+	 * To get all the project managers to display to assign projects by super admin
+	 * by chandrabose
+	 */
+	List<ProjectManagerResponseDTO> getAllProjectManagers();
 }

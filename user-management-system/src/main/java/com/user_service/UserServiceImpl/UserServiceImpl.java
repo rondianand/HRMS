@@ -66,8 +66,14 @@ public class UserServiceImpl implements UserService {
 
 		/** Role-based creation rules */
 		if ("ADMIN".equalsIgnoreCase(creatorRole)) {
-			if (!List.of("HR", "EMPLOYEE", "MANAGER").contains(targetRole)) {
-				throw new AuthenticationServiceException("ADMIN can create only HR or MANAGER");
+			if (!List.of("EMPLOYEE").contains(targetRole)) {
+				throw new AuthenticationServiceException("ADMIN can create only EMPLOYEE");
+			}
+		} else if ("SUPER_ADMIN".equalsIgnoreCase(creatorRole)) {
+			if (!List.of("ADMIN", "HR", "OPERATIONAL_MANAGER", "PROJECT_MANAGER", "SECURITY_ADMIN")
+					.contains(targetRole)) {
+				throw new AuthenticationServiceException(
+						"SUPER_ADMIN can create only ADMIN, HR, OPERATIONAL_MANAGER, SECURITY_ADMIN");
 			}
 		} else {
 			throw new AuthenticationServiceException("Permission denied");
@@ -548,36 +554,44 @@ public class UserServiceImpl implements UserService {
 		return r.startsWith("ROLE_") ? r.substring(5) : r;
 	}
 
-    private UserResponseDTO toUserResponse(User user) {
-        return UserResponseDTO.builder()
-                .employeeId(user.getEmployeeId())
-                .email(user.getEmail())
-                .firstName(user.getFirstName())
-                .lastName(user.getLastName())
-                .username(user.getUsername())
-                .userType(user.getUserType())
-                .designation(user.getDesignation())
-                .department(user.getDepartment())
-                .build();
-    }
-    
-    @Override
-    public List<UserResponseDTO> getEmployeesByDepartment(String department) {
-
-        List<User> users = userRepository
-                .findByDepartmentAndActiveTrue(department);
-
-        return users.stream()
-                .map(this::toUserResponse)
-                .toList();
-    }
+	private UserResponseDTO toUserResponse(User user) {
+		return UserResponseDTO.builder().employeeId(user.getEmployeeId()).email(user.getEmail())
+				.firstName(user.getFirstName()).lastName(user.getLastName()).username(user.getUsername())
+				.userType(user.getUserType()).designation(user.getDesignation()).department(user.getDepartment())
+				.build();
+	}
 
 	@Override
-@Transactional(readOnly = true)
+	public List<UserResponseDTO> getEmployeesByDepartment(String department) {
+
+		List<User> users = userRepository.findByDepartmentAndActiveTrue(department);
+
+		return users.stream().map(this::toUserResponse).toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public UserResponseDTO getEmployeeByDepartment(String employeeId) {
 		User user = userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new RuntimeException("User not found"));
-		
+
 		return toUserResponse(user);
+	}
+
+	/**
+	 * To get all the project managers to display to assign projects by super admin
+	 * by chandrabose
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public List<ProjectManagerResponseDTO> getAllProjectManagers() {
+
+		List<User> pmUsers = userRepository.findActiveUsersByRoleName("PROJECT_MANAGER");
+
+		return pmUsers.stream()
+				.map(user -> ProjectManagerResponseDTO.builder().id(user.getId()).employeeId(user.getEmployeeId())
+						.firstName(user.getFirstName()).lastName(user.getLastName()).email(user.getEmail())
+						.department(user.getDepartment()).designation(user.getDesignation()).build())
+				.toList();
 	}
 }

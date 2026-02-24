@@ -58,38 +58,17 @@ spring:
           predicates:
             - Path=/tickets/**
 
-<<<<<<< HEAD
-        # ✅ Your routes
-=======
->>>>>>> main
+        # EMPLOYEE HUB
         - id: employee-hub
           uri: lb://employee-hub
           predicates:
             - Path=/api/admin-hub/**
 
+        #AUDIT SERVICE
         - id: audit-service
           uri: lb://audit-service
           predicates:
             - Path=/api/audit-log/**
-<<<<<<< HEAD
-
-        # ✅ Vijay's routes
-        - id: notification-service
-          uri: lb://notification-service
-          predicates:
-            - Path=/api/notifications/**
-
-        - id: document-service
-          uri: lb://document-service
-          predicates:
-            - Path=/api/documents/**
-
-        - id: event-service
-          uri: lb://event-service
-          predicates:
-            - Path=/api/events/**
-=======
->>>>>>> main
 
         # NOTIFICATION SERVICE
         - id: notification-service

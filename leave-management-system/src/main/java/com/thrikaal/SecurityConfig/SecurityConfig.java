@@ -28,7 +28,7 @@ public class SecurityConfig {
 	 * @throws Exception in case of configuration errors
 	 */
 	@Bean
-	private SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
 		http.csrf(csrf -> csrf.disable())
 				.authorizeHttpRequests(

@@ -14,7 +14,7 @@ public class SecurityConfig {
 	private final HeaderAuthFilter headerAuthFilter;
 
 	@Bean
-	private SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
 		http.csrf(csrf -> csrf.disable())
 				.authorizeHttpRequests(

@@ -45,8 +45,8 @@ public class Project {
 	@Column(length = 10)
 	private String currency;
 
-	private Long createdBy;
-	private Long projectManagerId;
+	private String createdBy;
+	private String projectManagerId;
 
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;

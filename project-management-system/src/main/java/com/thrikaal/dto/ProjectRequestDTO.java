@@ -12,23 +12,23 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ProjectRequestDTO {
-    
+
 	private String projectCode;
-    private String name;
-    private String description;
+	private String name;
+	private String description;
 
-    private Long clientId;
-    private String status;
+	private Long clientId;
+	private String status;
 
-    private String priority;
-    private LocalDate startDate;
-    private LocalDate endDate;
+	private String priority;
+	private LocalDate startDate;
+	private LocalDate endDate;
 
-    private Double budget;
-    private String currency;
+	private Double budget;
+	private String currency;
 
-    private Long createdBy;
-    private Long projectManagerId;
+	private String createdBy;
+	private String projectManagerId;
 
-    private List<ProjectDocumentDTO> documents = new ArrayList<>();
+	private List<ProjectDocumentDTO> documents = new ArrayList<>();
 }

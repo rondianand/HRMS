@@ -229,10 +229,16 @@ public class JwtAuthenticationFilter implements WebFilter {
 		
 		//Project-service Path Matching
 
-		if (path.startsWith("/api/projects/myProjects")) {
+		if (path.startsWith("/api/projects/myProjects") || path.startsWith("/api/reviews/getMy-reviews")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
+		
+		if (path.startsWith("/api/reviews/create")|| path.startsWith("/api/reviews/getAll-reviews")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		return true;
+		
+		
 	}
 }

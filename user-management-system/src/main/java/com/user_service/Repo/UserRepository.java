@@ -23,24 +23,42 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	@Query("select u.employeeId from User u where u.active = true")
 	List<String> findActiveEmployeeIds();
-	List<User> findByActiveTrue(); 	
+
+	List<User> findByActiveTrue();
+
 	List<User> findByEmployeeIdIn(List<String> employeeIds);
+
 	List<User> findByDepartmentIn(List<String> departments);
+
 	Optional<User> findByEmployeeIdAndActiveTrue(String employeeId);
-	
+
 	@Query("select distinct u.department from User u where u.department is not null")
-    List<String> findDistinctDepartments();
-	
+	List<String> findDistinctDepartments();
+
 	@Query("""
-	        SELECT new com.user_service.DTO.DepartmentEmployeeCountDTO(
-	            u.department,
-	            COUNT(u)
-	        )
-	        FROM User u
-	        WHERE u.active = true
-	        GROUP BY u.department
-	    """)
+			    SELECT new com.user_service.DTO.DepartmentEmployeeCountDTO(
+			        u.department,
+			        COUNT(u)
+			    )
+			    FROM User u
+			    WHERE u.active = true
+			    GROUP BY u.department
+			""")
 	List<DepartmentEmployeeCountDTO> getDepartmentWiseEmployeeCount();
+
 	Optional<User> findByRole_NameIgnoreCase(String normalized);
+
 	List<User> findByDepartmentAndActiveTrue(String department);
+
+	/**
+	 * To get all the project managers to display to assign projects by super admin
+	 * by chandrabose
+	 */
+	@Query("""
+			SELECT u FROM User u
+			JOIN u.role r
+			WHERE r.name = :roleName
+			AND u.active = true
+			""")
+	List<User> findActiveUsersByRoleName(String roleName);
 }

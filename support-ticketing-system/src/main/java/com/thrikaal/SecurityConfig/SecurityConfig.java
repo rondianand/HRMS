@@ -15,20 +15,20 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
  */
 @Configuration
 @RequiredArgsConstructor
-public class SecurityCon {
+public class SecurityConfig {
 
 	/** Custom filter that authenticates requests using HTTP headers */
 	private final HeaderAuthFilter headerAuthFilter;
 
-	/**
-	 * Configures the security filter chain.
-	 *
-	 * - Disables CSRF (stateless, header-based authentication) - Secures
-	 * /tickets/** endpoints - Allows public access to all other endpoints -
-	 * Registers HeaderAuthFilter before default auth filters
-	 */
-	@Bean
-	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    /**
+     * Configures the security filter chain.
+     *
+     * - Disables CSRF (stateless, header-based authentication) - Secures
+     * /tickets/** endpoints - Allows public access to all other endpoints -
+     * Registers HeaderAuthFilter before default auth filters
+     */
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
 		http.csrf(csrf -> csrf.disable())
 				.authorizeHttpRequests(

@@ -1,7 +1,6 @@
 package com.thrikaal.service;
 
 import java.io.IOException;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -46,28 +45,6 @@ public class TicketService {
 	@Autowired
 	private AuditFeignClient auditLogRepository;
 
-	// ================== GENERATE TICKET ID ==================
-
-	/**
-	 * Generates a unique ticket ID in the format: TICKET-<YEAR>-<SEQUENCE>
-	 *
-	 * Synchronized to prevent duplicate IDs in concurrent requests.
-	 */
-	private synchronized String generateTicketId() {
-
-		int year = LocalDate.now().getYear();
-
-		// Fetch the latest ticket ID for the current year
-		String lastTicketId = ticketRepository.findMaxTicketIdByYear(year);
-
-		int nextNumber = 1;
-		if (lastTicketId != null) {
-			String[] parts = lastTicketId.split("-");
-			nextNumber = Integer.parseInt(parts[2]) + 1;
-		}
-		return "TICKET-" + year + "-" + String.format("%04d", nextNumber);
-	}
-
 	// ================== CREATE TICKET ==================
 
 	/**
@@ -78,12 +55,9 @@ public class TicketService {
 	public TicketDTO createTicket(TicketDTO ticketDTO, String employeeId, List<MultipartFile> files)
 			throws IOException {
 
-		// Generate unique ticket identifier
-		String ticketId = generateTicketId();
-
 		// Build ticket entity
 		Ticket ticket = new Ticket();
-		ticket.setTicketId(ticketId);
+
 		ticket.setCategory(ticketDTO.getCategory());
 		ticket.setType(ticketDTO.getType());
 		ticket.setSubject(ticketDTO.getSubject());
@@ -93,8 +67,16 @@ public class TicketService {
 		ticket.setCreationDate(LocalDateTime.now());
 		ticket.setEmployeeId(employeeId);
 
-		// Persist ticket
+		// 1️) Save first → MySQL generates ID
 		Ticket savedTicket = ticketRepository.save(ticket);
+
+		// 2️) Generate ServiceNow-style number
+		String number = String.format("INC%07d", savedTicket.getId());
+
+		savedTicket.setTicketId(number);
+
+		// 3️) Update ticket number
+		ticketRepository.save(savedTicket);
 
 		// Handle file attachments if provided
 		if (files != null && !files.isEmpty()) {

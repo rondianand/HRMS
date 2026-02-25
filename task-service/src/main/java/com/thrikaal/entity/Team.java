@@ -5,7 +5,6 @@ import lombok.*;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 
 @Entity
 @Table(name = "teams", uniqueConstraints = { @UniqueConstraint(name = "uk_team_name", columnNames = "name") })

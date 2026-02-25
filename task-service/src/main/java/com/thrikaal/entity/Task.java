@@ -5,8 +5,6 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.UUID;
 
 @Entity
 @Table(name = "tasks", indexes = { @Index(name = "idx_task_status", columnList = "status"),
@@ -37,7 +35,6 @@ public class Task extends AuditableEntity {
 	@Enumerated(EnumType.STRING)
 	@Column(name = "assignee_type", nullable = false, length = 20)
 	private AssigneeType assigneeType;
-	
 
 	// if assigneeType = TEAM
 	@Column(name = "assignee_team_id")
@@ -59,12 +56,12 @@ public class Task extends AuditableEntity {
 	@Column(name = "deadline_at", nullable = false)
 	private OffsetDateTime deadlineAt;
 
-    @Column(name = "active", nullable = false)
-    private boolean active = true;
-    
-    private String createdBy;
-    
-    private int totalTasksCreated;
+	@Column(name = "active", nullable = false)
+	private boolean active = true;
+
+	private String createdBy;
+
+	private int totalTasksCreated;
 	// ----- Status -----
 	@Enumerated(EnumType.STRING)
 	@Column(name = "status", nullable = false, length = 20)

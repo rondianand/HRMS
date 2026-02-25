@@ -10,8 +10,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.thrikaal.client.NotificationClient;
 import com.thrikaal.client.UserFeignClient;
 import com.thrikaal.config.CurrentUser;
+import com.thrikaal.dto.NotificationDto;
 import com.thrikaal.dto.ProjectDocumentDTO;
 import com.thrikaal.dto.ProjectManagerResponseDTO;
 import com.thrikaal.dto.ProjectRequestDTO;
@@ -35,6 +37,8 @@ public class ProjectService {
 	private final ProjectDocumentRepository documentRepository;
 
 	private final FileStorageService fileStorageService;
+	
+	private final NotificationClient notificationClient;
 
 	/**
 	 * Retrieves the currently authenticated user from the security context.
@@ -125,6 +129,15 @@ public class ProjectService {
 
 			documentRepository.saveAll(documents);
 		}
+		
+		String title = " New Project Assigned: " + projectRequestDTO.getName();
+
+		NotificationDto dto = new NotificationDto();
+		dto.setCreatedBy(employeeId);
+		dto.setEmployeeId(projectRequestDTO.getProjectManagerId());
+		dto.setMessage(projectRequestDTO.getDescription());
+		dto.setTitle(title);
+		notificationClient.createNotificationForServices(dto);
 
 		return new ProjectRequestDTO(savedProject.getProjectCode(), savedProject.getName(),
 				savedProject.getDescription(), savedProject.getClientId(), savedProject.getStatus(),
@@ -152,15 +165,28 @@ public class ProjectService {
 	 */
 	@Transactional
 	public void softDeleteProject(String projectCode) {
+		
+		String employeeId = currentUser().getEmployeeId();
 
 		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
 				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
 
 		project.setIsActive(false);
+		
+		String title = " Project Deleted: " + project.getName();
+
+		NotificationDto dto = new NotificationDto();
+		dto.setCreatedBy(employeeId);
+		dto.setEmployeeId(project.getProjectManagerId());
+		dto.setMessage(project.getDescription());
+		dto.setTitle(title);
+		notificationClient.createNotificationForServices(dto);
 	}
 
 	@Transactional
 	public ProjectResponseDTO updateProject(String projectCode, ProjectRequestDTO dto) {
+		
+		String employeeId = currentUser().getEmployeeId();
 
 		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
 				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
@@ -178,12 +204,23 @@ public class ProjectService {
 		project.setProjectManagerId(dto.getProjectManagerId());
 
 		// No save() required (JPA dirty checking)
+		
+		String title = " Project Updated: " + dto.getName();
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(employeeId);
+		dto2.setEmployeeId(dto.getProjectManagerId());
+		dto2.setMessage(dto.getDescription());
+		dto2.setTitle(title);
+		notificationClient.createNotificationForServices(dto2);
 
 		return mapToDTO(project);
 	}
 
 	@Transactional
 	public ProjectResponseDTO partialUpdateProject(String projectCode, ProjectRequestDTO dto) {
+		
+		String employeeId = currentUser().getEmployeeId();
 
 		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
 				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
@@ -229,6 +266,16 @@ public class ProjectService {
 		if (dto.getProjectManagerId() != null) {
 			project.setProjectManagerId(dto.getProjectManagerId());
 		}
+		
+		String title = " Project Partially Updated: " + dto.getName();
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(employeeId);
+		dto2.setEmployeeId(dto.getProjectManagerId());
+		dto2.setMessage(dto.getDescription());
+		dto2.setTitle(title);
+		notificationClient.createNotificationForServices(dto2);
+		
 
 		return mapToDTO(project);
 	}

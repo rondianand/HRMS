@@ -28,10 +28,38 @@ public class EmployeeHubController {
 		return ResponseEntity.ok(employees);
 	}
 
-	@PutMapping("/terminate/{employeeId}")
-	public String terminateEmployee(@PathVariable String employeeId, @RequestParam(required = false) String reason) {
-		userClient.terminateEmployee(employeeId, reason);
+	
+	@PostMapping("/termination-request")
+	public ResponseEntity<String> createRequest(
+	        @RequestParam String employeeId,
+	        @RequestParam String reason) {
 
-		return "Employee terminated successfully";
+	    employeeHubService.createTerminationRequest(employeeId, reason);
+
+	    return ResponseEntity.ok("Termination request created");
 	}
+
+	/**
+	 * APPROVE termination request
+	 */
+	
+	@PostMapping("/approve/{requestId}")
+	public ResponseEntity<String> approve(@PathVariable Long requestId) {
+
+	    employeeHubService.approveTermination(requestId);
+
+	    return ResponseEntity.ok("Termination approved");
+	}
+	
+	/**
+     * REJECT termination request
+     */
+    @PostMapping("/reject/{requestId}")
+    public ResponseEntity<String> reject(
+            @PathVariable Long requestId,
+            @RequestParam(required = false) String rejectionReason) {
+
+        employeeHubService.rejectTermination(requestId, rejectionReason);
+        return ResponseEntity.ok("Termination rejected");
+    }
 }

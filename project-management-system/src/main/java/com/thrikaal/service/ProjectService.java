@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.thrikaal.client.UserFeignClient;
+import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.ProjectDocumentDTO;
 import com.thrikaal.dto.ProjectManagerResponseDTO;
 import com.thrikaal.dto.ProjectRequestDTO;
@@ -35,6 +37,20 @@ public class ProjectService {
 	private final FileStorageService fileStorageService;
 
 	/**
+	 * Retrieves the currently authenticated user from the security context.
+	 *
+	 * @return authenticated CurrentUser
+	 * @throws RuntimeException if the user is not authenticated
+	 */
+	private CurrentUser currentUser() {
+		var auth = SecurityContextHolder.getContext().getAuthentication();
+		if (auth == null || !auth.isAuthenticated()) {
+			throw new RuntimeException("Unauthorized");
+		}
+		return (CurrentUser) auth.getPrincipal();
+	}
+
+	/**
 	 * ************GET ALL PROJECT MANAGERS*************
 	 * 
 	 * @return
@@ -56,6 +72,8 @@ public class ProjectService {
 	public ProjectRequestDTO createProject(ProjectRequestDTO projectRequestDTO, List<MultipartFile> files)
 			throws IOException {
 
+		String employeeId = currentUser().getEmployeeId();
+
 		// Build project entity
 		Project project = new Project();
 
@@ -68,7 +86,7 @@ public class ProjectService {
 		project.setEndDate(projectRequestDTO.getEndDate());
 		project.setBudget(projectRequestDTO.getBudget());
 		project.setCurrency(projectRequestDTO.getCurrency());
-		project.setCreatedBy(projectRequestDTO.getCreatedBy());
+		project.setCreatedBy(employeeId);
 		project.setProjectManagerId(projectRequestDTO.getProjectManagerId());
 		project.setCreatedAt(LocalDateTime.now());
 		project.setUpdatedAt(LocalDateTime.now());

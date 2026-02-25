@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 
 import org.springframework.http.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -31,6 +32,7 @@ public class ProjectController {
 	/**
 	 * Create a new project with optional file attachments
 	 */
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	@PostMapping(value = "/create", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<ProjectRequestDTO> createProject(@RequestPart("project") String projectJson,
 			@RequestPart(value = "files", required = false) List<MultipartFile> files) throws IOException {
@@ -47,6 +49,7 @@ public class ProjectController {
 		return ResponseEntity.ok(projectService.getAllProjects());
 	}
 
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	@DeleteMapping("/delete/{projectCode}")
 	public ResponseEntity<String> softDeleteProject(@PathVariable String projectCode) {
 
@@ -55,6 +58,7 @@ public class ProjectController {
 		return ResponseEntity.ok("Project deleted successfully");
 	}
 
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	@PutMapping("/code/{projectCode}")
 	public ResponseEntity<ProjectResponseDTO> updateProject(@PathVariable String projectCode,
 			@RequestBody ProjectRequestDTO dto) {
@@ -64,6 +68,7 @@ public class ProjectController {
 		return ResponseEntity.ok(response);
 	}
 
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	@PatchMapping("/code/{projectCode}")
 	public ResponseEntity<ProjectResponseDTO> partialUpdateProject(@PathVariable String projectCode,
 			@RequestBody ProjectRequestDTO dto) {

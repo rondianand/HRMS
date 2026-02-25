@@ -34,13 +34,24 @@ public class ProjectService {
 
 	private final FileStorageService fileStorageService;
 
-	// GET all the Project Managers
+	/**
+	 * ************GET ALL PROJECT MANAGERS*************
+	 * 
+	 * @return
+	 */
 	public List<ProjectManagerResponseDTO> fetchProjectManagers() {
 
 		return userFeignClient.getAllProjectManagers();
 	}
 
-	// Create a Project
+	/**
+	 * ************************CREATE A PROJECT************************
+	 * 
+	 * @param projectRequestDTO
+	 * @param files
+	 * @return
+	 * @throws IOException
+	 */
 	@Transactional
 	public ProjectRequestDTO createProject(ProjectRequestDTO projectRequestDTO, List<MultipartFile> files)
 			throws IOException {
@@ -104,13 +115,112 @@ public class ProjectService {
 				savedProject.getProjectManagerId(), null);
 	}
 
+	/**
+	 * ***********GET ALL THE ACTIVE PROJECTS LIST***********
+	 * 
+	 * @return
+	 */
 	public List<ProjectResponseDTO> getAllProjects() {
 
-		List<Project> projects = projectRepository.findAllWithDocuments();
+		List<Project> projects = projectRepository.findAllActiveWithDocuments();
 
 		return projects.stream().map(this::mapToDTO).toList();
 	}
 
+	/**
+	 * ******************DELETE PROJECT BY PROJECT CODE******************
+	 * 
+	 * @param projectCode
+	 */
+	@Transactional
+	public void softDeleteProject(String projectCode) {
+
+		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
+				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
+
+		project.setIsActive(false);
+	}
+
+	@Transactional
+	public ProjectResponseDTO updateProject(String projectCode, ProjectRequestDTO dto) {
+
+		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
+				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
+
+		// Update fields
+		project.setName(dto.getName());
+		project.setDescription(dto.getDescription());
+		project.setClientId(dto.getClientId());
+		project.setStatus(dto.getStatus());
+		project.setPriority(dto.getPriority());
+		project.setStartDate(dto.getStartDate());
+		project.setEndDate(dto.getEndDate());
+		project.setBudget(dto.getBudget());
+		project.setCurrency(dto.getCurrency());
+		project.setProjectManagerId(dto.getProjectManagerId());
+
+		// No save() required (JPA dirty checking)
+
+		return mapToDTO(project);
+	}
+
+	@Transactional
+	public ProjectResponseDTO partialUpdateProject(String projectCode, ProjectRequestDTO dto) {
+
+		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
+				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
+
+		// Update only non-null fields
+
+		if (dto.getName() != null) {
+			project.setName(dto.getName());
+		}
+
+		if (dto.getDescription() != null) {
+			project.setDescription(dto.getDescription());
+		}
+
+		if (dto.getClientId() != null) {
+			project.setClientId(dto.getClientId());
+		}
+
+		if (dto.getStatus() != null) {
+			project.setStatus(dto.getStatus());
+		}
+
+		if (dto.getPriority() != null) {
+			project.setPriority(dto.getPriority());
+		}
+
+		if (dto.getStartDate() != null) {
+			project.setStartDate(dto.getStartDate());
+		}
+
+		if (dto.getEndDate() != null) {
+			project.setEndDate(dto.getEndDate());
+		}
+
+		if (dto.getBudget() != null) {
+			project.setBudget(dto.getBudget());
+		}
+
+		if (dto.getCurrency() != null) {
+			project.setCurrency(dto.getCurrency());
+		}
+
+		if (dto.getProjectManagerId() != null) {
+			project.setProjectManagerId(dto.getProjectManagerId());
+		}
+
+		return mapToDTO(project);
+	}
+
+	/**
+	 * ****************HELPER METHODS****************
+	 * 
+	 * @param project
+	 * @return
+	 */
 	private ProjectResponseDTO mapToDTO(Project project) {
 
 		List<ProjectDocumentDTO> documentDTOs = project.getDocuments().stream()

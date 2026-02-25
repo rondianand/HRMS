@@ -4,23 +4,19 @@ import java.io.IOException;
 import java.util.List;
 
 import org.springframework.http.*;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.*;
-import com.thrikaal.exceptions.UnauthorizedException;
 import com.thrikaal.service.ProjectService;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @RequestMapping("/api/projects")
 @RequiredArgsConstructor
-@Slf4j
 public class ProjectController {
 
 	private final ProjectService projectService;
@@ -36,15 +32,14 @@ public class ProjectController {
 	/**
 	 * Create a new project with optional file attachments
 	 */
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	@PostMapping(value = "/create", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<ProjectRequestDTO> createProject(@RequestPart("project") String projectJson,
-			@RequestPart(value = "files", required = false) List<MultipartFile> files,@AuthenticationPrincipal CurrentUser user) throws IOException {
+			@RequestPart(value = "files", required = false) List<MultipartFile> files) throws IOException {
 
-		validateAuth(user);
-		
 		ProjectRequestDTO projectRequestDTO = objectMapper.readValue(projectJson, ProjectRequestDTO.class);
 
-		ProjectRequestDTO response = projectService.createProject(projectRequestDTO, files,user.getEmployeeId());
+		ProjectRequestDTO response = projectService.createProject(projectRequestDTO, files);
 
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
 	}
@@ -53,43 +48,33 @@ public class ProjectController {
 	public ResponseEntity<List<ProjectResponseDTO>> getAllProjects() {
 		return ResponseEntity.ok(projectService.getAllProjects());
 	}
-	
 
-
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	@DeleteMapping("/delete/{projectCode}")
-	public ResponseEntity<String> softDeleteProject(@PathVariable String projectCode,@AuthenticationPrincipal CurrentUser user) {
-		
-		validateAuth(user);
-		projectService.softDeleteProject(projectCode,user.getEmployeeId());
+	public ResponseEntity<String> softDeleteProject(@PathVariable String projectCode) {
+
+		projectService.softDeleteProject(projectCode);
 
 		return ResponseEntity.ok("Project deleted successfully");
 	}
 
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	@PutMapping("/code/{projectCode}")
 	public ResponseEntity<ProjectResponseDTO> updateProject(@PathVariable String projectCode,
-			@RequestBody ProjectRequestDTO dto,@AuthenticationPrincipal CurrentUser user) {
+			@RequestBody ProjectRequestDTO dto) {
 
-		validateAuth(user);
-		ProjectResponseDTO response = projectService.updateProject(projectCode, dto,user.getEmployeeId());
+		ProjectResponseDTO response = projectService.updateProject(projectCode, dto);
 
 		return ResponseEntity.ok(response);
 	}
 
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	@PatchMapping("/code/{projectCode}")
 	public ResponseEntity<ProjectResponseDTO> partialUpdateProject(@PathVariable String projectCode,
-			@RequestBody ProjectRequestDTO dto,@AuthenticationPrincipal CurrentUser user) {
+			@RequestBody ProjectRequestDTO dto) {
 
-		validateAuth(user);
-		ProjectResponseDTO response = projectService.partialUpdateProject(projectCode, dto,user.getEmployeeId());
+		ProjectResponseDTO response = projectService.partialUpdateProject(projectCode, dto);
 
 		return ResponseEntity.ok(response);
-	}
-	
-	
-	private void validateAuth(CurrentUser user) {
-		if (user == null || user.getEmployeeId() == null) {
-			log.error("Unauthorized access attempt");
-			throw new UnauthorizedException("Authentication required");
-		}
 	}
 }

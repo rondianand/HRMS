@@ -14,28 +14,28 @@ import java.time.LocalDateTime;
 @Builder
 public class ProjectDocument {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "project_id", nullable = false)
-    private Project project;
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "project_id", nullable = false)
+	private Project project;
 
-    @Column(nullable = false, length = 255)
-    private String fileName;
+	@Column(nullable = false, length = 255)
+	private String fileName;
 
-    @Column(length = 100)
-    private String fileType;
+	@Column(length = 100)
+	private String fileType;
 
-    @Column(nullable = false, length = 500)
-    private String filePath;
+	@Column(nullable = false, length = 500)
+	private String filePath;
 
-    private Long fileSize;
+	private Long fileSize;
 
-    private String uploadedBy;
+	private String uploadedBy;
 
-    private LocalDateTime uploadedAt;
+	private LocalDateTime uploadedAt;
 
-    private Boolean isActive = true;
+	private Boolean isActive = true;
 }

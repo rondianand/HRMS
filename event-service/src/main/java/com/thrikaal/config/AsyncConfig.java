@@ -12,7 +12,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 public class AsyncConfig {
 
     @Bean(name = "eventAsyncExecutor")
-    public Executor eventAsyncExecutor() {
+    Executor eventAsyncExecutor() {
         ThreadPoolTaskExecutor exec = new ThreadPoolTaskExecutor();
         exec.setCorePoolSize(5);
         exec.setMaxPoolSize(20);

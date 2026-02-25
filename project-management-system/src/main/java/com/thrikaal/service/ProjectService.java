@@ -6,10 +6,13 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.thrikaal.client.NotificationClient;
 import com.thrikaal.client.UserFeignClient;
+import com.thrikaal.dto.NotificationDto;
 import com.thrikaal.dto.ProjectDocumentDTO;
 import com.thrikaal.dto.ProjectManagerResponseDTO;
 import com.thrikaal.dto.ProjectRequestDTO;
@@ -33,6 +36,8 @@ public class ProjectService {
 	private final ProjectDocumentRepository documentRepository;
 
 	private final FileStorageService fileStorageService;
+	
+	private final NotificationClient notificationClient;
 
 	/**
 	 * ************GET ALL PROJECT MANAGERS*************
@@ -53,7 +58,7 @@ public class ProjectService {
 	 * @throws IOException
 	 */
 	@Transactional
-	public ProjectRequestDTO createProject(ProjectRequestDTO projectRequestDTO, List<MultipartFile> files)
+	public ProjectRequestDTO createProject(ProjectRequestDTO projectRequestDTO, List<MultipartFile> files,String createdBy)
 			throws IOException {
 
 		// Build project entity
@@ -107,6 +112,15 @@ public class ProjectService {
 
 			documentRepository.saveAll(documents);
 		}
+		
+		String title = " New Project Assigned: " + projectRequestDTO.getName();
+
+		NotificationDto dto = new NotificationDto();
+		dto.setCreatedBy(createdBy);
+		dto.setEmployeeId(projectRequestDTO.getProjectManagerId());
+		dto.setMessage(projectRequestDTO.getDescription());
+		dto.setTitle(title);
+		notificationClient.createNotificationForServices(dto);
 
 		return new ProjectRequestDTO(savedProject.getProjectCode(), savedProject.getName(),
 				savedProject.getDescription(), savedProject.getClientId(), savedProject.getStatus(),
@@ -133,16 +147,25 @@ public class ProjectService {
 	 * @param projectCode
 	 */
 	@Transactional
-	public void softDeleteProject(String projectCode) {
+	public void softDeleteProject(String projectCode,String createdBy) {
 
 		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
 				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
 
 		project.setIsActive(false);
+		
+		String title = " Project Deleted: " + project.getName();
+
+		NotificationDto dto = new NotificationDto();
+		dto.setCreatedBy(createdBy);
+		dto.setEmployeeId(project.getProjectManagerId());
+		dto.setMessage(project.getDescription());
+		dto.setTitle(title);
+		notificationClient.createNotificationForServices(dto);
 	}
 
 	@Transactional
-	public ProjectResponseDTO updateProject(String projectCode, ProjectRequestDTO dto) {
+	public ProjectResponseDTO updateProject(String projectCode, ProjectRequestDTO dto,String createdBy) {
 
 		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
 				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
@@ -160,12 +183,21 @@ public class ProjectService {
 		project.setProjectManagerId(dto.getProjectManagerId());
 
 		// No save() required (JPA dirty checking)
+		
+		String title = " Project Updated: " + dto.getName();
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(createdBy);
+		dto2.setEmployeeId(dto.getProjectManagerId());
+		dto2.setMessage(dto.getDescription());
+		dto2.setTitle(title);
+		notificationClient.createNotificationForServices(dto2);
 
 		return mapToDTO(project);
 	}
 
 	@Transactional
-	public ProjectResponseDTO partialUpdateProject(String projectCode, ProjectRequestDTO dto) {
+	public ProjectResponseDTO partialUpdateProject(String projectCode, ProjectRequestDTO dto,String createdBy) {
 
 		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
 				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
@@ -212,6 +244,15 @@ public class ProjectService {
 			project.setProjectManagerId(dto.getProjectManagerId());
 		}
 
+		String title = " Project Partially Updated: " + dto.getName();
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(createdBy);
+		dto2.setEmployeeId(dto.getProjectManagerId());
+		dto2.setMessage(dto.getDescription());
+		dto2.setTitle(title);
+		notificationClient.createNotificationForServices(dto2);
+		
 		return mapToDTO(project);
 	}
 
@@ -248,4 +289,6 @@ public class ProjectService {
 
 		return dto;
 	}
+
+
 }

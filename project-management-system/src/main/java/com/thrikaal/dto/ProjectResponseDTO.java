@@ -27,8 +27,8 @@ public class ProjectResponseDTO {
     private Double budget;
     private String currency;
 
-    private Long createdBy;
-    private Long projectManagerId;
+    private String createdBy;
+    private String projectManagerId;
 
     private List<ProjectDocumentDTO> documents = new ArrayList<>();
 }

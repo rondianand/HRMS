@@ -45,14 +45,14 @@ public class Project {
 	@Column(length = 10)
 	private String currency;
 
-	private Long createdBy;
-	private Long projectManagerId;
+	private String createdBy;
+	private String projectManagerId;
 
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
 
 	private Boolean isActive;
 
-	@OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+	@OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
 	private List<ProjectDocument> documents = new ArrayList<>();
 }

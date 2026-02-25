@@ -18,7 +18,7 @@ public class ProjectDocumentDTO {
     private String fileType;
     private String filePath;
     private Long fileSize;
-    private Long uploadedBy;
+    private String uploadedBy;
     private LocalDateTime uploadedAt;
     private Boolean isActive;
 }

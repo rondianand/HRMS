@@ -167,7 +167,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		//TASKS PATH MATCHING
 
 		if (path.startsWith("/api/tasks/selftasks")
-				|| path.startsWith("/api/tasks/self") || path.startsWith("/api/tasks/reviews")) {
+				|| path.startsWith("/api/tasks/self") || path.startsWith("/api/tasks/mytasks") || path.startsWith("/api/tasks/reviews")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
 
@@ -184,7 +184,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
-		if (path.startsWith("/api/tasks/status")|| path.startsWith("/api/tasks/mytasks")||  path.startsWith("/api/tasks/get")) {
+		if (path.startsWith("/api/tasks/status")||  path.startsWith("/api/tasks/get")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
 		
@@ -224,6 +224,12 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/teams/create") || path.startsWith("/api/teams/update")
 				|| path.startsWith("/api/teams/get") || path.startsWith("/api/teams/delete")
 				|| path.startsWith("/api/teams/getTeams")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+		}
+		
+		//Project-service Path Matching
+
+		if (path.startsWith("/api/projects/myProjects")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 

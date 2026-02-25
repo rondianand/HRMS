@@ -15,4 +15,6 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 	Optional<Project> findByProjectCodeAndIsActiveTrue(String projectCode);
 
 	List<Project> findByIsActiveTrue();
+	
+	
 }

@@ -33,7 +33,7 @@ public class ProjectDocument {
 
     private Long fileSize;
 
-    private Long uploadedBy;
+    private String uploadedBy;
 
     private LocalDateTime uploadedAt;
 

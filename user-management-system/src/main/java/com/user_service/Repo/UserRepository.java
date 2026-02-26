@@ -104,4 +104,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByRole_NameInAndActiveTrue(List<String> managementRoles);
     // Finds active users whose role name is in given list
+	Optional<User> findByRole_NameIgnoreCase(String normalized);
+
+	List<User> findByDepartmentAndActiveTrue(String department);
+
+	/**
+	 * To get all the project managers to display to assign projects by super admin
+	 * by chandrabose
+	 */
+	@Query("""
+			SELECT u FROM User u
+			JOIN u.role r
+			WHERE r.name = :roleName
+			AND u.active = true
+			""")
+	List<User> findActiveUsersByRoleName(String roleName);
 }

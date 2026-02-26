@@ -59,33 +59,17 @@ spring:
             - Path=/tickets/**
 
 
+        # EMPLOYEE HUB
         - id: employee-hub
           uri: lb://employee-hub
           predicates:
             - Path=/api/admin-hub/**
 
+        #AUDIT SERVICE
         - id: audit-service
           uri: lb://audit-service
           predicates:
             - Path=/api/audit-log/**
-
-
-        # ✅ Vijay's routes
-        - id: notification-service
-          uri: lb://notification-service
-          predicates:
-            - Path=/api/notifications/**
-
-        - id: document-service
-          uri: lb://document-service
-          predicates:
-            - Path=/api/documents/**
-
-        - id: event-service
-          uri: lb://event-service
-          predicates:
-            - Path=/api/events/**
-
 
         # NOTIFICATION SERVICE
         - id: notification-service
@@ -111,11 +95,17 @@ spring:
           predicates:
             - Path=/api/tasks/**,/api/teams/**
 
-        # ✅ PERFORMANCE SERVICE (NEW)
+        # PERFORMANCE SERVICE (NEW)
         - id: performance-service
           uri: lb://performance-service
           predicates:
             - Path=/api/performance/**
+
+        # PROJECT SERVICE (NEW)
+        - id: project-service
+          uri: lb://project-management-system
+          predicates:
+          - Path=/api/projects/**
 
       # Optional: Gateway Timeouts (recommended)
       httpclient:

@@ -99,3 +99,11 @@ public interface UserService {
     void promoteEmployeeToAdminTier(String employeeId, String newRoleName);
     // Promotes EMPLOYEE to allowed administrative tier role anand
 }
+	UserResponseDTO getEmployeeByDepartment(String employeeId);
+
+	/**
+	 * To get all the project managers to display to assign projects by super admin
+	 * by chandrabose
+	 */
+	List<ProjectManagerResponseDTO> getAllProjectManagers();
+}

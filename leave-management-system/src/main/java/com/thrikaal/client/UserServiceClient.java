@@ -15,5 +15,5 @@ public interface UserServiceClient {
 	List<EmployeeDTO> getMyEmployees();
 
 	@GetMapping("/api/users/by-role")
-	List<EmployeeDTO> getEmployeesByRole(@RequestParam("role") String role);
+	List<EmployeeDTO> getEmployeesByRole(@RequestParam String role);
 }

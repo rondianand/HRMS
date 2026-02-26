@@ -42,6 +42,12 @@ public interface UserClient {
     
     @GetMapping("/api/users/admin/{employeeId}")
     UserResponse getUserByEmployeeId(@PathVariable("employeeId") String employeeId);
+	@PutMapping("/api/users/admin/terminate/{employeeId}")
+	void terminateEmployee(@PathVariable String employeeId,
+			@RequestParam(required = false) String reason);
+
+	@GetMapping("/api/users/admin/{employeeId}")
+	UserStatusDTO getEmployeeStatus(@PathVariable String employeeId);
 
     @GetMapping("/api/users/admin/employees")
     List<UserResponse> getAdminEmployeees();

@@ -11,7 +11,7 @@ import java.util.Properties;
 public class MailConfig {
 
 	@Bean
-	public JavaMailSender javaMailSender() {
+	JavaMailSender javaMailSender() {
 		JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
 		mailSender.setHost("smtp.gmail.com");
 		mailSender.setPort(587);

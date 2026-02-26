@@ -14,7 +14,7 @@ import java.time.OffsetDateTime;
 public class ReviewResponseDTO {
 
     private Long reviewId;
-    private Long projectId;
+    private String projectCode;
     private String employeeId;
     private RatingValue rating;
     private String comments;

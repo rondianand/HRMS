@@ -21,9 +21,9 @@ public class ReviewController {
 
     private final ReviewService reviewService;
 
-    @PostMapping("/create/{projectId}")
-    public ResponseEntity<ReviewResponseDTO> addReview(@PathVariable Long projectId, @RequestBody AddReviewDto addReviewDto){
-        return ResponseEntity.ok(reviewService.createReview(projectId,addReviewDto));
+    @PostMapping("/create/{projectCode}")
+    public ResponseEntity<ReviewResponseDTO> addReview(@PathVariable String projectCode, @RequestBody AddReviewDto addReviewDto){
+        return ResponseEntity.ok(reviewService.createReview(projectCode,addReviewDto));
     }
     
     

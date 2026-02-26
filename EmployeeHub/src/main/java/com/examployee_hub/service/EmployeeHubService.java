@@ -10,6 +10,7 @@ import com.examployee_hub.entity.TerminationRequest;
 import com.examployee_hub.feignclients.*;
 import com.examployee_hub.repo.TerminationRequestRepository;
 import com.examployee_hub.securityconfig.CurrentUser;
+import com.user_service.DTO.NotificationDto;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,8 @@ public class EmployeeHubService {
 	private final AuditFeignClient auditFeignClient;
 	
 	private final TerminationRequestRepository terminationRequestRepository;
+	
+	private final NotificationClient notificationClient;
 
 	public List<EmployeeHubResponse> getEmployeesForAdmin() {
 
@@ -155,6 +158,16 @@ public class EmployeeHubService {
 
 	    // Save request in database
 	    terminationRequestRepository.save(request);
+	    
+	    String title = "Termination Request: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(currentUser.getEmployeeId());
+		dto2.setEmployeeId(employeeId);
+		dto2.setMessage("Termination request Created: " + LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 	}
 	
 	/**
@@ -232,6 +245,16 @@ public class EmployeeHubService {
 	                    .serviceName("employee-hub")
 	                    .build()
 	    );
+	    
+	    String title = "Termination Approved: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(currentUser.getEmployeeId());
+		dto2.setEmployeeId(request.getEmployeeId());
+		dto2.setMessage("Termination request Created: " + LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 	}
 	
 	
@@ -266,5 +289,15 @@ public class EmployeeHubService {
 	    request.setApprovedAt(LocalDateTime.now());
 
 	    terminationRequestRepository.save(request);
+	    
+	    String title = "Termination Rejection: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(currentUser.getEmployeeId());
+		dto2.setEmployeeId(request.getEmployeeId());
+		dto2.setMessage("Termination request Rejected: " + LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 	}
 }

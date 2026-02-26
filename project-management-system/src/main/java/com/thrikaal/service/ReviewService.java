@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 
 public interface ReviewService {
-    ReviewResponseDTO createReview(Long projectId,AddReviewDto addReviewDto);
+    ReviewResponseDTO createReview(String projectCode,AddReviewDto addReviewDto);
 
 	List<ReviewResponseDTO> getAllReviews();
 

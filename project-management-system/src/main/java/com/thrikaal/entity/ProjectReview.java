@@ -22,8 +22,8 @@ public class ProjectReview {
     @Column(name = "review_id", nullable = false, updatable = false)
     private Long reviewId;
 
-    @Column(name = "project_id", nullable = false)
-    private Long projectId;
+    @Column(name = "project_code", nullable = false)
+    private String projectCode;
 
     @Column(name = "employee_id", nullable = false, length = 60)
     private String employeeId;

@@ -168,7 +168,8 @@ public class UserServiceImpl implements UserService {
 	        } catch (Exception ex) {
 	            log.warn("Audit failed for pending employee creation");
 	        }
-
+	        
+	     
 	        // Return response DTO (without creating actual user yet)
 	        return UserResponseDTO.builder()
 	                .employeeId(pending.getEmployeeId())
@@ -253,6 +254,16 @@ public class UserServiceImpl implements UserService {
 				user.getRole().getName());
 
 		log.info("Login successful for email={}, role={}", user.getEmail(), user.getRole().getName());
+		
+		String title = "CheckedIn: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(user.getEmployeeId());
+		dto2.setEmployeeId(user.getEmployeeId());
+		dto2.setMessage("CheckedIn Sucessfully at: " + LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 
 		return responseDTO;
 	}
@@ -621,6 +632,17 @@ public class UserServiceImpl implements UserService {
 	    } catch (Exception ex) {
 	        log.warn("Audit failed for termination");
 	    }
+	    
+	    String title = "Termination: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(terminatedBy);
+		dto2.setEmployeeId(targetUser.getEmployeeId());
+		dto2.setMessage("You have been terminated:  "+LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
+	    
 	}
 	// /** ========================= GET EMPLOYEE STATUS BY EMPLOYEE ID ========================= */
 	// Purpose:
@@ -712,6 +734,16 @@ public class UserServiceImpl implements UserService {
 
 	    // ================= SAVE UPDATED USER =================
 	    userRepository.save(user);
+	    
+	    String title = "Profile Image Updated:  ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(user.getEmployeeId());
+		dto2.setEmployeeId(user.getEmployeeId());
+		dto2.setMessage("Your Profile Image Updated Sucessfully: "+LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 
 	    // Convert Entity → DTO and return response
 	    return userMapper.toResponse(user);
@@ -767,6 +799,16 @@ public class UserServiceImpl implements UserService {
 	    } catch (Exception ex) {
 	        log.warn("Audit failed for image removal");
 	    }
+	    
+	    String title = "Profile Image Removed:  ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(user.getEmployeeId());
+		dto2.setEmployeeId(user.getEmployeeId());
+		dto2.setMessage("Your Profile Image Removed Sucessfully: "+LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 	}
 	@Override
 
@@ -825,14 +867,15 @@ public class UserServiceImpl implements UserService {
 
 	@Override
 	@Transactional
-	public UserResponseDTO approvePendingEmployee(String employeeId) {
+	public UserResponseDTO approvePendingEmployee(String employeeId,String approverEmployeeId) {
 
 	    // ================= GET LOGGED-IN APPROVER =================
 	    // Retrieve authenticated user email from SecurityContext (JWT)
 	    String approverEmail = SecurityContextHolder.getContext()
 	            .getAuthentication()
 	            .getName();
-
+	    
+	   
 	    // Fetch approver details
 	    User approver = userRepository.findByEmail(approverEmail)
 	            .orElseThrow(() -> new UserNotFoundException("Approver not found"));
@@ -895,6 +938,16 @@ public class UserServiceImpl implements UserService {
 	    // ================= CLEANUP =================
 	    // Remove record from pending table after successful approval
 	    pendingEmployeeRepository.delete(pending);
+	    
+	    String title = "Employee Created:  ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(approverEmployeeId);
+		dto2.setEmployeeId(employeeId);
+		dto2.setMessage("Employee Created Sucessfully: "+LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 
 	    return savedUser;
 	}
@@ -1001,7 +1054,7 @@ public class UserServiceImpl implements UserService {
 	    NotificationDto dto2 = new NotificationDto();
 	    dto2.setCreatedBy(adminEmployeeId);
 	    dto2.setEmployeeId(savedUser.getEmployeeId());
-	    dto2.setMessage("Registration Successful: " + savedUser.getEmployeeId());
+	    dto2.setMessage("Registration Successful: " + LocalDateTime.now());
 	    dto2.setTitle(title);
 
 	    notificationClient.createNotificationForServices(dto2);
@@ -1024,7 +1077,7 @@ public class UserServiceImpl implements UserService {
 	// 3) Role must exist in Role table.
 	// 4) After validation, role is updated and saved.
 
-	public void promoteEmployeeToAdminTier(String employeeId, String newRoleName) {
+	public void promoteEmployeeToAdminTier(String employeeId, String newRoleName,String createdBy) {
 
 	    // ================= FETCH TARGET USER =================
 	    User targetUser = userRepository.findByEmployeeId(employeeId)
@@ -1069,6 +1122,16 @@ public class UserServiceImpl implements UserService {
 	    } catch (Exception ex) {
 	        log.warn("Audit failed for promotion");
 	    }
+	    
+	    String title = "Promotion: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(createdBy);
+		dto2.setEmployeeId(targetUser.getEmployeeId());
+		dto2.setMessage("You have been Promoted to Admin Role: "+LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 	}
 	
 
@@ -1091,7 +1154,7 @@ public class UserServiceImpl implements UserService {
 	@Transactional
 	public UserResponseDTO updateSuperAdminDetails(
 	        String employeeId,
-	        SuperAdminUpdateProfileDTO request) {
+	        SuperAdminUpdateProfileDTO request,String createdBy) {
 
 	    // ================= 1️⃣ GET LOGGED-IN USER =================
 	    // Retrieve authenticated user email from SecurityContext (JWT)
@@ -1186,6 +1249,16 @@ public class UserServiceImpl implements UserService {
 	    } catch (Exception ex) {
 	        // Audit failure must NOT block main operation
 	    }
+	    
+	    String title = "Details Updated: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(createdBy);
+		dto2.setEmployeeId(employeeId);
+		dto2.setMessage("Profile details updated: "+LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 
 	    // ================= 9️⃣ RETURN RESPONSE =================
 	    return userMapper.toResponse(saved);
@@ -1230,7 +1303,7 @@ public class UserServiceImpl implements UserService {
 
 	@Override
 	@Transactional
-	public void rejectPendingEmployee(String employeeId, String reason) {
+	public void rejectPendingEmployee(String employeeId, String reason,String createdBy) {
 
 	    // Get logged-in user
 	    String approverEmail = SecurityContextHolder
@@ -1277,6 +1350,16 @@ public class UserServiceImpl implements UserService {
 
 	    // Delete pending request
 	    pendingEmployeeRepository.delete(pending);
+	    
+	    String title = "Rejection: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(createdBy);
+		dto2.setEmployeeId(employeeId);
+		dto2.setMessage("Employee creation rejected: "+LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 	}
 	/**
 	 * To get all the project managers to display to assign projects by super admin

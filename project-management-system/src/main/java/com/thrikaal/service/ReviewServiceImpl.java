@@ -33,17 +33,17 @@ public class ReviewServiceImpl implements ReviewService{
 
 
     @Override
-    public ReviewResponseDTO createReview(Long projectId,AddReviewDto addReviewDto) {
+    public ReviewResponseDTO createReview(String projectCode,AddReviewDto addReviewDto) {
 
         String employeeId = currentUser().getEmployeeId();
 
-        Project project=projectRepository.findById(projectId).orElseThrow(() -> new RuntimeException("Project Not Found"));
+        Project project=projectRepository.findByProjectCode(projectCode).orElseThrow(() -> new RuntimeException("Project Not Found"));
 
         ProjectReview review=new ProjectReview();
         review.setReviewedBy(employeeId);
         review.setComments(addReviewDto.getComments());
         review.setEmployeeId(project.getProjectManagerId());
-        review.setProjectId(projectId);
+        review.setProjectCode(projectCode);
         review.setRating(addReviewDto.getRating());
 
         ProjectReview saved = projectReviewRepository.save(review);
@@ -81,7 +81,7 @@ public class ReviewServiceImpl implements ReviewService{
         dto.setRating(projectReview.getRating());
         dto.setReviewId(projectReview.getReviewId());
         dto.setCreatedAt(projectReview.getCreatedAt());
-        dto.setProjectId(projectReview.getProjectId());
+        dto.setProjectCode(projectReview.getProjectCode());
         dto.setUpdatedAt(projectReview.getUpdatedAt());
         dto.setEmployeeId(projectReview.getEmployeeId());
         return dto;

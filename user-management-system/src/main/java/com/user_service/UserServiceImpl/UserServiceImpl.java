@@ -131,6 +131,29 @@ public class UserServiceImpl implements UserService {
 
 	        // Save to pending table
 	        pendingEmployeeRepository.save(pending);
+	        try {
+	            auditFeignClient.logAudit(
+	                AuditRequest.builder()
+	                    .level("CREATE")
+	                    .user(creator.getEmployeeId()) // WHO
+	                    .role(creator.getRole().getName())
+	                    .action("CREATE_PENDING_EMPLOYEE")
+	                    .message("Admin created pending employee")
+	                    .module("USER")
+	                    .entity("PendingEmployee")
+	                    .entityId(pending.getEmployeeId()) // TO WHOM
+	                    .serviceName("user-service")
+	                    .details(
+	                        "{"
+	                        + "\"createdBy\":\"" + creator.getEmployeeId() + "\","
+	                        + "\"targetEmployeeId\":\"" + pending.getEmployeeId() + "\""
+	                        + "}"
+	                    )
+	                    .build()
+	            );
+	        } catch (Exception ex) {
+	            log.warn("Audit failed for pending employee creation");
+	        }
 
 	        // Return response DTO (without creating actual user yet)
 	        return UserResponseDTO.builder()
@@ -274,6 +297,23 @@ public class UserServiceImpl implements UserService {
 		dto2.setTitle(title);
 
 		notificationClient.createNotificationForServices(dto2);
+		try {
+		    auditFeignClient.logAudit(
+		        AuditRequest.builder()
+		            .level("UPDATE")
+		            .user(user.getEmployeeId()) // WHO (current logged-in user)
+		            .role(user.getRole().getName())
+		            .action("UPDATE_PROFILE")
+		            .message("User updated profile")
+		            .module("USER")
+		            .entity("User")
+		            .entityId(user.getEmployeeId()) // TO WHOM (self)
+		            .serviceName("user-service")
+		            .build()
+		    );
+		} catch (Exception ex) {
+		    log.warn("Audit failed for profile update");
+		}
 
 		return userMapper.toResponse(userRepository.save(user));
 	}
@@ -544,19 +584,29 @@ public class UserServiceImpl implements UserService {
 	    terminatedEmployeeRepository.save(terminated);
 
 	    // ================= AUDIT =================
-	    auditFeignClient.logAudit(
+	    try {
+	        auditFeignClient.logAudit(
 	            AuditRequest.builder()
-	                    .level("DELETE")
-	                    .user(actor.getEmployeeId())
-	                    .role(actorRole)
-	                    .action("TERMINATE_USER")
-	                    .message("User terminated: " + employeeId)
-	                    .module("USER")
-	                    .entity("User")
-	                    .entityId(employeeId)
-	                    .serviceName("user-service")
-	                    .build()
-	    );
+	                .level("DELETE")
+	                .user(actor.getEmployeeId()) // WHO (SUPER_ADMIN)
+	                .role(actor.getRole().getName())
+	                .action("TERMINATE_USER")
+	                .message("User terminated")
+	                .module("USER")
+	                .entity("User")
+	                .entityId(targetUser.getEmployeeId()) // TO WHOM
+	                .serviceName("user-service")
+	                .details(
+	                    "{"
+	                    + "\"terminatedBy\":\"" + actor.getEmployeeId() + "\","
+	                    + "\"reason\":\"" + reason + "\""
+	                    + "}"
+	                )
+	                .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed for termination");
+	    }
 	}
 	// /** ========================= GET EMPLOYEE STATUS BY EMPLOYEE ID ========================= */
 	// Purpose:
@@ -686,6 +736,23 @@ public class UserServiceImpl implements UserService {
 
 	    // Save updated entity
 	    userRepository.save(user);
+	    try {
+	        auditFeignClient.logAudit(
+	            AuditRequest.builder()
+	                .level("UPDATE")
+	                .user(user.getEmployeeId())
+	                .role(user.getRole().getName())
+	                .action("REMOVE_PROFILE_IMAGE")
+	                .message("Profile image removed")
+	                .module("USER")
+	                .entity("User")
+	                .entityId(user.getEmployeeId())
+	                .serviceName("user-service")
+	                .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed for image removal");
+	    }
 	}
 	@Override
 
@@ -793,6 +860,23 @@ public class UserServiceImpl implements UserService {
 	    // ================= CREATE ACTUAL USER =================
 	    // Pass original ADMIN as creator
 	    UserResponseDTO savedUser = saveUserDirectly(request, originalAdmin, null);
+	    try {
+	        auditFeignClient.logAudit(
+	            AuditRequest.builder()
+	                .level("APPROVE")
+	                .user(approver.getEmployeeId()) // WHO
+	                .role(approver.getRole().getName())
+	                .action("APPROVE_PENDING_EMPLOYEE")
+	                .message("Pending employee approved")
+	                .module("USER")
+	                .entity("PendingEmployee")
+	                .entityId(employeeId) // TO WHOM
+	                .serviceName("user-service")
+	                .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed for approval");
+	    }
 
 	    // ================= CLEANUP =================
 	    // Remove record from pending table after successful approval
@@ -867,20 +951,29 @@ public class UserServiceImpl implements UserService {
 
 	    // ================= AUDIT LOGGING =================
 	    // Record user creation event for tracking and compliance
-	    auditFeignClient.logAudit(
+	    try {
+	        auditFeignClient.logAudit(
 	            AuditRequest.builder()
-	                    .level("CREATE")
-	                    .user(creator.getEmployeeId())
-	                    .role(creator.getRole().getName())
-	                    .action("CREATE_USER")
-	                    .message("User created with employeeId " + savedUser.getEmployeeId())
-	                    .module("USER")
-	                    .entity("User")
-	                    .entityId(savedUser.getEmployeeId())
-	                    .serviceName("user-service")
-	                    .details("{\"role\":\"" + savedUser.getRole().getName() + "\"}")
-	                    .build()
-	    );
+	                .level("CREATE")
+	                .user(creator.getEmployeeId()) // WHO
+	                .role(creator.getRole().getName())
+	                .action("CREATE_USER")
+	                .message("User created")
+	                .module("USER")
+	                .entity("User")
+	                .entityId(savedUser.getEmployeeId()) // TO WHOM
+	                .serviceName("user-service")
+	                .details(
+	                    "{"
+	                    + "\"createdBy\":\"" + creator.getEmployeeId() + "\","
+	                    + "\"role\":\"" + savedUser.getRole().getName() + "\""
+	                    + "}"
+	                )
+	                .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed for user creation");
+	    }
 
 	    // ================= NOTIFICATION =================
 	    // Notify ADMIN after successful user creation
@@ -944,6 +1037,24 @@ public class UserServiceImpl implements UserService {
 
 	    // Save updated user
 	    userRepository.save(targetUser);
+	    try {
+	        auditFeignClient.logAudit(
+	            AuditRequest.builder()
+	                .level("UPDATE")
+	                .user("SYSTEM") // If no actor passed
+	                .role("SYSTEM")
+	                .action("PROMOTE_USER")
+	                .message("User promoted to " + newRoleName)
+	                .module("USER")
+	                .entity("User")
+	                .entityId(employeeId)
+	                .serviceName("user-service")
+	                .details("{\"newRole\":\"" + newRoleName + "\"}")
+	                .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed for promotion");
+	    }
 	}
 	
 
@@ -1129,6 +1240,26 @@ public class UserServiceImpl implements UserService {
 	    }
 
 	    // Optional: You can log rejection reason here if needed
+	    try {
+	        auditFeignClient.logAudit(
+	            AuditRequest.builder()
+	                .level("DELETE")
+	                .user(approver.getEmployeeId()) // WHO
+	                .role(approver.getRole().getName())
+	                .action("REJECT_PENDING_EMPLOYEE")
+	                .message("Pending employee rejected")
+	                .module("USER")
+	                .entity("PendingEmployee")
+	                .entityId(employeeId) // TO WHOM
+	                .serviceName("user-service")
+	                .details(
+	                    "{\"reason\":\"" + reason + "\"}"
+	                )
+	                .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed for rejection");
+	    }
 
 	    // Delete pending request
 	    pendingEmployeeRepository.delete(pending);

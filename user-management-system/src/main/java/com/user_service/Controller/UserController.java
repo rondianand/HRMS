@@ -177,9 +177,6 @@ public class UserController {
 	@GetMapping("/by-role")
 	public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
 		return userService.getEmployeesByRole(role);
-	}
-
-	     return ResponseEntity.ok(userService.getEmployeeByDepartment(employeeId));
 	 }
 	 
 	 @GetMapping("/super_admin/pending")

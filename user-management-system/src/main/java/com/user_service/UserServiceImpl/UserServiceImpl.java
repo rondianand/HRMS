@@ -80,7 +80,6 @@ public class UserServiceImpl implements UserService {
 	    if ("ADMIN".equalsIgnoreCase(creatorRole) && !"EMPLOYEE".equalsIgnoreCase(targetRole)) {
 	        throw new AuthenticationServiceException("ADMIN can create only EMPLOYEE");
 
-<<<<<<< HEAD
 	    // SUPER_ADMIN can create specific higher-level roles only
 	    } else if ("SUPER_ADMIN".equalsIgnoreCase(creatorRole) && !List
 	            .of("ADMIN", "HR", "OPERATIONAL_MANAGER", "PROJECT_MANAGER", "SECURITY_ADMIN")
@@ -88,7 +87,6 @@ public class UserServiceImpl implements UserService {
 	        throw new AuthenticationServiceException(
 	                "SUPER_ADMIN can create only ADMIN, HR, OPERATIONAL_MANAGER, SECURITY_ADMIN");
 	    }
-=======
 		/** Role-based creation rules */
 		if ("ADMIN".equalsIgnoreCase(creatorRole)) {
 			if (!List.of("EMPLOYEE").contains(targetRole)) {
@@ -103,7 +101,6 @@ public class UserServiceImpl implements UserService {
 		} else {
 			throw new AuthenticationServiceException("Permission denied");
 		}
->>>>>>> 2e9661ca0776914558081fa8c207580e16d7cc7e
 
 	    // ================= UNIQUENESS VALIDATION =================
 	    // Ensure email and employeeId are unique in system
@@ -1280,6 +1277,7 @@ public class UserServiceImpl implements UserService {
 
 	    // Delete pending request
 	    pendingEmployeeRepository.delete(pending);
+	}
 	/**
 	 * To get all the project managers to display to assign projects by super admin
 	 * by chandrabose

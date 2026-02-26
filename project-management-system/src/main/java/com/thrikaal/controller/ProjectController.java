@@ -44,6 +44,7 @@ public class ProjectController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
 	}
 
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	@GetMapping("/getall-projects")
 	public ResponseEntity<List<ProjectResponseDTO>> getAllProjects() {
 		return ResponseEntity.ok(projectService.getAllProjects());

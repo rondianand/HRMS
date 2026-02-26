@@ -12,4 +12,5 @@ public class UserStatusDTO {
 	private boolean active;
 	private String terminationReason;
 	private LocalDateTime terminatedAt;
+	
 }

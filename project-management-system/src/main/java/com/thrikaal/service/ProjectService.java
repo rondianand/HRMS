@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -227,45 +228,7 @@ public class ProjectService {
 
 		// Update only non-null fields
 
-		if (dto.getName() != null) {
-			project.setName(dto.getName());
-		}
-
-		if (dto.getDescription() != null) {
-			project.setDescription(dto.getDescription());
-		}
-
-		if (dto.getClientId() != null) {
-			project.setClientId(dto.getClientId());
-		}
-
-		if (dto.getStatus() != null) {
-			project.setStatus(dto.getStatus());
-		}
-
-		if (dto.getPriority() != null) {
-			project.setPriority(dto.getPriority());
-		}
-
-		if (dto.getStartDate() != null) {
-			project.setStartDate(dto.getStartDate());
-		}
-
-		if (dto.getEndDate() != null) {
-			project.setEndDate(dto.getEndDate());
-		}
-
-		if (dto.getBudget() != null) {
-			project.setBudget(dto.getBudget());
-		}
-
-		if (dto.getCurrency() != null) {
-			project.setCurrency(dto.getCurrency());
-		}
-
-		if (dto.getProjectManagerId() != null) {
-			project.setProjectManagerId(dto.getProjectManagerId());
-		}
+		updateIfNotNull(project, dto);
 		
 		String title = " Project Partially Updated: " + dto.getName();
 
@@ -276,7 +239,6 @@ public class ProjectService {
 		dto2.setTitle(title);
 		notificationClient.createNotificationForServices(dto2);
 		
-
 		return mapToDTO(project);
 	}
 
@@ -312,5 +274,18 @@ public class ProjectService {
 		dto.setDocuments(documentDTOs);
 
 		return dto;
+	}
+
+	private void updateIfNotNull(Project project, ProjectRequestDTO dto) {
+		Optional.ofNullable(dto.getName()).ifPresent(project::setName);
+		Optional.ofNullable(dto.getDescription()).ifPresent(project::setDescription);
+		Optional.ofNullable(dto.getClientId()).ifPresent(project::setClientId);
+		Optional.ofNullable(dto.getStatus()).ifPresent(project::setStatus);
+		Optional.ofNullable(dto.getPriority()).ifPresent(project::setPriority);
+		Optional.ofNullable(dto.getStartDate()).ifPresent(project::setStartDate);
+		Optional.ofNullable(dto.getEndDate()).ifPresent(project::setEndDate);
+		Optional.ofNullable(dto.getBudget()).ifPresent(project::setBudget);
+		Optional.ofNullable(dto.getCurrency()).ifPresent(project::setCurrency);
+		Optional.ofNullable(dto.getProjectManagerId()).ifPresent(project::setProjectManagerId);
 	}
 }

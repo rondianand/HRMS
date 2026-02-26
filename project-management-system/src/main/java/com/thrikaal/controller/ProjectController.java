@@ -59,7 +59,7 @@ public class ProjectController {
 	}
 
 	@PreAuthorize("hasRole('SUPER_ADMIN')")
-	@PutMapping("/code/{projectCode}")
+	@PutMapping("/update/{projectCode}")
 	public ResponseEntity<ProjectResponseDTO> updateProject(@PathVariable String projectCode,
 			@RequestBody ProjectRequestDTO dto) {
 
@@ -69,7 +69,7 @@ public class ProjectController {
 	}
 
 	@PreAuthorize("hasRole('SUPER_ADMIN')")
-	@PatchMapping("/code/{projectCode}")
+	@PatchMapping("/update/{projectCode}")
 	public ResponseEntity<ProjectResponseDTO> partialUpdateProject(@PathVariable String projectCode,
 			@RequestBody ProjectRequestDTO dto) {
 

@@ -58,6 +58,7 @@ spring:
           predicates:
             - Path=/tickets/**
 
+
         # EMPLOYEE HUB
         - id: employee-hub
           uri: lb://employee-hub

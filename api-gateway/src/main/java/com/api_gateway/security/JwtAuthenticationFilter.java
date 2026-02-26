@@ -122,7 +122,12 @@ public class JwtAuthenticationFilter implements WebFilter {
 	private boolean isAuthorized(String path, List<String> roles) {
 
 		// ADMIN or HR can register users
-		if (path.equals("/api/users/register")|| path.equals("/api/users/by-department") || path.equals("/api/users/by-employee")) {
+		
+		if (path.equals("/api/users/register")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")|| r.equalsIgnoreCase("SUPER_ADMIN"));
+		}
+		
+		if (path.equals("/api/users/by-department") || path.equals("/api/users/by-employee")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
@@ -130,9 +135,12 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		if (path.startsWith("/api/hr/"))
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("HR"));
-		if (path.startsWith("/api/ceo/"))
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("CEO"));
-
+		
+		// SUPER_ADMIN endpoints
+		if (path.startsWith("/api/users/super_admin/")) {
+		    return roles.stream()
+		            .anyMatch(r -> r.equalsIgnoreCase("SUPER_ADMIN"));
+		}
 		if (path.startsWith("/api/employee_attend/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
@@ -140,11 +148,11 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
 		if (path.startsWith("/api/employee-hub/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")||r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		if (path.startsWith("/api/audit-log/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")||r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		if (path.startsWith("/tickets/")) {

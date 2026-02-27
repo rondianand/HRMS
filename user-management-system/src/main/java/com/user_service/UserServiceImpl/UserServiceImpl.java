@@ -254,16 +254,6 @@ public class UserServiceImpl implements UserService {
 
 		log.info("Login successful for email={}, role={}", user.getEmail(), user.getRole().getName());
 		
-		String title = "CheckedIn: ";
-
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(user.getEmployeeId());
-		dto2.setEmployeeId(user.getEmployeeId());
-		dto2.setMessage("CheckedIn Sucessfully at: " + LocalDateTime.now());
-		dto2.setTitle(title);
-
-		notificationClient.createNotificationForServices(dto2);
-
 		return responseDTO;
 	}
 	// ========================= FIND =========================
@@ -997,11 +987,10 @@ public class UserServiceImpl implements UserService {
 		// ================= NOTIFICATION =================
 		// Notify ADMIN after successful user creation
 		List<UserResponseDTO> admins = getEmployeesByRole("ADMIN");
-		if (admins == null || admins.isEmpty())
-			throw new RuntimeException("No ADMIN found to assign ticket");
+	
 
 		String title = "Employee Registration " + LocalDateTime.now();
-		String adminEmployeeId = admins.get(0).getEmployeeId();
+		String adminEmployeeId = creator.getEmployeeId();
 
 	    NotificationDto dto2 = new NotificationDto();
 	    dto2.setCreatedBy(adminEmployeeId);

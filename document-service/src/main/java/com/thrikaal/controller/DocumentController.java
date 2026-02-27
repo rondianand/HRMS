@@ -16,6 +16,18 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
+/**
+ * REST Controller responsible for handling Document Management operations.
+ *
+ * Functional Responsibilities: - Upload employee documents - Retrieve documents
+ * - Download documents - Delete documents - Verify documents - Retrieve
+ * document status summaries
+ *
+ * Security: - All endpoints require authenticated users. - Authorization
+ * validation is performed before sensitive operations.
+ *
+ * Base URL: /api/documents
+ */
 @RestController
 @RequestMapping("/api/documents")
 @RequiredArgsConstructor
@@ -24,6 +36,17 @@ public class DocumentController {
 
 	private final DocumentService documentService;
 
+	/**
+	 * Uploads a new document for a given employee.
+	 *
+	 * Business Flow: - Validates authenticated user - Accepts multipart file +
+	 * metadata - Delegates storage and validation logic to service layer
+	 *
+	 * @param file Uploaded file
+	 * @param data Metadata (employeeId, documentType)
+	 * @param user Authenticated user
+	 * @return Uploaded document details
+	 */
 	@PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<DocumentResponseDTO> uploadDocument(@RequestPart("file") MultipartFile file,
 			@Valid @RequestPart("data") DocumentUploadRequestDTO data, @AuthenticationPrincipal CurrentUser user) {
@@ -39,6 +62,13 @@ public class DocumentController {
 		return ResponseEntity.ok(response);
 	}
 
+	/**
+	 * Retrieves all documents for a given employee.
+	 *
+	 * @param employeeId Target employee ID
+	 * @param user       Authenticated user
+	 * @return List of DocumentResponseDTO
+	 */
 	@GetMapping("/getAll/{employeeId}")
 	public ResponseEntity<List<DocumentResponseDTO>> getDocuments(@PathVariable String employeeId,
 			@AuthenticationPrincipal CurrentUser user) {
@@ -55,6 +85,14 @@ public class DocumentController {
 
 	}
 
+	/**
+	 * Retrieves metadata and content details for a specific document.
+	 *
+	 * @param employeeId Employee identifier
+	 * @param documentId Document identifier
+	 * @param user       Authenticated user
+	 * @return DocumentGetResponseDTO
+	 */
 	@GetMapping("/get/{employeeId}/{documentId}")
 	public ResponseEntity<DocumentGetResponseDTO> getDocument(@PathVariable String employeeId,
 			@PathVariable Long documentId, @AuthenticationPrincipal CurrentUser user) {
@@ -68,6 +106,13 @@ public class DocumentController {
 		return ResponseEntity.ok(dto);
 	}
 
+	/**
+	 * Downloads the actual binary content of a document.
+	 *
+	 * @param documentId Document identifier
+	 * @param user       Authenticated user
+	 * @return File as byte array with appropriate headers
+	 */
 	@GetMapping("/download/{documentId}")
 	public ResponseEntity<byte[]> downloadDocument(@PathVariable Long documentId,
 			@AuthenticationPrincipal CurrentUser user) {
@@ -83,6 +128,14 @@ public class DocumentController {
 				.body(dto.getFileData());
 	}
 
+	/**
+	 * Deletes a document for a given employee.
+	 *
+	 * @param employeeId Employee identifier
+	 * @param documentId Document identifier
+	 * @param user       Authenticated user
+	 * @return No content response
+	 */
 	@DeleteMapping("/delete/{employeeId}/{documentId}")
 	public ResponseEntity<Void> deleteDocument(@PathVariable String employeeId, @PathVariable Long documentId,
 			@AuthenticationPrincipal CurrentUser user) {
@@ -96,6 +149,13 @@ public class DocumentController {
 		return ResponseEntity.noContent().build();
 	}
 
+	/**
+	 * Retrieves document verification status for a specific employee.
+	 *
+	 * @param employeeId Employee identifier
+	 * @param user       Authenticated user
+	 * @return DocumentStatusResponseDTO
+	 */
 	@GetMapping("/status/{employeeId}")
 	public ResponseEntity<DocumentStatusResponseDTO> getStatus(@PathVariable String employeeId,
 			@AuthenticationPrincipal CurrentUser user) {
@@ -109,6 +169,12 @@ public class DocumentController {
 		return ResponseEntity.ok(status);
 	}
 
+	/**
+	 * Retrieves document status summary for all employees (Admin view).
+	 *
+	 * @param user Authenticated admin
+	 * @return List of DocumentStatusResponseDTO
+	 */
 	@GetMapping("/status")
 	public ResponseEntity<List<DocumentStatusResponseDTO>> getAllStatuses(@AuthenticationPrincipal CurrentUser user) {
 
@@ -119,6 +185,12 @@ public class DocumentController {
 		return ResponseEntity.ok(statuses);
 	}
 
+	/**
+	 * Retrieves documents belonging to the currently authenticated user.
+	 *
+	 * @param user Authenticated user
+	 * @return List of DocumentResponseDTO
+	 */
 	@GetMapping("/my")
 	public ResponseEntity<List<DocumentResponseDTO>> getMyDocuments(@AuthenticationPrincipal CurrentUser user) {
 
@@ -133,20 +205,35 @@ public class DocumentController {
 		return ResponseEntity.ok(docs);
 	}
 
-	
+	/**
+	 * Verifies a document for a given employee.
+	 *
+	 * Typically performed by an admin or authorized personnel.
+	 *
+	 * @param employeeId Employee identifier
+	 * @param documentId Document identifier
+	 * @param user       Authenticated user
+	 * @return Verification status message
+	 */
 	@GetMapping("/verify/{employeeId}/{documentId}")
 	public ResponseEntity<String> verifyDocument(@PathVariable String employeeId, @PathVariable Long documentId,
 			@AuthenticationPrincipal CurrentUser user) {
 
 		log.warn("Verify API called | employeeId={}, documentId={}", user.getEmployeeId(), documentId);
 
-		String status=documentService.verifyDocument(documentId, employeeId);
+		String status = documentService.verifyDocument(documentId, employeeId);
 
 		log.info("Document Verified | documentId={}", documentId);
 
 		return ResponseEntity.ok(status);
 	}
-	
+
+	/**
+	 * Validates authentication of the current user.
+	 *
+	 * @param user Current authenticated user
+	 * @throws UnauthorizedAccessException if authentication details are missing
+	 */
 	private void validateAuth(CurrentUser user) {
 		if (user == null || user.getEmployeeId() == null) {
 			log.error("Unauthorized access attempt");

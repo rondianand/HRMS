@@ -10,7 +10,7 @@ import java.util.Set;
 @NoArgsConstructor
 public class TeamRequestDTO {
 
-	@NotBlank
+	@NotBlank(message = "name must not be null")
 	private String name;
 
 	@NotNull

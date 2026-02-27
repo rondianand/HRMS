@@ -15,12 +15,12 @@ import java.time.OffsetDateTime;
 @Builder
 public class CreateTaskRequestDTO {
 
-    @NotBlank
+    @NotBlank(message = "Task title is required")
     private String title;
 
     private String description;
 
-    @NotNull
+    @NotNull(message = "Assignee type is required (EMPLOYEE / TEAM / DEPARTMENT)")
     private AssigneeType assigneeType;
 
     // Used only when assigneeType = EMPLOYEE
@@ -32,9 +32,9 @@ public class CreateTaskRequestDTO {
     // Used only when assigneeType = DEPARTMENT
     private String department;
 
-    @NotNull
+    @NotNull(message = "Task priority is required")
     private TaskPriority priority;
 
-    @NotNull
+    @NotNull(message = "Task deadline is required")
     private OffsetDateTime deadlineAt;
 }

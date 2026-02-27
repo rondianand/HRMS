@@ -161,8 +161,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 		
 		//NOTIFICATIONS PATH MATCHING
 
-		if (path.startsWith("/api/notifications/getMyNotifications") || path.startsWith("/api/notifications/service")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
+		if (path.startsWith("/api/notifications/getMyNotifications") || path.startsWith("/api/notifications/service")||path.startsWith("/api/notifications/service/team")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")||r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		if (path.startsWith("/api/notifications/create") || path.startsWith("/api/notifications/users")

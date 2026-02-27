@@ -10,7 +10,7 @@ import com.examployee_hub.entity.TerminationRequest;
 import com.examployee_hub.feignclients.*;
 import com.examployee_hub.repo.TerminationRequestRepository;
 import com.examployee_hub.securityconfig.CurrentUser;
-import com.user_service.DTO.NotificationDto;
+
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;

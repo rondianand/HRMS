@@ -7,7 +7,9 @@ import lombok.*;
 @AllArgsConstructor
 @NoArgsConstructor
 public class SelfTaskDTO {
-	@NotBlank
-	private String title;
-	private String description;
+	 @NotBlank(message = "Task title is required")
+	    private String title;
+
+	    @NotBlank(message = "Task description is required")
+	    private String description;
 }

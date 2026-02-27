@@ -49,39 +49,39 @@ public class UserServiceImpl implements UserService {
 
 	private final NotificationClient notificationClient;
 
-	private final List<String> ADMIN_TIERS = List.of("ADMIN");
+	private final List<String> ADMIN_TIERS = List.of("ADMIN", "EMPLOYEE", "HR", "OPERATIONAL_MANAGER",
+			"PROJECT_MANAGER", "SECURITY_ADMIN");
 
-	// /** ========================= REGISTER ========================= */
-	// Purpose:
-	// This method handles user registration based on role-based hierarchy rules.
-	// - SUPER_ADMIN can directly create high-level roles.
-	// - ADMIN can only create EMPLOYEE (stored in pending table first).
-	// - Ensures uniqueness of email and employeeId.
-	// - Applies security validation using authenticated creator from
-	// SecurityContext.
-	// - Uses transaction management to ensure data consistency.
-
+	/** ========================= REGISTER ========================= */
+	/**
+	 * Purpose: This method handles user registration based on role-based hierarchy
+	 * rules. - SUPER_ADMIN can directly create high-level roles. - ADMIN can only
+	 * create EMPLOYEE (stored in pending table first). - Ensures uniqueness of
+	 * email and employeeId. - Applies security validation using authenticated
+	 * creator from SecurityContext. - Uses transaction management to ensure data
+	 * consistency.
+	 */
 	@Override
 	@Transactional
 	public UserResponseDTO register(UserRegisterRequestDTO request, MultipartFile image) {
 
-		// Get authenticated user (creator) email from JWT Security Context
+		/** Get authenticated user (creator) email from JWT Security Context */
 		String creatorEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 
-		// Fetch creator details from database
+		/** Fetch creator details from database */
 		User creator = userRepository.findByEmail(creatorEmail)
 				.orElseThrow(() -> new UserNotFoundException("Creator not found with email: " + creatorEmail));
 
-		// Get creator role and target role (requested role)
+		/** Get creator role and target role (requested role) */
 		String creatorRole = creator.getRole().getName();
 		String targetRole = request.getRole().toUpperCase();
 
-		// ================= ROLE-BASED CREATION VALIDATION =================
-		// ADMIN can only create EMPLOYEE
+		/** ================= ROLE-BASED CREATION VALIDATION ================= */
+		/** ADMIN can only create EMPLOYEE */
 		if ("ADMIN".equalsIgnoreCase(creatorRole) && !"EMPLOYEE".equalsIgnoreCase(targetRole)) {
 			throw new AuthenticationServiceException("ADMIN can create only EMPLOYEE");
 
-			// SUPER_ADMIN can create specific higher-level roles only
+			/** SUPER_ADMIN can create specific higher-level roles only */
 		} else if ("SUPER_ADMIN".equalsIgnoreCase(creatorRole) && !List
 				.of("ADMIN", "HR", "OPERATIONAL_MANAGER", "PROJECT_MANAGER", "SECURITY_ADMIN").contains(targetRole)) {
 			throw new AuthenticationServiceException(
@@ -102,17 +102,19 @@ public class UserServiceImpl implements UserService {
 			throw new AuthenticationServiceException("Permission denied");
 		}
 
-		// ================= UNIQUENESS VALIDATION =================
-		// Ensure email and employeeId are unique in system
+		/** ================= UNIQUENESS VALIDATION ================= */
+		/** Ensure email and employeeId are unique in system */
 		if (userRepository.existsByEmail(request.getEmail())
 				|| userRepository.existsByEmployeeId(request.getEmployeeId())) {
 			throw new RuntimeException("Email or EmployeeId already exists");
 		}
 
-		// ================= ADMIN FLOW =================
-		// If creator is ADMIN → save data into PendingEmployee table
-		// Super Admin must approve before actual user creation
-
+		/**
+		 * ============================== ADMIN FLOW ================================ If
+		 * creator is ADMIN → save data into PendingEmployee table Super Admin must
+		 * approve before actual user creation
+		 * 
+		 */
 		if ("ADMIN".equalsIgnoreCase(creatorRole)) {
 
 			// Date of Joining is mandatory for employee creation
@@ -156,7 +158,7 @@ public class UserServiceImpl implements UserService {
 				log.warn("Audit failed for pending employee creation");
 			}
 
-			// Return response DTO (without creating actual user yet)
+			/* Return response DTO (without creating actual user yet) */
 			return UserResponseDTO.builder().employeeId(pending.getEmployeeId()).email(pending.getEmail())
 					.firstName(pending.getFirstName()).lastName(pending.getLastName())
 					.department(pending.getDepartment()).designation(pending.getDesignation()).role(pending.getRole())
@@ -166,8 +168,8 @@ public class UserServiceImpl implements UserService {
 					.createdByEmployeeId(creator.getEmployeeId()).createdByRole(creatorRole).build();
 		}
 
-		// ================= SUPER_ADMIN FLOW =================
-		// If creator is SUPER_ADMIN → directly create and save user
+		/* ================= SUPER_ADMIN FLOW ================= */
+		/* If creator is SUPER_ADMIN → directly create and save user */
 		return saveUserDirectly(request, creator, image);
 	}
 
@@ -233,9 +235,9 @@ public class UserServiceImpl implements UserService {
 
 		return responseDTO;
 	}
-	// ========================= FIND =========================
 
-	// ========================= PROFILE =========================
+	/** ========================= FIND ========================= */
+	/** ========================= PROFILE ========================= */
 	@Transactional(readOnly = true)
 	public UserResponseDTO getProfile(String email) {
 		User user = userRepository.findByEmail(email)
@@ -302,9 +304,8 @@ public class UserServiceImpl implements UserService {
 		return userMapper.toResponse(userRepository.save(user));
 	}
 
-	// ========================= REPORTING =========================
-
-	// ========================= HELPERS =========================
+	/** ========================= REPORTING ======================= */
+	/** ========================= HELPERS ========================= */
 	private String normalizePhone(String phone) {
 		return phone == null ? null : phone.startsWith("+91") ? phone : "+91" + phone;
 	}
@@ -340,17 +341,17 @@ public class UserServiceImpl implements UserService {
 
 		User user = findByEmployeeId(employeeId);
 
-		// 1️) Validate current password
+		/* 1️) Validate current password */
 		if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
 			throw new InvalidCredentialsException("Current password incorrect");
 		}
 
-		// 2️) Prevent reuse
+		/* 2️) Prevent reuse */
 		if (passwordEncoder.matches(request.getNewPassword(), user.getPassword())) {
 			throw new InvalidCredentialsException("New password cannot be same");
 		}
 
-		// 3️) Update
+		/* 3️) Update */
 		user.setPassword(passwordEncoder.encode(request.getNewPassword()));
 		user.setUpdatedAt(LocalDateTime.now());
 
@@ -388,7 +389,7 @@ public class UserServiceImpl implements UserService {
 
 		List<EmployeeDTO> employeeDTOList = allEmployees.stream()
 				.map(user -> new EmployeeDTO(user.getEmployeeId(), user.getDateOfJoining(), user.getDepartment(),
-						user.getFirstName(), user.getLastName(), user.getRole().getName(), user.getProfileImage()))
+						user.getFirstName(), user.getLastName(), user.getRole(), user.getProfileImage()))
 				.collect(Collectors.toList());
 
 		return employeeDTOList;
@@ -396,7 +397,7 @@ public class UserServiceImpl implements UserService {
 
 	@Override
 	public List<String> getAllDepartments() {
-		// Returns distinct department names, sorted, no null/blank
+		/* Returns distinct department names, sorted, no null/blank */
 		return userRepository.findDistinctDepartments().stream().filter(d -> d != null && !d.trim().isEmpty())
 				.map(String::trim).distinct().sorted().toList();
 	}
@@ -428,118 +429,115 @@ public class UserServiceImpl implements UserService {
 				.department(user.getDepartment()).build();
 	}
 
-	// /** ========================= GET EMPLOYEES CREATED BY ADMIN
-	// ========================= */
-	// Purpose:
-	// This method returns users based on logged-in user's role.
-	//
-	// Business Rules:
-	// - SUPER_ADMIN can view:
-//	      1) All management roles (ADMIN, PROJECT_MANAGER, HR, OPERATIONAL_MANAGER, SECURITY_ADMIN)
-//	      2) All EMPLOYEEs created by ADMIN
-	// - ADMIN can view:
-//	      1) Only EMPLOYEEs created by themselves
-	// - Other roles are denied access.
-	//
-	// Security:
-	// - Uses SecurityContext to identify logged-in user.
-	// - Method is marked as readOnly transaction for performance optimization.
+	/**
+	 * ========= GET EMPLOYEES CREATED BY ADMIN =========
+	 */
 
+	/**
+	 * Purpose: This method returns users based on logged-in user's role.
+	 * 
+	 * Business Rules: - SUPER_ADMIN can view: 1) All management roles (ADMIN,
+	 * PROJECT_MANAGER, HR, OPERATIONAL_MANAGER, SECURITY_ADMIN) 2) All EMPLOYEEs
+	 * created by ADMIN - ADMIN can view: 1) Only EMPLOYEEs created by themselves -
+	 * Other roles are denied access.
+	 * 
+	 * Security: - Uses SecurityContext to identify logged-in user. - Method is
+	 * marked as readOnly transaction for performance optimization.
+	 */
 	@Override
 	@Transactional(readOnly = true)
 	public List<UserResponseDTO> getEmployeesCreatedByAdmin() {
 
-		// Get logged-in user email from JWT Security Context
+		/* Get logged-in user email from JWT Security Context */
 		String loggedInEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 
-		// Fetch logged-in user details from database
+		/* Fetch logged-in user details from database */
 		User loggedInUser = userRepository.findByEmail(loggedInEmail)
 				.orElseThrow(() -> new UserNotFoundException("User not found"));
 
-		// Get user's role
+		/* Get user's role */
 		Role loggedInRole = loggedInUser.getRole();
 
-		// List to store final result users
+		/* List to store final result users */
 		List<User> resultUsers = new ArrayList<>();
 
-		// ================= SUPER_ADMIN FLOW =================
+		/* ================= SUPER_ADMIN FLOW ================= */
 		if ("SUPER_ADMIN".equalsIgnoreCase(loggedInRole.getName())) {
 
-			// Fetch ADMIN role from database (avoiding hardcoded IDs)
+			/* Fetch ADMIN role from database (avoiding hardcoded IDs) */
 			Role adminRole = roleRepository.findByName("ADMIN").orElseThrow();
 
-			// 1️⃣ Define management roles allowed for SUPER_ADMIN
+			/* 1️ Define management roles allowed for SUPER_ADMIN */
 			List<String> managementRoles = List.of("ADMIN", "PROJECT_MANAGER", "HR", "OPERATIONAL_MANAGER",
 					"SECURITY_ADMIN");
 
-			// Fetch all active users having management roles
+			/* Fetch all active users having management roles */
 			List<User> managers = userRepository.findByRole_NameInAndActiveTrue(managementRoles);
 
-			// 2️⃣ Fetch employees created by ADMIN users
+			/* 2️ Fetch employees created by ADMIN users */
 			List<User> employees = userRepository.findByRoleAndCreatedBy_RoleAndActiveTrue(
 					roleRepository.findByName("EMPLOYEE").orElseThrow(), adminRole);
 
-			// Combine both lists
+			/* Combine both lists */
 			resultUsers.addAll(managers);
 			resultUsers.addAll(employees);
 		}
 
-		// ================= ADMIN FLOW =================
+		/* ================= ADMIN FLOW ================= */
 		else if ("ADMIN".equalsIgnoreCase(loggedInRole.getName())) {
 
-			// Fetch EMPLOYEE role
+			/* Fetch EMPLOYEE role */
 			Role employeeRole = roleRepository.findByName("EMPLOYEE").orElseThrow();
 
-			// Fetch only employees created by this ADMIN
+			/* Fetch only employees created by this ADMIN */
 			resultUsers = userRepository.findByCreatedByAndRoleAndActiveTrue(loggedInUser, employeeRole);
 		}
 
-		// ================= ACCESS CONTROL =================
+		/* ================= ACCESS CONTROL ================= */
 		else {
 			throw new AuthenticationServiceException("Access denied. Only ADMIN or SUPER_ADMIN allowed.");
 		}
 
-		// Convert Entity → DTO and return
+		/* Convert Entity → DTO and return */
 		return resultUsers.stream().map(userMapper::toResponse).toList();
 	}
 
-	// /** ========================= TERMINATE EMPLOYEE ========================= */
-
+	/** ========================= TERMINATE EMPLOYEE ========================= */
 	@Override
 	@Transactional
 	public void terminateUser(String employeeId, String reason, String terminatedBy) {
 
-		// ================= TARGET USER =================
+		/* ================= TARGET USER ================= */
 		User targetUser = userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new RuntimeException("Target user not found"));
 
-		// ================= PREVENT DOUBLE TERMINATION =================
+		/* ================= PREVENT DOUBLE TERMINATION ================= */
 		if (!targetUser.isActive()) {
 			throw new RuntimeException("Employee already terminated");
 		}
 
-		// ================= ACTOR USER =================
+		/* ================= ACTOR USER ================= */
 		User actor = userRepository.findByEmployeeId(terminatedBy)
 				.orElseThrow(() -> new RuntimeException("Terminator not found"));
 
 		String actorRole = actor.getRole().getName();
 		String targetRole = targetUser.getRole().getName();
 
-		// ================= RULE 1 =================
+		/* ================= RULE 1 ================= */
 		if (!"SUPER_ADMIN".equalsIgnoreCase(actorRole)) {
 			throw new RuntimeException("Only SUPER_ADMIN can directly terminate users");
 		}
 
-		// ================= RULE 2 =================
+		/* ================= RULE 2 ================= */
 		if ("SUPER_ADMIN".equalsIgnoreCase(targetRole)) {
 			throw new RuntimeException("SUPER_ADMIN cannot terminate another SUPER_ADMIN");
 		}
 
-		// ================= SOFT DELETE =================
+		/* ================= SOFT DELETE ================= */
 		targetUser.setActive(false);
 		userRepository.save(targetUser);
 
-		// ================= STORE TERMINATION =================
+		/* ================= STORE TERMINATION ================= */
 		TerminatedEmployee terminated = new TerminatedEmployee();
 		terminated.setEmployeeId(targetUser.getEmployeeId());
 		terminated.setUsername(targetUser.getUsername());
@@ -551,7 +549,7 @@ public class UserServiceImpl implements UserService {
 
 		terminatedEmployeeRepository.save(terminated);
 
-		// ================= AUDIT =================
+		/* ================= AUDIT ================= */
 		try {
 			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(actor.getEmployeeId()) // WHO
 																											// (SUPER_ADMIN)
@@ -563,37 +561,21 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			log.warn("Audit failed for termination");
 		}
-
-		String title = "Termination: ";
-
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(terminatedBy);
-		dto2.setEmployeeId(targetUser.getEmployeeId());
-		dto2.setMessage("You have been terminated:  " + LocalDateTime.now());
-		dto2.setTitle(title);
-
-		notificationClient.createNotificationForServices(dto2);
-
 	}
-	// /** ========================= GET EMPLOYEE STATUS BY EMPLOYEE ID
-	// ========================= */
-	// Purpose:
-	// This method returns the current status of an employee.
-	//
-	// What it provides:
-	// - Employee active/inactive status
-	// - If inactive (terminated), it also returns:
-//	      • Termination date
-//	      • Termination reason
-	//
-	// Use Case:
-	// - Admin dashboard
-	// - HR monitoring
-	// - Employee status tracking
-	//
-	// Transaction:
-	// - Marked as readOnly for performance optimization since no data modification
-	// occurs.
+
+	/** =================== GET EMPLOYEE STATUS BY EMPLOYEE ID================= */
+
+	/**
+	 * Purpose: This method returns the current status of an employee.
+	 * 
+	 * What it provides: - Employee active/inactive status - If inactive
+	 * (terminated), it also returns: • Termination date • Termination reason
+	 * 
+	 * Use Case: - Admin dashboard - HR monitoring - Employee status tracking
+	 * 
+	 * Transaction: - Marked as readOnly for performance optimization since no data
+	 * modification occurs.
+	 */
 
 	@Override
 	@Transactional(readOnly = true)
@@ -627,21 +609,16 @@ public class UserServiceImpl implements UserService {
 		return userRepository.findActiveEmployeeIds();
 	}
 
-	// /** ========================= UPDATE ADMIN PROFILE IMAGE
-	// ========================= */
-	// Purpose:
-	// This method allows an ADMIN to update their profile image.
-	//
-	// Business Rules:
-	// - Only users with ADMIN role can update profile image.
-	// - Image is stored as byte array in database.
-	// - Validates user existence before updating.
-	// - Throws exception if image upload fails.
-	//
-	// Use Case:
-	// - Admin dashboard profile settings
-	// - Profile management module
-
+	/** =================== UPDATE ADMIN PROFILE IMAGE=================== */
+	/**
+	 * Purpose: This method allows an ADMIN to update their profile image.
+	 * 
+	 * Business Rules: - Only users with ADMIN role can update profile image. -
+	 * Image is stored as byte array in database. - Validates user existence before
+	 * updating. - Throws exception if image upload fails.
+	 * 
+	 * Use Case: - Admin dashboard profile settings - Profile management module
+	 */
 	@Override
 	public UserResponseDTO updateAdminProfileImage(String employeeId, MultipartFile image) {
 
@@ -667,33 +644,22 @@ public class UserServiceImpl implements UserService {
 		// ================= SAVE UPDATED USER =================
 		userRepository.save(user);
 
-		String title = "Profile Image Updated:  ";
-
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(user.getEmployeeId());
-		dto2.setEmployeeId(user.getEmployeeId());
-		dto2.setMessage("Your Profile Image Updated Sucessfully: " + LocalDateTime.now());
-		dto2.setTitle(title);
-
-		notificationClient.createNotificationForServices(dto2);
-
 		// Convert Entity → DTO and return response
 		return userMapper.toResponse(user);
 	}
 
-	// /** ========================= REMOVE ADMIN PROFILE IMAGE
-	// ========================= */
-	// Purpose:
-	// This method allows an ADMIN to remove their profile image.
-	//
-	// Business Rules:
-	// - Only users with ADMIN role can remove profile image.
-	// - Profile image is cleared by setting it to null in database.
-	// - Validates user existence before performing operation.
-	//
-	// Use Case:
-	// - Admin profile settings
-	// - Image reset functionality
+	/**
+	 * ==================== REMOVE ADMIN PROFILE IMAGE=================
+	 */
+	/**
+	 * Purpose: This method allows an ADMIN to remove their profile image.
+	 * 
+	 * Business Rules: - Only users with ADMIN role can remove profile image. -
+	 * Profile image is cleared by setting it to null in database. - Validates user
+	 * existence before performing operation.
+	 * 
+	 * Use Case: - Admin profile settings - Image reset functionality
+	 */
 
 	@Override
 	public void removeAdminProfileImage(String employeeId) {
@@ -722,16 +688,6 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			log.warn("Audit failed for image removal");
 		}
-
-		String title = "Profile Image Removed:  ";
-
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(user.getEmployeeId());
-		dto2.setEmployeeId(user.getEmployeeId());
-		dto2.setMessage("Your Profile Image Removed Sucessfully: " + LocalDateTime.now());
-		dto2.setTitle(title);
-
-		notificationClient.createNotificationForServices(dto2);
 	}
 
 	@Override
@@ -773,26 +729,26 @@ public class UserServiceImpl implements UserService {
 		return toUserResponse(user);
 	}
 
-	// /** ========================= APPROVE PENDING EMPLOYEE
-	// ========================= */
-	// Purpose:
-	// This method allows a SUPER_ADMIN to approve a pending employee request.
-	//
-	// Business Flow:
-	// 1) Only SUPER_ADMIN can approve.
-	// 2) Fetch pending employee from pending table.
-	// 3) Retrieve original ADMIN who created the request.
-	// 4) Convert PendingEmployee → UserRegisterRequestDTO.
-	// 5) Create actual User record using saveUserDirectly().
-	// 6) Remove record from PendingEmployee table after approval.
-	//
-	// Transaction:
-	// - Marked with @Transactional to ensure atomic operation.
-	// - If any step fails, entire process is rolled back.
+	/**
+	 * ========================= APPROVE PENDING EMPLOYEE =========================
+	 */
+	/**
+	 * Purpose: This method allows a SUPER_ADMIN to approve a pending employee
+	 * request.
+	 * 
+	 * Business Flow: 1) Only SUPER_ADMIN can approve. 2) Fetch pending employee
+	 * from pending table. 3) Retrieve original ADMIN who created the request. 4)
+	 * Convert PendingEmployee → UserRegisterRequestDTO. 5) Create actual User
+	 * record using saveUserDirectly(). 6) Remove record from PendingEmployee table
+	 * after approval.
+	 * 
+	 * Transaction: - Marked with @Transactional to ensure atomic operation. - If
+	 * any step fails, entire process is rolled back.
+	 */
 
 	@Override
 	@Transactional
-	public UserResponseDTO approvePendingEmployee(String employeeId, String approverEmployeeId) {
+	public UserResponseDTO approvePendingEmployee(String employeeId) {
 
 		// ================= GET LOGGED-IN APPROVER =================
 		// Retrieve authenticated user email from SecurityContext (JWT)
@@ -853,33 +809,24 @@ public class UserServiceImpl implements UserService {
 		// Remove record from pending table after successful approval
 		pendingEmployeeRepository.delete(pending);
 
-		String title = "Employee Created:  ";
-
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(approverEmployeeId);
-		dto2.setEmployeeId(employeeId);
-		dto2.setMessage("Employee Created Sucessfully: " + LocalDateTime.now());
-		dto2.setTitle(title);
-
-		notificationClient.createNotificationForServices(dto2);
-
 		return savedUser;
 	}
-	// This method is used by SUPER_ADMIN to create users directly without going
-	// through pending approval workflow.
-	//
-	// Purpose:
-	// - Creates a new user immediately in the system.
-	// - Handles role creation if role does not exist.
-	// - Supports profile image upload.
-	// - Triggers audit logging.
-	// - Sends notification after successful creation.
-	//
-	// Security Context:
-	// - This method is typically called only after SUPER_ADMIN validation.
-	//
-	// Note:
-	// - Includes role auto-creation logic if role is missing in database.
+
+	/**
+	 * This method is used by SUPER_ADMIN to create users directly without going
+	 * through pending approval workflow.
+	 */
+
+	/**
+	 * Purpose: - Creates a new user immediately in the system. - Handles role
+	 * creation if role does not exist. - Supports profile image upload. - Triggers
+	 * audit logging. - Sends notification after successful creation.
+	 * 
+	 * Security Context: - This method is typically called only after SUPER_ADMIN
+	 * validation.
+	 * 
+	 * Note: - Includes role auto-creation logic if role is missing in database.
+	 */
 
 	private UserResponseDTO saveUserDirectly(UserRegisterRequestDTO request, User creator, MultipartFile image) {
 
@@ -941,17 +888,17 @@ public class UserServiceImpl implements UserService {
 
 		// ================= NOTIFICATION =================
 		// Notify ADMIN after successful user creation
-		List<UserResponseDTO> admins = getEmployeesByRole("ADMIN");
-		if (admins == null || admins.isEmpty())
-			throw new RuntimeException("No ADMIN found to assign ticket");
-
+//	    List<UserResponseDTO> admins = getEmployeesByRole("ADMIN");
+//	    if (admins == null || admins.isEmpty())
+//	        throw new RuntimeException("No ADMIN found to assign ticket");
+//
 		String title = "Employee Registration " + LocalDateTime.now();
-		String adminEmployeeId = admins.get(0).getEmployeeId();
+		String adminEmployeeId = creator.getEmployeeId();
 
 		NotificationDto dto2 = new NotificationDto();
 		dto2.setCreatedBy(adminEmployeeId);
 		dto2.setEmployeeId(savedUser.getEmployeeId());
-		dto2.setMessage("Registration Successful: " + LocalDateTime.now());
+		dto2.setMessage("Registration Successful: " + savedUser.getEmployeeId());
 		dto2.setTitle(title);
 
 		notificationClient.createNotificationForServices(dto2);
@@ -959,34 +906,41 @@ public class UserServiceImpl implements UserService {
 		return userMapper.toResponse(savedUser);
 	}
 
-	// This method promotes an EMPLOYEE to an Administrative Tier role.
-	//
-	// Purpose:
-	// - Allows role upgrade from EMPLOYEE to an approved ADMIN tier role.
-	// - Ensures only EMPLOYEE users can be promoted.
-	// - Validates that the new role is part of allowed ADMIN_TIERS list.
-	// - Updates user's role in database.
-	//
-	// Business Rules:
-	// 1) Target user must currently have EMPLOYEE role.
-	// 2) New role must exist in ADMIN_TIERS.
-	// 3) Role must exist in Role table.
-	// 4) After validation, role is updated and saved.
+	/** This method promotes an EMPLOYEE to an Administrative Tier role. */
 
-	public void promoteEmployeeToAdminTier(String employeeId, String newRoleName, String createdBy) {
+	/**
+	 * Purpose: - Allows role upgrade from EMPLOYEE to an approved ADMIN tier role.
+	 * - Ensures only EMPLOYEE users can be promoted. - Validates that the new role
+	 * is part of allowed ADMIN_TIERS list. - Updates user's role in database.
+	 * 
+	 * Business Rules: 1) Target user must currently have EMPLOYEE role. 2) New role
+	 * must exist in ADMIN_TIERS. 3) Role must exist in Role table. 4) After
+	 * validation, role is updated and saved.
+	 */
+
+	@Transactional
+	public void promoteEmployeeToAdminTier(String employeeId, String newRoleName) {
+
+		// ================= GET ACTOR FROM SECURITY CONTEXT =================
+		String actorEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+
+		User actor = userRepository.findByEmail(actorEmail).orElseThrow(() -> new RuntimeException("Actor not found"));
+
+		// Only SUPER_ADMIN can promote
+		if (!"SUPER_ADMIN".equalsIgnoreCase(actor.getRole().getName())) {
+			throw new RuntimeException("Only SUPER_ADMIN can promote users");
+		}
 
 		// ================= FETCH TARGET USER =================
 		User targetUser = userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new RuntimeException("User not found"));
 
 		// ================= VALIDATE CURRENT ROLE =================
-		// Only EMPLOYEE can be promoted
 		if (!"EMPLOYEE".equalsIgnoreCase(targetUser.getRole().getName())) {
 			throw new RuntimeException("Only EMPLOYEE can be promoted.");
 		}
 
 		// ================= VALIDATE NEW ROLE =================
-		// Ensure requested role is part of allowed administrative tiers
 		if (!ADMIN_TIERS.contains(newRoleName)) {
 			throw new RuntimeException("Invalid Administrative Tier role.");
 		}
@@ -996,79 +950,68 @@ public class UserServiceImpl implements UserService {
 
 		// ================= UPDATE ROLE =================
 		targetUser.setRole(newRole);
-
-		// Save updated user
 		userRepository.save(targetUser);
+
+		// ================= AUDIT LOG =================
 		try {
-			auditFeignClient.logAudit(AuditRequest.builder().level("UPDATE").user("SYSTEM") // If no actor passed
-					.role("SYSTEM").action("PROMOTE_USER").message("User promoted to " + newRoleName).module("USER")
-					.entity("User").entityId(employeeId).serviceName("user-service")
-					.details("{\"newRole\":\"" + newRoleName + "\"}").build());
+			auditFeignClient.logAudit(AuditRequest.builder().level("UPDATE").user(actor.getEmployeeId()) // WHO
+					.role(actor.getRole().getName()).action("PROMOTE_USER").message("User promoted to " + newRoleName)
+					.module("USER").entity("User").entityId(targetUser.getEmployeeId()) // TO WHOM
+					.serviceName("user-service").details("{" + "\"promotedBy\":\"" + actor.getEmployeeId() + "\","
+							+ "\"oldRole\":\"EMPLOYEE\"," + "\"newRole\":\"" + newRoleName + "\"" + "}")
+					.build());
 		} catch (Exception ex) {
 			log.warn("Audit failed for promotion");
 		}
-
-		String title = "Promotion: ";
-
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(createdBy);
-		dto2.setEmployeeId(targetUser.getEmployeeId());
-		dto2.setMessage("You have been Promoted to Admin Role: " + LocalDateTime.now());
-		dto2.setTitle(title);
-
-		notificationClient.createNotificationForServices(dto2);
 	}
 
-	// /** ========================= UPDATE SUPER ADMIN DETAILS
-	// ========================= */
-	// Purpose:
-	// This method allows a SUPER_ADMIN to update details of ADMIN or EMPLOYEE
-	// users.
-	//
-	// Business Rules:
-	// 1) Only SUPER_ADMIN can perform this operation.
-	// 2) Target user must be either ADMIN or EMPLOYEE.
-	// 3) Supports partial updates (null-safe field updates).
-	// 4) Supports optional profile image update.
-	// 5) Stores old values for audit tracking.
-	// 6) Records audit log without blocking main transaction.
-	//
-	// Transaction:
-	// - Uses @Transactional to ensure data consistency during update.
+	/** =====================UPDATE SUPER ADMIN DETAILS==================== */
+	/**
+	 * Purpose: This method allows a SUPER_ADMIN to update details of ADMIN or
+	 * EMPLOYEE users.
+	 * 
+	 * Business Rules: 1) Only SUPER_ADMIN can perform this operation. 2) Target
+	 * user must be either ADMIN or EMPLOYEE. 3) Supports partial updates (null-safe
+	 * field updates). 4) Supports optional profile image update. 5) Stores old
+	 * values for audit tracking. 6) Records audit log without blocking main
+	 * transaction.
+	 * 
+	 * Transaction: - Uses @Transactional to ensure data consistency during update.
+	 */
 
 	@Override
 	@Transactional
-	public UserResponseDTO updateSuperAdminDetails(String employeeId, SuperAdminUpdateProfileDTO request,
-			String createdBy) {
+	public UserResponseDTO updateSuperAdminDetails(String employeeId, SuperAdminUpdateProfileDTO request) {
 
-		// ================= 1️⃣ GET LOGGED-IN USER =================
-		// Retrieve authenticated user email from SecurityContext (JWT)
+		/* ================= 1️ GET LOGGED-IN USER ================= */
+		/* Retrieve authenticated user email from SecurityContext (JWT) */
 		String email = SecurityContextHolder.getContext().getAuthentication().getName();
 
-		// Fetch SUPER_ADMIN details
+		/* Fetch SUPER_ADMIN details */
 		User superAdmin = userRepository.findByEmail(email).orElseThrow(() -> new RuntimeException("User not found"));
 
-		// ================= 2️⃣ ROLE VALIDATION =================
-		// Ensure only SUPER_ADMIN can update users
+		/* ================= 2️ ROLE VALIDATION ================= */
+		/* Ensure only SUPER_ADMIN can update users */
 		if (!"SUPER_ADMIN".equalsIgnoreCase(superAdmin.getRole().getName())) {
 			throw new RuntimeException("Only SUPER_ADMIN can update users");
 		}
 
-		// ================= 3️⃣ FETCH TARGET USER =================
+		/* ================= 3️ FETCH TARGET USER ================= */
 		User user = userRepository.findByEmployeeId(employeeId)
 				.orElseThrow(() -> new RuntimeException("User not found"));
 
-		// ================= 4️⃣ TARGET ROLE VALIDATION =================
-		// SUPER_ADMIN can update only ADMIN or EMPLOYEE
-		if (!List.of("ADMIN", "EMPLOYEE").contains(user.getRole().getName())) {
+		/* ================= 4️ TARGET ROLE VALIDATION ================= */
+		/* SUPER_ADMIN can update only ADMIN or EMPLOYEE */
+		if (!List.of("ADMIN", "EMPLOYEE", "HR", "OPERATIONAL_MANAGER", "PROJECT_MANAGER", "SECURITY_ADMIN")
+				.contains(user.getRole().getName())) {
 			throw new RuntimeException("Can update only ADMIN or EMPLOYEE");
 		}
 
-		// ================= 5️⃣ STORE OLD VALUES FOR AUDIT =================
+		/* ================= 5️ STORE OLD VALUES FOR AUDIT ================= */
 		String oldData = "Name: " + user.getFirstName() + ", Dept: " + user.getDepartment() + ", Designation: "
 				+ user.getDesignation();
 
-		// ================= 6️⃣ UPDATE FIELDS (NULL-SAFE) =================
+		/* ================= 6️ UPDATE FIELDS (NULL-SAFE) ================= */
 		if (request.getFirstName() != null)
 			user.setFirstName(request.getFirstName());
 
@@ -1093,7 +1036,7 @@ public class UserServiceImpl implements UserService {
 		if (request.getAddress() != null)
 			user.setAddress(request.getAddress());
 
-		// ================= PROFILE IMAGE UPDATE =================
+		/* ================= PROFILE IMAGE UPDATE ================= */
 		if (request.getProfileImage() != null && !request.getProfileImage().isEmpty()) {
 			try {
 				user.setProfileImage(request.getProfileImage().getBytes());
@@ -1102,14 +1045,14 @@ public class UserServiceImpl implements UserService {
 			}
 		}
 
-		// Update timestamp
+		/* Update timestamp */
 		user.setUpdatedAt(LocalDateTime.now());
 
-		// ================= 7️⃣ SAVE UPDATED USER =================
+		/* ================= 7️ SAVE UPDATED USER ================= */
 		User saved = userRepository.save(user);
 
-		// ================= 8️⃣ AUDIT LOGGING =================
-		// Log update action for compliance
+		/* ================= 8️ AUDIT LOGGING ================= */
+		/* Log update action for compliance */
 		try {
 			auditFeignClient.logAudit(AuditRequest.builder().level("UPDATE").user(superAdmin.getEmployeeId())
 					.role(superAdmin.getRole().getName()).action("SUPER_ADMIN_UPDATE_USER")
@@ -1117,28 +1060,19 @@ public class UserServiceImpl implements UserService {
 					.entityId(saved.getEmployeeId()).serviceName("user-service")
 					.details("{\"oldData\":\"" + oldData + "\"}").build());
 		} catch (Exception ex) {
-			// Audit failure must NOT block main operation
+			/* Audit failure must NOT block main operation */
 		}
 
-		String title = "Details Updated: ";
-
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(createdBy);
-		dto2.setEmployeeId(employeeId);
-		dto2.setMessage("Profile details updated: " + LocalDateTime.now());
-		dto2.setTitle(title);
-
-		notificationClient.createNotificationForServices(dto2);
-
-		// ================= 9️⃣ RETURN RESPONSE =================
+		/* ================= RETURN RESPONSE ================= */
 		return userMapper.toResponse(saved);
 	}
 
-	// This method retrieves all pending employee requests.
-	// Purpose:
-	// - Used by SUPER_ADMIN to view pending approvals.
-	// - Returns list ordered by creation date (oldest first).
-	// - Maps entity to DTO for response safety.
+	/** This method retrieves all pending employee requests. */
+	/**
+	 * Purpose: - Used by SUPER_ADMIN to view pending approvals. - Returns list
+	 * ordered by creation date (oldest first). - Maps entity to DTO for response
+	 * safety.
+	 */
 	@Override
 	public List<PendingEmployeeDTO> getAllPendingEmployees() {
 
@@ -1156,7 +1090,7 @@ public class UserServiceImpl implements UserService {
 			dto.setUserType(p.getUserType());
 			dto.setCreatedAt(p.getCreatedAt());
 
-			// ✅ FETCH CREATOR NAME FROM USER TABLE
+			/* FETCH CREATOR NAME FROM USER TABLE */
 			userRepository.findByEmail(p.getCreatedByEmail()).ifPresent(creator -> {
 				dto.setCreatedByName(creator.getFirstName() + " " + creator.getLastName());
 			});
@@ -1167,27 +1101,27 @@ public class UserServiceImpl implements UserService {
 
 	@Override
 	@Transactional
-	public void rejectPendingEmployee(String employeeId, String reason, String createdBy) {
+	public void rejectPendingEmployee(String employeeId, String reason) {
 
-		// Get logged-in user
+		/* Get logged-in user */
 		String approverEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 
 		User approver = userRepository.findByEmail(approverEmail)
 				.orElseThrow(() -> new RuntimeException("Approver not found"));
 
-		// Only SUPER_ADMIN allowed
+		/* Only SUPER_ADMIN allowed */
 		if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
 			throw new RuntimeException("Only SUPER_ADMIN can reject pending employees");
 		}
 
-		// Fetch pending employee
+		/* Fetch pending employee */
 		PendingEmployee pending = pendingEmployeeRepository.findByEmployeeId(employeeId);
 
 		if (pending == null) {
 			throw new RuntimeException("Pending employee not found");
 		}
 
-		// Optional: You can log rejection reason here if needed
+		/* Optional: You can log rejection reason here if needed */
 		try {
 			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(approver.getEmployeeId()) // WHO
 					.role(approver.getRole().getName()).action("REJECT_PENDING_EMPLOYEE")
@@ -1198,18 +1132,8 @@ public class UserServiceImpl implements UserService {
 			log.warn("Audit failed for rejection");
 		}
 
-		// Delete pending request
+		/* Delete pending request */
 		pendingEmployeeRepository.delete(pending);
-
-		String title = "Rejection: ";
-
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(createdBy);
-		dto2.setEmployeeId(employeeId);
-		dto2.setMessage("Employee creation rejected: " + LocalDateTime.now());
-		dto2.setTitle(title);
-
-		notificationClient.createNotificationForServices(dto2);
 	}
 
 	/**

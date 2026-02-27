@@ -32,7 +32,7 @@ public interface UserService {
 	UserResponseDTO updateAdminProfileImage(String employeeId, MultipartFile image);
 	// Updates profile image for ADMIN anand
 
-	UserResponseDTO updateSuperAdminDetails(String employeeId, SuperAdminUpdateProfileDTO request,String createdBy);
+	UserResponseDTO updateSuperAdminDetails(String employeeId, SuperAdminUpdateProfileDTO request);
 	// Allows SUPER_ADMIN to update ADMIN/EMPLOYEE details anand
 
 	void removeAdminProfileImage(String employeeId);
@@ -84,17 +84,17 @@ public interface UserService {
 
 	// ================= APPROVAL WORKFLOW =================
 
-	UserResponseDTO approvePendingEmployee(String employeeId,String approverEmployeeId);
+	UserResponseDTO approvePendingEmployee(String employeeId);
 	// SUPER_ADMIN approves pending employee and creates actual user anand
 
-	void rejectPendingEmployee(String employeeId, String reason,String createdBy);
+	void rejectPendingEmployee(String employeeId, String reason);
 
 	List<PendingEmployeeDTO> getAllPendingEmployees();
 	// Retrieves all pending employee requests anand
 
 	// ================= ROLE MANAGEMENT =================
 
-	void promoteEmployeeToAdminTier(String employeeId, String newRoleName,String createdBy);
+	void promoteEmployeeToAdminTier(String employeeId, String newRoleName);
 	// Promotes EMPLOYEE to allowed administrative tier role anand
 
 	/**

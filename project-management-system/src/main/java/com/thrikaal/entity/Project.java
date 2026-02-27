@@ -53,6 +53,6 @@ public class Project {
 
 	private Boolean isActive;
 
-	@OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+	@OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
 	private List<ProjectDocument> documents = new ArrayList<>();
 }

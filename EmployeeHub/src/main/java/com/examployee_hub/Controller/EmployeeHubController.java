@@ -5,7 +5,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.examployee_hub.DTO.EmployeeHubResponse;
-import com.examployee_hub.feignclients.UserClient;
 import com.examployee_hub.service.EmployeeHubService;
 
 import lombok.RequiredArgsConstructor;
@@ -14,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 @RequestMapping("/api/admin-hub")
 @RequiredArgsConstructor
 public class EmployeeHubController {
-	private final UserClient userClient;
 	private final EmployeeHubService employeeHubService;
 
 	/**
@@ -28,38 +26,34 @@ public class EmployeeHubController {
 		return ResponseEntity.ok(employees);
 	}
 
-	
 	@PostMapping("/termination-request")
-	public ResponseEntity<String> createRequest(
-	        @RequestParam String employeeId,
-	        @RequestParam String reason) {
+	public ResponseEntity<String> createRequest(@RequestParam String employeeId, @RequestParam String reason) {
 
-	    employeeHubService.createTerminationRequest(employeeId, reason);
+		employeeHubService.createTerminationRequest(employeeId, reason);
 
-	    return ResponseEntity.ok("Termination request created");
+		return ResponseEntity.ok("Termination request created");
 	}
 
 	/**
 	 * APPROVE termination request
 	 */
-	
+
 	@PostMapping("/approve/{requestId}")
 	public ResponseEntity<String> approve(@PathVariable Long requestId) {
 
-	    employeeHubService.approveTermination(requestId);
+		employeeHubService.approveTermination(requestId);
 
-	    return ResponseEntity.ok("Termination approved");
+		return ResponseEntity.ok("Termination approved");
 	}
-	
-	/**
-     * REJECT termination request
-     */
-    @PostMapping("/reject/{requestId}")
-    public ResponseEntity<String> reject(
-            @PathVariable Long requestId,
-            @RequestParam(required = false) String rejectionReason) {
 
-        employeeHubService.rejectTermination(requestId, rejectionReason);
-        return ResponseEntity.ok("Termination rejected");
-    }
+	/**
+	 * REJECT termination request
+	 */
+	@PostMapping("/reject/{requestId}")
+	public ResponseEntity<String> reject(@PathVariable Long requestId,
+			@RequestParam(required = false) String rejectionReason) {
+
+		employeeHubService.rejectTermination(requestId, rejectionReason);
+		return ResponseEntity.ok("Termination rejected");
+	}
 }

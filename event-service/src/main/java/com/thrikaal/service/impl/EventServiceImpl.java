@@ -287,6 +287,13 @@ public class EventServiceImpl implements EventService {
 			log.error("Attempted to map null event");
 			throw new InvalidEventStateException("Event data is corrupted");
 		}
+		
+		List<String> employeeIds = event.getRecipients() == null
+	            ? List.of()
+	            : event.getRecipients()
+	                    .stream()
+	                    .map(EventRecipient::getEmployeeId)
+	                    .toList();
 
 		EventResponseDTO dto = new EventResponseDTO();
 		dto.setId(event.getId());
@@ -299,6 +306,7 @@ public class EventServiceImpl implements EventService {
 		dto.setPriority(event.getPriority());
 		dto.setCategory(event.getCategory());
 		dto.setMeetingLink(event.getMeetingLink());
+		dto.setEmployeeIds(employeeIds);
 
 		return dto;
 	}

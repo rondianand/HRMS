@@ -1,5 +1,6 @@
 package com.user_service.Controller;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseCookie;
@@ -14,6 +15,8 @@ import com.user_service.DTO.*;
 import com.user_service.Entity.User;
 import com.user_service.Service.UserService;
 import com.user_service.config.JwtUtil;
+import com.user_service.feignclient.NotificationClient;
+
 import org.springframework.http.MediaType;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,6 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 public class UserController {
 	private final UserService userService;
 	private final JwtUtil jwtUtil;
+	private final NotificationClient notificationClient;
 
 	@PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<UserResponseDTO> register(@RequestPart(value = "data", required = true) String data,
@@ -107,6 +111,7 @@ public class UserController {
 	/** LOGOUT ENDPOINT */
 	@PostMapping("/logout")
 	public ResponseEntity<?> logout(HttpServletResponse response) {
+		String employeeId = SecurityContextHolder.getContext().getAuthentication().getName();
 		log.info("Logging out user");
 		Cookie access = new Cookie("ACCESS_TOKEN", null);
 		access.setHttpOnly(true);
@@ -118,6 +123,16 @@ public class UserController {
 		refresh.setMaxAge(0);
 		response.addCookie(access);
 		response.addCookie(refresh);
+		
+		String title = "CheckedOut: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(employeeId);
+		dto2.setEmployeeId(employeeId);
+		dto2.setMessage("CheckedOut Sucessfully at: " + LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
 	}
 
@@ -200,12 +215,13 @@ public class UserController {
 	             .getAuthentication()
 	             .getName();
 	     User approver = userService.findByEmail(email);
+	     String approverEmployeeId = getEmployeeId();
 
 	     if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
 	         return ResponseEntity.status(403).build();
 	     }
 
-	     UserResponseDTO approvedUser = userService.approvePendingEmployee(employeeId);
+	     UserResponseDTO approvedUser = userService.approvePendingEmployee(employeeId,approverEmployeeId);
 	     return ResponseEntity.ok(approvedUser);
 
 	 }
@@ -219,6 +235,8 @@ public class UserController {
 	             .getContext()
 	             .getAuthentication()
 	             .getName();
+	     
+	     String createdBy = getEmployeeId();
 
 	     User approver = userService.findByEmail(email);
 
@@ -228,7 +246,7 @@ public class UserController {
 	                 .body("Only SUPER_ADMIN can reject.");
 	     }
 
-	     userService.rejectPendingEmployee(employeeId, reason);
+	     userService.rejectPendingEmployee(employeeId, reason,createdBy);
 
 	     return ResponseEntity.ok("Pending employee rejected successfully");
 	 }
@@ -245,6 +263,8 @@ public class UserController {
 	             .getAuthentication()
 	             .getName();
 
+	     String createdBy = getEmployeeId();
+	     
 	     User currentUser = userService.findByEmail(email);
 
 	     // 🔐 Only SUPER_ADMIN allowed
@@ -254,7 +274,7 @@ public class UserController {
 	     }
 
 	     // 🔥 Call service
-	     userService.promoteEmployeeToAdminTier(employeeId, roleName);
+	     userService.promoteEmployeeToAdminTier(employeeId, roleName,createdBy);
 
 	     return ResponseEntity.ok("Employee promoted successfully");
 	 }
@@ -265,9 +285,10 @@ public class UserController {
 		public ResponseEntity<UserResponseDTO> updateSuperAdminDetails(
 		        @PathVariable String employeeId,
 		        @ModelAttribute SuperAdminUpdateProfileDTO request) {
-
+		 
+		 String createdBy = getEmployeeId();
 		    return ResponseEntity.ok(
-		            userService.updateSuperAdminDetails(employeeId, request)
+		            userService.updateSuperAdminDetails(employeeId, request,createdBy)
 		    );
 		}
 	 //ANAND

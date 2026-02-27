@@ -771,11 +771,66 @@ public class TaskServiceImpl implements TaskService {
 		return reviews.stream().map(this::mapToResponseDTO).toList();
 	}
 
+	@Override
+	@Transactional
+public void updateTaskStatus(Long taskId, String employeeId, TaskStatus newStatus) {
+
+    // 1️⃣ Fetch the assignment for the employee
+    TaskAssignment assignment = taskAssignmentRepository
+            .findByTask_TaskIdAndEmployeeId(taskId, employeeId)
+            .orElseThrow(() -> new RuntimeException("Task assignment not found"));
+
+    // 2️⃣ Update Employee's Assignment Status
+    assignment.setStatus(newStatus);
+    taskAssignmentRepository.save(assignment);
+
+    // 3️⃣ Recalculate Parent Task Status based on all assignments
+    Task task = assignment.getTask();
+
+    List<TaskAssignment> allAssignments = taskAssignmentRepository.findByTask_TaskId(taskId);
+
+    boolean allCompleted = allAssignments.stream()
+            .allMatch(a -> a.getStatus() == TaskStatus.COMPLETED);
+
+    boolean anyInProgress = allAssignments.stream()
+            .anyMatch(a -> a.getStatus() == TaskStatus.INPROGRESS);
+
+    boolean anyPending = allAssignments.stream()
+            .anyMatch(a -> a.getStatus() == TaskStatus.PENDING);
+
+    // ---- Update Task Status ----
+    if (allCompleted) {
+        task.setStatus(TaskStatus.COMPLETED);
+    } else if (anyInProgress) {
+        task.setStatus(TaskStatus.INPROGRESS);
+    } else if (anyPending) {
+        task.setStatus(TaskStatus.PENDING);
+    }
+
+    taskRepository.save(task);
+
+    // 4️⃣ Send Notification to Admin
+    sendStatusUpdateNotification(task, employeeId, newStatus);
+}
+	
+	
+	private void sendStatusUpdateNotification(Task task, String employeeId, TaskStatus status) {
+
+		NotificationDto dto = new NotificationDto();
+		dto.setCreatedBy(employeeId);
+		dto.setEmployeeId(task.getCreatedBy());
+		dto.setMessage("Task status updated to " + status);
+		dto.setTitle(status.toString());
+		notificationClient.createNotificationForServices(dto);
+	}
+
 	private TaskReviewResponseDTO mapToResponseDTO(TaskReview taskReview) {
 		return TaskReviewResponseDTO.builder().comments(taskReview.getComments()).createdAt(taskReview.getCreatedAt())
 				.employeeId(taskReview.getEmployeeId()).taskId(taskReview.getTaskId()).rating(taskReview.getRating())
 				.reviewedBy(taskReview.getReviewedBy()).reviewId(taskReview.getReviewId())
 				.updatedAt(taskReview.getUpdatedAt()).build();
 	}
+
+	
 
 }

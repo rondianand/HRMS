@@ -7,6 +7,8 @@ import com.thrikaal.service.TaskService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -47,30 +49,28 @@ public class TaskController {
 		return taskService.getAllTasks();
 	}
 
-    @DeleteMapping("/delete/{taskId}")
-    public void deleteTask(@PathVariable Long taskId) {
-        taskService.deleteTaskById(taskId);
-    }
-    
-    @DeleteMapping("/self/delete/{taskId}")
-    public void deleteSelfTask(@PathVariable Long taskId) {
-        taskService.deleteSelfTaskById(taskId);
-    }
-    
-    
-    
-    private void validateAuth(CurrentUser user) {
-        if (user == null || user.getEmployeeId() == null) {
-            log.error("Unauthorized access attempt");
-            throw new UnauthorizedException("Authentication required");
-        }
-    }
-    
-  
-    @GetMapping("/top-performers")
-    public List<TaskPerformanceDTO> getTopPerformers() {
-        return taskService.getTop5Employees();
-    }
+	@DeleteMapping("/delete/{taskId}")
+	public void deleteTask(@PathVariable Long taskId) {
+		taskService.deleteTaskById(taskId);
+	}
+
+	@DeleteMapping("/self/delete/{taskId}")
+	public void deleteSelfTask(@PathVariable Long taskId) {
+		taskService.deleteSelfTaskById(taskId);
+	}
+
+	private void validateAuth(CurrentUser user) {
+		if (user == null || user.getEmployeeId() == null) {
+			log.error("Unauthorized access attempt");
+			throw new UnauthorizedException("Authentication required");
+		}
+	}
+
+	@GetMapping("/top-performers")
+	public List<TaskPerformanceDTO> getTopPerformers() {
+		return taskService.getTop5Employees();
+	}
+
 	@GetMapping("/get/{taskId}")
 	public TaskResponseDTO getTaskById(@PathVariable Long taskId) {
 		return taskService.getTaskById(taskId);
@@ -91,7 +91,14 @@ public class TaskController {
 		return taskService.getAllSelfTasks();
 	}
 
-	
+	@PutMapping("/status/{taskId}")
+	public ResponseEntity<String> updateStatus(@PathVariable Long taskId, @RequestBody UpdateStatusRequest request,
+			@AuthenticationPrincipal CurrentUser user) {
+
+		taskService.updateTaskStatus(taskId, user.getEmployeeId(), request.getStatus());
+
+		return ResponseEntity.ok("Status updated successfully");
+	}
 
 	@GetMapping("/low-performers")
 	public List<TaskPerformanceDTO> getLowPerformers() {

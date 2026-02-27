@@ -105,7 +105,7 @@ spring:
         - id: project-service
           uri: lb://project-management-system
           predicates:
-          - Path=/api/projects/**
+          - Path=/api/projects/**,/api/reviews/**
 
       # Optional: Gateway Timeouts (recommended)
       httpclient:

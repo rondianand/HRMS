@@ -104,6 +104,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByRole_NameInAndActiveTrue(List<String> managementRoles);
 
+	
 
 	/**
 	 * To get all the project managers to display to assign projects by super admin

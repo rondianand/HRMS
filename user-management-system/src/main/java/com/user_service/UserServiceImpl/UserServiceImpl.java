@@ -49,7 +49,7 @@ public class UserServiceImpl implements UserService {
 
 	private final NotificationClient notificationClient;
 
-	private final List<String> ADMIN_TIERS = List.of("ADMIN");
+	private final List<String> ADMIN_TIERS = List.of("ADMIN","HR","OPERATIONAL_MANAGER","PROJECT_MANAGER","SECURITY_ADMIN");
 
 	// /** ========================= REGISTER ========================= */
 	// Purpose:
@@ -59,7 +59,6 @@ public class UserServiceImpl implements UserService {
 	// - Ensures uniqueness of email and employeeId.
 	// - Applies security validation using authenticated creator from SecurityContext.
 	// - Uses transaction management to ensure data consistency.
-
 	@Override
 	@Transactional
 	public UserResponseDTO register(UserRegisterRequestDTO request, MultipartFile image) {
@@ -933,7 +932,7 @@ public class UserServiceImpl implements UserService {
 	    user.setEmail(request.getEmail());
 	    user.setFirstName(request.getFirstName());
 	    user.setLastName(request.getLastName());
-	    user.setPassword(request.getPassword());
+	    user.setPassword(passwordEncoder.encode(request.getPassword()));
 	    user.setRole(role);
 	    user.setEmployeeId(request.getEmployeeId());
 	    user.setPhoneNumber(request.getPhoneNumber());
@@ -991,12 +990,12 @@ public class UserServiceImpl implements UserService {
 
 	    // ================= NOTIFICATION =================
 	    // Notify ADMIN after successful user creation
-	    List<UserResponseDTO> admins = getEmployeesByRole("ADMIN");
-	    if (admins == null || admins.isEmpty())
-	        throw new RuntimeException("No ADMIN found to assign ticket");
+//	    List<UserResponseDTO> admins = getEmployeesByRole("ADMIN");
+//	    if (admins == null || admins.isEmpty())
+//	        throw new RuntimeException("No ADMIN found to assign ticket");
 
 	    String title = "Employee Registration " + LocalDateTime.now();
-	    String adminEmployeeId = admins.get(0).getEmployeeId();
+	    String adminEmployeeId = creator.getEmployeeId();
 
 	    NotificationDto dto2 = new NotificationDto();
 	    dto2.setCreatedBy(adminEmployeeId);
@@ -1024,20 +1023,33 @@ public class UserServiceImpl implements UserService {
 	// 3) Role must exist in Role table.
 	// 4) After validation, role is updated and saved.
 
+	@Transactional
 	public void promoteEmployeeToAdminTier(String employeeId, String newRoleName) {
+
+	    // ================= GET ACTOR FROM SECURITY CONTEXT =================
+	    String actorEmail = SecurityContextHolder
+	            .getContext()
+	            .getAuthentication()
+	            .getName();
+
+	    User actor = userRepository.findByEmail(actorEmail)
+	            .orElseThrow(() -> new RuntimeException("Actor not found"));
+
+	    // Only SUPER_ADMIN can promote
+	    if (!"SUPER_ADMIN".equalsIgnoreCase(actor.getRole().getName())) {
+	        throw new RuntimeException("Only SUPER_ADMIN can promote users");
+	    }
 
 	    // ================= FETCH TARGET USER =================
 	    User targetUser = userRepository.findByEmployeeId(employeeId)
 	            .orElseThrow(() -> new RuntimeException("User not found"));
 
 	    // ================= VALIDATE CURRENT ROLE =================
-	    // Only EMPLOYEE can be promoted
 	    if (!"EMPLOYEE".equalsIgnoreCase(targetUser.getRole().getName())) {
 	        throw new RuntimeException("Only EMPLOYEE can be promoted.");
 	    }
 
 	    // ================= VALIDATE NEW ROLE =================
-	    // Ensure requested role is part of allowed administrative tiers
 	    if (!ADMIN_TIERS.contains(newRoleName)) {
 	        throw new RuntimeException("Invalid Administrative Tier role.");
 	    }
@@ -1048,29 +1060,34 @@ public class UserServiceImpl implements UserService {
 
 	    // ================= UPDATE ROLE =================
 	    targetUser.setRole(newRole);
-
-	    // Save updated user
 	    userRepository.save(targetUser);
+
+	    // ================= AUDIT LOG =================
 	    try {
 	        auditFeignClient.logAudit(
 	            AuditRequest.builder()
 	                .level("UPDATE")
-	                .user("SYSTEM") // If no actor passed
-	                .role("SYSTEM")
+	                .user(actor.getEmployeeId()) // WHO
+	                .role(actor.getRole().getName())
 	                .action("PROMOTE_USER")
 	                .message("User promoted to " + newRoleName)
 	                .module("USER")
 	                .entity("User")
-	                .entityId(employeeId)
+	                .entityId(targetUser.getEmployeeId()) // TO WHOM
 	                .serviceName("user-service")
-	                .details("{\"newRole\":\"" + newRoleName + "\"}")
+	                .details(
+	                    "{"
+	                    + "\"promotedBy\":\"" + actor.getEmployeeId() + "\","
+	                    + "\"oldRole\":\"EMPLOYEE\","
+	                    + "\"newRole\":\"" + newRoleName + "\""
+	                    + "}"
+	                )
 	                .build()
 	        );
 	    } catch (Exception ex) {
 	        log.warn("Audit failed for promotion");
 	    }
 	}
-	
 
 	// /** ========================= UPDATE SUPER ADMIN DETAILS ========================= */
 	// Purpose:
@@ -1115,7 +1132,7 @@ public class UserServiceImpl implements UserService {
 
 	    // ================= 4️⃣ TARGET ROLE VALIDATION =================
 	    // SUPER_ADMIN can update only ADMIN or EMPLOYEE
-	    if (!List.of("ADMIN", "EMPLOYEE")
+	    if (!List.of("ADMIN", "EMPLOYEE","PROJECT_MANAGER","HR","OPERATIONAL_MANAGER","SECURITY_ADMIN")
 	            .contains(user.getRole().getName())) {
 	        throw new RuntimeException("Can update only ADMIN or EMPLOYEE");
 	    }

@@ -178,7 +178,7 @@ public class UserController {
 	public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
 		return userService.getEmployeesByRole(role);
 	 }
-	 
+	 //ANAND
 	 @GetMapping("/super_admin/pending")
 	 public ResponseEntity<List<PendingEmployeeDTO>> getPendingEmployees(Authentication authentication) {
 
@@ -209,7 +209,7 @@ public class UserController {
 	     return ResponseEntity.ok(approvedUser);
 
 	 }
-	 
+	 //Anand
 	 @PostMapping("/super_admin/reject/{employeeId}")
 	 public ResponseEntity<String> rejectPendingEmployee(
 	         @PathVariable String employeeId,

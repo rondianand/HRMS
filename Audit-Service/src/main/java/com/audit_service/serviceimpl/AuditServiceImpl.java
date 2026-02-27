@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import com.audit_service.DTO.AuditRequest;
 import com.audit_service.entity.AuditLog;
 import com.audit_service.repository.AuditLogRepository;
+import com.audit_service.security.CurrentUser;
 import com.audit_service.service.AuditService;
 
 import jakarta.persistence.criteria.Predicate;
@@ -36,43 +37,75 @@ public class AuditServiceImpl implements AuditService {
 
 	// ================= ADMIN FILTERS =================
 	@Override
-	public Page<AuditLog> getAudits(String user, String module, String level, String search, LocalDateTime from,
-			LocalDateTime to, Pageable pageable) {
+	public Page<AuditLog> getAudits(String user, String module, String level,
+	                                String search, LocalDateTime from,
+	                                LocalDateTime to, Pageable pageable) {
 
-		Specification<AuditLog> spec = (root, query, cb) -> {
+	    CurrentUser currentUser = CurrentUser.getCurrentUser();
 
-			Predicate p = cb.conjunction();
+	    boolean isSuperAdmin = currentUser.getAuthorities().stream()
+	            .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
 
-			if (user != null && !user.isBlank()) {
-				p = cb.and(p, cb.like(cb.lower(root.get("user")), "%" + user.toLowerCase() + "%"));
-			}
+	    boolean isAdmin = currentUser.getAuthorities().stream()
+	            .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
 
-			if (module != null && !module.isBlank()) {
-				p = cb.and(p, cb.equal(root.get("module"), module));
-			}
+	    Specification<AuditLog> spec = (root, query, cb) -> {
 
-			if (level != null && !level.isBlank() && !"ALL".equalsIgnoreCase(level)) {
-				p = cb.and(p, cb.equal(root.get("level"), level));
-			}
+	        Predicate p = cb.conjunction();
 
-			if (search != null && !search.isBlank()) {
-				String s = "%" + search.toLowerCase() + "%";
-				p = cb.and(p, cb.or(cb.like(cb.lower(root.get("message")), s), cb.like(cb.lower(root.get("user")), s),
-						cb.like(cb.lower(root.get("ipAddress")), s)));
-			}
+	        // 🔐 ROLE BASED RESTRICTION (ONLY THIS PART ADDED)
 
-			if (from != null) {
-				p = cb.and(p, cb.greaterThanOrEqualTo(root.get("timestamp"), from));
-			}
+	        if (!isSuperAdmin && isAdmin) {
+	            // ADMIN → see ADMIN + EMPLOYEE logs
+	            p = cb.and(p, root.get("role").in("ADMIN", "EMPLOYEE"));
+	        }
 
-			if (to != null) {
-				p = cb.and(p, cb.lessThanOrEqualTo(root.get("timestamp"), to));
-			}
+	        
 
-			return p;
-		};
+	        // SUPER_ADMIN → no restriction
 
-		return repo.findAll(spec, pageable);
+
+	        // ===== YOUR EXISTING FILTERS (UNCHANGED) =====
+
+	        if (user != null && !user.isBlank()) {
+	            p = cb.and(p,
+	                    cb.like(cb.lower(root.get("user")),
+	                            "%" + user.toLowerCase() + "%"));
+	        }
+
+	        if (module != null && !module.isBlank()) {
+	            p = cb.and(p, cb.equal(root.get("module"), module));
+	        }
+
+	        if (level != null && !level.isBlank() && !"ALL".equalsIgnoreCase(level)) {
+	            p = cb.and(p, cb.equal(root.get("level"), level));
+	        }
+
+	        if (search != null && !search.isBlank()) {
+	            String s = "%" + search.toLowerCase() + "%";
+	            p = cb.and(p,
+	                    cb.or(
+	                            cb.like(cb.lower(root.get("message")), s),
+	                            cb.like(cb.lower(root.get("user")), s),
+	                            cb.like(cb.lower(root.get("ipAddress")), s)
+	                    )
+	            );
+	        }
+
+	        if (from != null) {
+	            p = cb.and(p,
+	                    cb.greaterThanOrEqualTo(root.get("timestamp"), from));
+	        }
+
+	        if (to != null) {
+	            p = cb.and(p,
+	                    cb.lessThanOrEqualTo(root.get("timestamp"), to));
+	        }
+
+	        return p;
+	    };
+
+	    return repo.findAll(spec, pageable);
 	}
 
 	// ================= EMPLOYEE VIEW =================

@@ -221,7 +221,7 @@ public class UserController {
 	         return ResponseEntity.status(403).build();
 	     }
 
-	     UserResponseDTO approvedUser = userService.approvePendingEmployee(employeeId,approverEmployeeId);
+	     UserResponseDTO approvedUser = userService.approvePendingEmployee(employeeId);
 	     return ResponseEntity.ok(approvedUser);
 
 	 }
@@ -246,7 +246,7 @@ public class UserController {
 	                 .body("Only SUPER_ADMIN can reject.");
 	     }
 
-	     userService.rejectPendingEmployee(employeeId, reason,createdBy);
+	     userService.rejectPendingEmployee(employeeId, reason);
 
 	     return ResponseEntity.ok("Pending employee rejected successfully");
 	 }
@@ -274,7 +274,7 @@ public class UserController {
 	     }
 
 	     // 🔥 Call service
-	     userService.promoteEmployeeToAdminTier(employeeId, roleName,createdBy);
+	     userService.promoteEmployeeToAdminTier(employeeId, roleName);
 
 	     return ResponseEntity.ok("Employee promoted successfully");
 	 }
@@ -288,7 +288,7 @@ public class UserController {
 		 
 		 String createdBy = getEmployeeId();
 		    return ResponseEntity.ok(
-		            userService.updateSuperAdminDetails(employeeId, request,createdBy)
+		            userService.updateSuperAdminDetails(employeeId, request)
 		    );
 		}
 	 //ANAND

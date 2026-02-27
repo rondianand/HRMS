@@ -827,30 +827,7 @@ public class UserServiceImpl implements UserService {
 	 * 
 	 * Note: - Includes role auto-creation logic if role is missing in database.
 	 */
-
-	    // ================= CREATE USER ENTITY =================
-	    User user = new User();
-	    user.setEmail(request.getEmail());
-	    user.setFirstName(request.getFirstName());
-	    user.setLastName(request.getLastName());
-	    user.setPassword(passwordEncoder.encode(request.getPassword()));
-	    user.setRole(role);
-	    user.setEmployeeId(request.getEmployeeId());
-	    user.setPhoneNumber(request.getPhoneNumber());
-	    user.setDepartment(request.getDepartment());
-	    user.setDateOfJoining(request.getDateOfJoining());
-	    user.setDateOfBirth(request.getDateOfBirth());
-	    user.setUserType(request.getUserType());
-	    user.setActive(true);
-	    user.setDesignation(request.getDesignation());
-	    user.setCreatedBy(creator);
-	    user.setUsername(request.getUsername() != null
-	            ? request.getUsername()
-	            : request.getFirstName() + " " + request.getLastName());
-	    user.setAddress(request.getAddress());
-	    user.setCreatedAt(LocalDateTime.now());
-	    user.setUpdatedAt(LocalDateTime.now());
-
+	private UserResponseDTO saveUserDirectly(UserRegisterRequestDTO request, User creator, MultipartFile image) {
 		// ================= ROLE FETCH / CREATE =================
 		// Try to fetch role from database
 		// If not found, create and save new role dynamically

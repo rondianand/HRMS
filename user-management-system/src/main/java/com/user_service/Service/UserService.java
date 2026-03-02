@@ -102,4 +102,8 @@ public interface UserService {
 	 * by chandrabose
 	 */
 	List<ProjectManagerResponseDTO> getAllProjectManagers();
+
+//	UserResponseDTO approvePendingEmployee(String employeeId, String approverEmployeeId);
+
+//	
 }

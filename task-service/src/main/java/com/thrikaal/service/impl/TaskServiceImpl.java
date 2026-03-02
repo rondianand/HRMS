@@ -49,6 +49,30 @@ import java.util.List;
 import java.util.Map;
 import com.thrikaal.dto.AuditRequest;
 
+/**
+ * TaskServiceImpl
+ *
+ * Core Business Service responsible for:
+ * -------------------------------------------------- 1. Task creation (Employee
+ * / Team / Department based assignment) 2. Task assignment management 3. SLA
+ * calculation based on priority 4. Task lifecycle management (Create, Update,
+ * Delete, Status updates) 5. Task reviews and rating aggregation 6. Employee
+ * performance analytics (KPI, Ratings) 7. Audit logging integration 8.
+ * Notification integration
+ *
+ * Architecture Notes: -------------------------------------------------- - Uses
+ * Feign Clients for cross-service communication: - UserServiceClient (Employee
+ * validation & data) - NotificationClient (Real-time alerts) - AuditFeignClient
+ * (Audit trail logging)
+ *
+ * - Follows Transactional boundary for data consistency - Uses TaskAssignment
+ * entity to support multi-user assignments - Supports hierarchical task state
+ * recalculation
+ *
+ * Design Strategy: -------------------------------------------------- - Single
+ * Task entity per request - Separate TaskAssignment entity for each employee -
+ * Aggregated status calculation at parent Task level
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -72,13 +96,35 @@ public class TaskServiceImpl implements TaskService {
 				.orElse("UNKNOWN");
 	}
 
+	/**
+	 * Creates a task and assigns it based on AssigneeType.
+	 *
+	 * Assignment Types: ------------------- 1. EMPLOYEE → Single employee
+	 * assignment 2. TEAM → All members of a team 3. DEPARTMENT → All employees in a
+	 * department
+	 *
+	 * Business Flow: ------------------- 1. Validate assignment rules 2. Calculate
+	 * SLA due date based on priority 3. Create single Task entity 4. Create
+	 * TaskAssignment entries per employee 5. Send Notification to assigned
+	 * employees 6. Log Audit entry
+	 *
+	 * @param request   Task creation payload
+	 * @param createdBy Employee creating the task
+	 * @return TaskResponseDTO
+	 */
 	@Override
 	@Transactional
 	public TaskResponseDTO createTask(CreateTaskRequestDTO request, String createdBy) {
 
+		// SLA Due Date is dynamically calculated based on task priority configuration.
+		// Higher priority → shorter SLA window.
 		OffsetDateTime now = OffsetDateTime.now();
 		OffsetDateTime slaDueAt = now.plus(request.getPriority().getSlaDuration());
 
+		// ================= TEAM ASSIGNMENT STRATEGY =================
+		// Creates ONE parent Task
+		// Creates multiple TaskAssignment entries (one per team member)
+		// Sends notification individually
 		// ================= TEAM =================
 		if (request.getAssigneeType() == AssigneeType.TEAM) {
 
@@ -137,6 +183,10 @@ public class TaskServiceImpl implements TaskService {
 					.totalTasksCreated(assignedList.size()).assignedEmployees(assignedList).build();
 		}
 
+		// ================= DEPARTMENT ASSIGNMENT STRATEGY =================
+		// Creates ONE parent Task
+		// Fetches all employees in department via UserService
+		// Creates assignment entry per employee
 		// ================= DEPARTMENT =================
 		if (request.getAssigneeType() == AssigneeType.DEPARTMENT) {
 
@@ -190,6 +240,8 @@ public class TaskServiceImpl implements TaskService {
 					.assignedEmployees(assignedList).build();
 		}
 
+		// ================= SINGLE EMPLOYEE ASSIGNMENT =================
+		// Direct assignment to one validated employee
 		// ================= EMPLOYEE =================
 		if (request.getAssigneeType() == AssigneeType.EMPLOYEE) {
 
@@ -235,6 +287,12 @@ public class TaskServiceImpl implements TaskService {
 		throw new InvalidAssignmentException("Invalid assignee type");
 	}
 
+	/**
+	 * Utility method to construct Task entity.
+	 *
+	 * Used for: - Employee assignment scenario - Centralizing Task entity creation
+	 * logic
+	 */
 	private Task buildTask(CreateTaskRequestDTO request, String createdBy, OffsetDateTime slaDueAt, UserDTO user,
 			Long teamId, AssigneeType assignType, int count) {
 
@@ -244,6 +302,12 @@ public class TaskServiceImpl implements TaskService {
 				.totalTasksCreated(count).active(true).build();
 	}
 
+	/**
+	 * Sends audit log to Audit Service.
+	 *
+	 * Failure Safe Design: - Audit failure does NOT break main transaction. -
+	 * Wrapped in try-catch to prevent business interruption.
+	 */
 	private void sendAudit(Task task) {
 		try {
 			auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(getCurrentEmployeeId())
@@ -268,6 +332,12 @@ public class TaskServiceImpl implements TaskService {
 		notificationClient.createNotificationForServices(dto);
 	}
 
+	/**
+	 * Creates a personal self-task for the logged-in employee.
+	 *
+	 * Characteristics: - Not part of TaskAssignment table - Owned solely by the
+	 * creator - Sends self-notification - Audit logged
+	 */
 	@Override
 	public TaskResponseDTO selfTask(@Valid SelfTaskDTO request, String employeeId) {
 
@@ -317,6 +387,14 @@ public class TaskServiceImpl implements TaskService {
 		return mapToResponse(task);
 	}
 
+	/**
+	 * Deletes a task and its assignments.
+	 *
+	 * Business Flow: 1. Fetch Task 2. Notify all assigned employees 3. Delete
+	 * TaskAssignment entries 4. Delete parent Task 5. Log audit entry
+	 *
+	 * Transactional to ensure atomic deletion.
+	 */
 	@Override
 	@Transactional
 	public void deleteTaskById(Long taskId) {
@@ -392,6 +470,15 @@ public class TaskServiceImpl implements TaskService {
 
 	}
 
+	/**
+	 * Updates task metadata and optionally reassigns.
+	 *
+	 * Handles: - Title/Description updates - Deadline updates - Priority change
+	 * (Recalculates SLA) - AssigneeType change (Deletes old assignments & recreates
+	 * new)
+	 *
+	 * Sends notifications to all current assigned employees. Logs audit event.
+	 */
 	@Override
 	@Transactional
 	public TaskResponseDTO updateTask(Long taskId, UpdateTaskRequestDTO request, String createdBy) {
@@ -561,6 +648,17 @@ public class TaskServiceImpl implements TaskService {
 		return tasks.stream().map(this::mapToResponse).toList().reversed();
 	}
 
+	/**
+	 * Computes employee performance metrics.
+	 *
+	 * KPI Formula: ---------------- KPI % = (Completed Tasks / Total Assigned
+	 * Tasks) * 100
+	 *
+	 * Average Rating: ---------------- Numeric mapping of RatingValue enum (1–5
+	 * scale)
+	 *
+	 * Aggregates: - Total tasks - Completed tasks - KPI percentage - Average rating
+	 */
 	@Override
 	public List<TaskPerformanceDTO> getPerformance() {
 
@@ -684,6 +782,10 @@ public class TaskServiceImpl implements TaskService {
 				.build();
 	}
 
+	/**
+	 * Returns Top 5 employees sorted by highest average rating. Manual sorting used
+	 * (descending).
+	 */
 	@Override
 	public List<TaskPerformanceDTO> getTop5Employees() {
 
@@ -713,6 +815,10 @@ public class TaskServiceImpl implements TaskService {
 		return top5;
 	}
 
+	/**
+	 * Returns Bottom 5 employees sorted by lowest average rating. Manual sorting
+	 * used (ascending).
+	 */
 	@Override
 	public List<TaskPerformanceDTO> getBottom5Employees() {
 
@@ -771,49 +877,53 @@ public class TaskServiceImpl implements TaskService {
 		return reviews.stream().map(this::mapToResponseDTO).toList();
 	}
 
+	/**
+	 * Updates status for a specific employee's task assignment.
+	 *
+	 * Cascading Status Logic: -------------------------------------------------- -
+	 * If ALL assignments COMPLETED → Task = COMPLETED - If ANY INPROGRESS → Task =
+	 * INPROGRESS - Else → Task = PENDING
+	 *
+	 * Also notifies Task creator about status change.
+	 */
 	@Override
 	@Transactional
-public void updateTaskStatus(Long taskId, String employeeId, TaskStatus newStatus) {
+	public void updateTaskStatus(Long taskId, String employeeId, TaskStatus newStatus) {
 
-    // 1️⃣ Fetch the assignment for the employee
-    TaskAssignment assignment = taskAssignmentRepository
-            .findByTask_TaskIdAndEmployeeId(taskId, employeeId)
-            .orElseThrow(() -> new RuntimeException("Task assignment not found"));
+		// 1️⃣ Fetch the assignment for the employee
+		TaskAssignment assignment = taskAssignmentRepository.findByTask_TaskIdAndEmployeeId(taskId, employeeId)
+				.orElseThrow(() -> new RuntimeException("Task assignment not found"));
 
-    // 2️⃣ Update Employee's Assignment Status
-    assignment.setStatus(newStatus);
-    taskAssignmentRepository.save(assignment);
+		// 2️⃣ Update Employee's Assignment Status
+		assignment.setStatus(newStatus);
+		taskAssignmentRepository.save(assignment);
 
-    // 3️⃣ Recalculate Parent Task Status based on all assignments
-    Task task = assignment.getTask();
+		// 3️⃣ Recalculate Parent Task Status based on all assignments
+		Task task = assignment.getTask();
 
-    List<TaskAssignment> allAssignments = taskAssignmentRepository.findByTask_TaskId(taskId);
+		List<TaskAssignment> allAssignments = taskAssignmentRepository.findByTask_TaskId(taskId);
 
-    boolean allCompleted = allAssignments.stream()
-            .allMatch(a -> a.getStatus() == TaskStatus.COMPLETED);
+		boolean allCompleted = allAssignments.stream().allMatch(a -> a.getStatus() == TaskStatus.COMPLETED);
 
-    boolean anyInProgress = allAssignments.stream()
-            .anyMatch(a -> a.getStatus() == TaskStatus.INPROGRESS);
+		boolean anyInProgress = allAssignments.stream().anyMatch(a -> a.getStatus() == TaskStatus.INPROGRESS);
 
-    boolean anyPending = allAssignments.stream()
-            .anyMatch(a -> a.getStatus() == TaskStatus.PENDING);
+		boolean anyPending = allAssignments.stream().anyMatch(a -> a.getStatus() == TaskStatus.PENDING);
 
-    // ---- Update Task Status ----
-    if (allCompleted) {
-        task.setStatus(TaskStatus.COMPLETED);
-    } else if (anyInProgress) {
-        task.setStatus(TaskStatus.INPROGRESS);
-    } else if (anyPending) {
-        task.setStatus(TaskStatus.PENDING);
-    }
+		// ---- Update Task Status ----
+		if (allCompleted) {
+			task.setStatus(TaskStatus.COMPLETED);
+		} else if (anyInProgress) {
+			task.setStatus(TaskStatus.INPROGRESS);
+		} else if (anyPending) {
+			task.setStatus(TaskStatus.PENDING);
+		}
 
-    taskRepository.save(task);
+		taskRepository.save(task);
 
-    // 4️⃣ Send Notification to Admin
-    sendStatusUpdateNotification(task, employeeId, newStatus);
-}
-	
-	
+		// 4️⃣ Send Notification to Admin
+		sendStatusUpdateNotification(task, employeeId, newStatus);
+	}
+
 	private void sendStatusUpdateNotification(Task task, String employeeId, TaskStatus status) {
 
 		NotificationDto dto = new NotificationDto();
@@ -830,7 +940,5 @@ public void updateTaskStatus(Long taskId, String employeeId, TaskStatus newStatu
 				.reviewedBy(taskReview.getReviewedBy()).reviewId(taskReview.getReviewId())
 				.updatedAt(taskReview.getUpdatedAt()).build();
 	}
-
-	
 
 }

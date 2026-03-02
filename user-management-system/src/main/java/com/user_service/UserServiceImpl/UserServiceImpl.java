@@ -448,57 +448,49 @@ public class UserServiceImpl implements UserService {
 	@Transactional(readOnly = true)
 	public List<UserResponseDTO> getEmployeesCreatedByAdmin() {
 
-		/* Get logged-in user email from JWT Security Context */
 		String loggedInEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 
-		/* Fetch logged-in user details from database */
 		User loggedInUser = userRepository.findByEmail(loggedInEmail)
-				.orElseThrow(() -> new UserNotFoundException("User not found"));
+				.orElseThrow(() -> new UserNotFoundException("Logged in user not found: " + loggedInEmail));
 
-		/* Get user's role */
-		Role loggedInRole = loggedInUser.getRole();
+		String roleName = loggedInUser.getRole().getName();
 
-		/* List to store final result users */
 		List<User> resultUsers = new ArrayList<>();
 
-		/* ================= SUPER_ADMIN FLOW ================= */
-		if ("SUPER_ADMIN".equalsIgnoreCase(loggedInRole.getName())) {
+		if ("SUPER_ADMIN".equalsIgnoreCase(roleName)) {
 
-			/* Fetch ADMIN role from database (avoiding hardcoded IDs) */
-			Role adminRole = roleRepository.findByName("ADMIN").orElseThrow();
+			Role adminRole = roleRepository.findByName("ADMIN")
+					.orElseThrow(() -> new IllegalStateException("Required role missing: ADMIN"));
 
-			/* 1️ Define management roles allowed for SUPER_ADMIN */
-			List<String> managementRoles = List.of("ADMIN", "PROJECT_MANAGER", "HR", "OPERATIONAL_MANAGER",
+			Optional<Role> employeeRoleOpt = roleRepository.findByName("EMPLOYEE");
+
+			if (employeeRoleOpt.isEmpty()) {
+				// Just return empty list instead of crashing
+				return List.of();
+			}
+
+			Role employeeRole = employeeRoleOpt.get();
+			List<String> managementRoles = List.of("ADMIN", "EMPLOYEE", "PROJECT_MANAGER", "HR", "OPERATIONAL_MANAGER",
 					"SECURITY_ADMIN");
 
-			/* Fetch all active users having management roles */
 			List<User> managers = userRepository.findByRole_NameInAndActiveTrue(managementRoles);
 
-			/* 2️ Fetch employees created by ADMIN users */
-			List<User> employees = userRepository.findByRoleAndCreatedBy_RoleAndActiveTrue(
-					roleRepository.findByName("EMPLOYEE").orElseThrow(), adminRole);
+			List<User> employees = userRepository.findByRoleAndCreatedBy_RoleAndActiveTrue(employeeRole, adminRole);
 
-			/* Combine both lists */
 			resultUsers.addAll(managers);
 			resultUsers.addAll(employees);
-		}
 
-		/* ================= ADMIN FLOW ================= */
-		else if ("ADMIN".equalsIgnoreCase(loggedInRole.getName())) {
+		} else if ("ADMIN".equalsIgnoreCase(roleName)) {
 
-			/* Fetch EMPLOYEE role */
-			Role employeeRole = roleRepository.findByName("EMPLOYEE").orElseThrow();
+			Role employeeRole = roleRepository.findByName("EMPLOYEE")
+					.orElseThrow(() -> new IllegalStateException("Required role missing: EMPLOYEE"));
 
-			/* Fetch only employees created by this ADMIN */
 			resultUsers = userRepository.findByCreatedByAndRoleAndActiveTrue(loggedInUser, employeeRole);
-		}
 
-		/* ================= ACCESS CONTROL ================= */
-		else {
+		} else {
 			throw new AuthenticationServiceException("Access denied. Only ADMIN or SUPER_ADMIN allowed.");
 		}
 
-		/* Convert Entity → DTO and return */
 		return resultUsers.stream().map(userMapper::toResponse).toList();
 	}
 

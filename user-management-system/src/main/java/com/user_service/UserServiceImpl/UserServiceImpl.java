@@ -49,7 +49,7 @@ public class UserServiceImpl implements UserService {
 
 	private final NotificationClient notificationClient;
 
-	private final List<String> ADMIN_TIERS = List.of("ADMIN");
+	private final List<String> ADMIN_TIERS = List.of("ADMIN","PROJECT_MANAGER","HR","OPERATIONAL_MANAGER","SECURITY_ADMIN");
 
 	// /** ========================= REGISTER ========================= */
 	// Purpose:
@@ -478,74 +478,60 @@ public class UserServiceImpl implements UserService {
 	@Transactional(readOnly = true)
 	public List<UserResponseDTO> getEmployeesCreatedByAdmin() {
 
-	    // Get logged-in user email from JWT Security Context
-	    String loggedInEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+	    // Get logged-in email
+	    String loggedInEmail = SecurityContextHolder
+	            .getContext()
+	            .getAuthentication()
+	            .getName();
 
-	    // Fetch logged-in user details from database
+	    // Fetch logged-in user
 	    User loggedInUser = userRepository.findByEmail(loggedInEmail)
 	            .orElseThrow(() -> new UserNotFoundException("User not found"));
 
-	    // Get user's role
-	    Role loggedInRole = loggedInUser.getRole();
+	    String loggedInRole = loggedInUser.getRole().getName();
 
-	    // List to store final result users
 	    List<User> resultUsers = new ArrayList<>();
 
-	    // ================= SUPER_ADMIN FLOW =================
-	    if ("SUPER_ADMIN".equalsIgnoreCase(loggedInRole.getName())) {
+	    // ================= SUPER_ADMIN =================
+	    if ("SUPER_ADMIN".equalsIgnoreCase(loggedInRole)) {
 
-	        // Fetch ADMIN role from database (avoiding hardcoded IDs)
-	        Role adminRole = roleRepository.findByName("ADMIN").orElseThrow();
+	        // 1️⃣ Fetch all admin-tier users dynamically
+	        List<User> adminTierUsers =
+	                userRepository.findByRole_NameInAndActiveTrue(ADMIN_TIERS);
 
-	        // 1️⃣ Define management roles allowed for SUPER_ADMIN
-	        List<String> managementRoles = List.of(
-	                "ADMIN",
-	                "PROJECT_MANAGER",
-	                "HR",
-	                "OPERATIONAL_MANAGER",
-	                "SECURITY_ADMIN"
-	        );
+	        // 2️⃣ Fetch all EMPLOYEEs created by ANY ADMIN tier
+	        List<User> employees =
+	                userRepository
+	                        .findByRole_NameIgnoreCaseAndCreatedBy_Role_NameInAndActiveTrue(
+	                                "EMPLOYEE",
+	                                ADMIN_TIERS
+	                        );
 
-	        // Fetch all active users having management roles
-	        List<User> managers = userRepository
-	                .findByRole_NameInAndActiveTrue(managementRoles);
-
-	        // 2️⃣ Fetch employees created by ADMIN users
-	        List<User> employees = userRepository
-	                .findByRoleAndCreatedBy_RoleAndActiveTrue(
-	                        roleRepository.findByName("EMPLOYEE").orElseThrow(),
-	                        adminRole
-	                );
-
-	        // Combine both lists
-	        resultUsers.addAll(managers);
+	        resultUsers.addAll(adminTierUsers);
 	        resultUsers.addAll(employees);
 	    }
 
-	    // ================= ADMIN FLOW =================
-	    else if ("ADMIN".equalsIgnoreCase(loggedInRole.getName())) {
+	    // ================= ADMIN =================
+	    else if ("ADMIN".equalsIgnoreCase(loggedInRole)) {
 
-	        // Fetch EMPLOYEE role
-	        Role employeeRole = roleRepository.findByName("EMPLOYEE").orElseThrow();
-
-	        // Fetch only employees created by this ADMIN
-	        resultUsers = userRepository
-	                .findByCreatedByAndRoleAndActiveTrue(loggedInUser, employeeRole);
+	        resultUsers =
+	                userRepository
+	                        .findByCreatedByAndRole_NameAndActiveTrue(
+	                                loggedInUser,
+	                                "EMPLOYEE"
+	                        );
 	    }
 
-	    // ================= ACCESS CONTROL =================
 	    else {
 	        throw new AuthenticationServiceException(
 	                "Access denied. Only ADMIN or SUPER_ADMIN allowed."
 	        );
 	    }
 
-	    // Convert Entity → DTO and return
 	    return resultUsers.stream()
 	            .map(userMapper::toResponse)
 	            .toList();
 	}
-	
 	// /** ========================= TERMINATE EMPLOYEE ========================= */
 	
 	

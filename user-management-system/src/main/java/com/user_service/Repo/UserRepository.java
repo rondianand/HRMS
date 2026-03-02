@@ -34,7 +34,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // Finds active users created by specific user and having specific role
 
     // ================= ACTIVE USER QUERIES =================
-
+    List<User> findByRole_NameIgnoreCaseAndCreatedBy_Role_NameInAndActiveTrue(
+            String roleName,
+            List<String> creatorRoles
+    );
     @Query("select u.employeeId from User u where u.active = true")
     List<String> findActiveEmployeeIds();
     // Returns all active employeeIds

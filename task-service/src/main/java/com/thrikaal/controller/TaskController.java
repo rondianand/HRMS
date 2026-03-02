@@ -1,7 +1,6 @@
 package com.thrikaal.controller;
 
 import com.thrikaal.dto.*;
-import com.thrikaal.enums.TaskStatus;
 import com.thrikaal.exception.UnauthorizedException;
 import com.thrikaal.securityconfig.CurrentUser;
 import com.thrikaal.service.TaskService;

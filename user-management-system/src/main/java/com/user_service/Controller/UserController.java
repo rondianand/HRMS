@@ -123,7 +123,7 @@ public class UserController {
 		refresh.setMaxAge(0);
 		response.addCookie(access);
 		response.addCookie(refresh);
-		
+
 		String title = "CheckedOut: ";
 
 		NotificationDto dto2 = new NotificationDto();
@@ -192,128 +192,100 @@ public class UserController {
 	@GetMapping("/by-role")
 	public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
 		return userService.getEmployeesByRole(role);
-	 }
-	 //ANAND
-	 @GetMapping("/super_admin/pending")
-	 public ResponseEntity<List<PendingEmployeeDTO>> getPendingEmployees(Authentication authentication) {
+	}
 
-	     String email = authentication.getName();
-	     User currentUser = userService.findByEmail(email);
+	// ANAND
+	@GetMapping("/super_admin/pending")
+	public ResponseEntity<List<PendingEmployeeDTO>> getPendingEmployees(Authentication authentication) {
 
-	     if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole().getName())) {
-	         return ResponseEntity.status(403).build();
-	     }
+		String email = authentication.getName();
+		User currentUser = userService.findByEmail(email);
 
-	     return ResponseEntity.ok(userService.getAllPendingEmployees());
-	 }
-	 
-	 //ANAND
-	 @PostMapping("/super_admin/approve/{employeeId}")
-	 public ResponseEntity<UserResponseDTO> approvePendingEmployee(@PathVariable String employeeId) {
-	     String email = SecurityContextHolder
-	             .getContext()
-	             .getAuthentication()
-	             .getName();
-	     User approver = userService.findByEmail(email);
-	     String approverEmployeeId = getEmployeeId();
-
-	     if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
-	         return ResponseEntity.status(403).build();
-	     }
-
-	     UserResponseDTO approvedUser = userService.approvePendingEmployee(employeeId);
-	     return ResponseEntity.ok(approvedUser);
-
-	 }
-	 //Anand
-	 @PostMapping("/super_admin/reject/{employeeId}")
-	 public ResponseEntity<String> rejectPendingEmployee(
-	         @PathVariable String employeeId,
-	         @RequestParam(required = false) String reason) {
-
-	     String email = SecurityContextHolder
-	             .getContext()
-	             .getAuthentication()
-	             .getName();
-	     
-	     String createdBy = getEmployeeId();
-
-	     User approver = userService.findByEmail(email);
-
-	     // Security check
-	     if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
-	         return ResponseEntity.status(403)
-	                 .body("Only SUPER_ADMIN can reject.");
-	     }
-
-	     userService.rejectPendingEmployee(employeeId, reason);
-
-	     return ResponseEntity.ok("Pending employee rejected successfully");
-	 }
-	 
-	 //ANAND
-	 @PostMapping("/super_admin/promote/{employeeId}")
-	 public ResponseEntity<?> promoteEmployee(
-	         @PathVariable String employeeId,
-	         @RequestParam String roleName) {
-
-	     // 🔹 Get logged-in user email (your existing pattern)
-	     String email = SecurityContextHolder
-	             .getContext()
-	             .getAuthentication()
-	             .getName();
-
-	     String createdBy = getEmployeeId();
-	     
-	     User currentUser = userService.findByEmail(email);
-
-	     // 🔐 Only SUPER_ADMIN allowed
-	     if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole().getName())) {
-	         return ResponseEntity.status(403)
-	                 .body("Only SUPER_ADMIN can elevate tier status.");
-	     }
-
-	     // 🔥 Call service
-	     userService.promoteEmployeeToAdminTier(employeeId, roleName);
-
-	     return ResponseEntity.ok("Employee promoted successfully");
-	 }
-	 //ANAND
-	 /** SuperAdmin UPDATing the details of employee or admin  */
-	 @PutMapping(value = "/super_admin/update/{employeeId}",
-		        consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-		public ResponseEntity<UserResponseDTO> updateSuperAdminDetails(
-		        @PathVariable String employeeId,
-		        @ModelAttribute SuperAdminUpdateProfileDTO request) {
-		 
-		 String createdBy = getEmployeeId();
-		    return ResponseEntity.ok(
-		            userService.updateSuperAdminDetails(employeeId, request)
-		    );
+		if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole().getName())) {
+			return ResponseEntity.status(403).build();
 		}
-	 //ANAND
-	 @PutMapping("/admin/terminate/{employeeId}")
-	 public ResponseEntity<String> terminateUser(
-	         @PathVariable String employeeId,
-	         @RequestParam(required = false) String reason) {
 
-	     Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-	     String email = auth.getName();
+		return ResponseEntity.ok(userService.getAllPendingEmployees());
+	}
 
-	     User currentUser = userService.findByEmail(email);
+	// ANAND
+	@PostMapping("/super_admin/approve/{employeeId}")
+	public ResponseEntity<UserResponseDTO> approvePendingEmployee(@PathVariable String employeeId) {
+		String email = SecurityContextHolder.getContext().getAuthentication().getName();
+		User approver = userService.findByEmail(email);
 
-	     userService.terminateUser(
-	             employeeId,
-	             reason,
-	             currentUser.getEmployeeId()
-	     );
+		if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
+			return ResponseEntity.status(403).build();
+		}
 
-	     return ResponseEntity.ok("User terminated successfully");
-	 }
-	
+		UserResponseDTO approvedUser = userService.approvePendingEmployee(employeeId);
+		return ResponseEntity.ok(approvedUser);
 
-	     
-	 
+	}
+
+	// Anand
+	@PostMapping("/super_admin/reject/{employeeId}")
+	public ResponseEntity<String> rejectPendingEmployee(@PathVariable String employeeId,
+			@RequestParam(required = false) String reason) {
+
+		String email = SecurityContextHolder.getContext().getAuthentication().getName();
+
+		User approver = userService.findByEmail(email);
+
+		// Security check
+		if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
+			return ResponseEntity.status(403).body("Only SUPER_ADMIN can reject.");
+		}
+
+		userService.rejectPendingEmployee(employeeId, reason);
+
+		return ResponseEntity.ok("Pending employee rejected successfully");
+	}
+
+	// ANAND
+	@PostMapping("/super_admin/promote/{employeeId}")
+	public ResponseEntity<?> promoteEmployee(@PathVariable String employeeId, @RequestParam String roleName) {
+
+		// 🔹 Get logged-in user email (your existing pattern)
+		String email = SecurityContextHolder.getContext().getAuthentication().getName();
+
+		User currentUser = userService.findByEmail(email);
+
+		// 🔐 Only SUPER_ADMIN allowed
+		if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole().getName())) {
+			return ResponseEntity.status(403).body("Only SUPER_ADMIN can elevate tier status.");
+		}
+
+		// 🔥 Call service
+		userService.promoteEmployeeToAdminTier(employeeId, roleName);
+
+		return ResponseEntity.ok("Employee promoted successfully");
+	}
+
+	// ANAND
+	/** SuperAdmin UPDATing the details of employee or admin */
+	@PutMapping(value = "/super_admin/update/{employeeId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public ResponseEntity<UserResponseDTO> updateSuperAdminDetails(@PathVariable String employeeId,
+			@ModelAttribute SuperAdminUpdateProfileDTO request) {
+
+		return ResponseEntity.ok(userService.updateSuperAdminDetails(employeeId, request));
+	}
+
+	// ANAND
+	@PutMapping("/admin/terminate/{employeeId}")
+	public ResponseEntity<String> terminateUser(@PathVariable String employeeId,
+			@RequestParam(required = false) String reason) {
+
+		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+		String email = auth.getName();
+
+		User currentUser = userService.findByEmail(email);
+
+		userService.terminateUser(employeeId, reason, currentUser.getEmployeeId());
+
+		return ResponseEntity.ok("User terminated successfully");
+	}
+
 	@GetMapping("/by-department")
 	public ResponseEntity<List<UserResponseDTO>> getEmployeesByDepartment(@RequestParam String department) {
 

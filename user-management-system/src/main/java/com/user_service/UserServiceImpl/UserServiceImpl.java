@@ -49,8 +49,7 @@ public class UserServiceImpl implements UserService {
 
 	private final NotificationClient notificationClient;
 
-	private final List<String> ADMIN_TIERS = List.of("ADMIN", "PROJECT_MANAGER", "HR", "OPERATIONAL_MANAGER",
-			"SECURITY_ADMIN");
+	private final List<String> ADMIN_TIERS = List.of("ADMIN","PROJECT_MANAGER","HR","OPERATIONAL_MANAGER","SECURITY_ADMIN");
 
 	// /** ========================= REGISTER ========================= */
 	// Purpose:
@@ -449,6 +448,61 @@ public class UserServiceImpl implements UserService {
 	@Transactional(readOnly = true)
 	public List<UserResponseDTO> getEmployeesCreatedByAdmin() {
 
+<<<<<<< HEAD
+	    // Get logged-in email
+	    String loggedInEmail = SecurityContextHolder
+	            .getContext()
+	            .getAuthentication()
+	            .getName();
+
+	    // Fetch logged-in user
+	    User loggedInUser = userRepository.findByEmail(loggedInEmail)
+	            .orElseThrow(() -> new UserNotFoundException("User not found"));
+
+	    String loggedInRole = loggedInUser.getRole().getName();
+
+	    List<User> resultUsers = new ArrayList<>();
+
+	    // ================= SUPER_ADMIN =================
+	    if ("SUPER_ADMIN".equalsIgnoreCase(loggedInRole)) {
+
+	        // 1️⃣ Fetch all admin-tier users dynamically
+	        List<User> adminTierUsers =
+	                userRepository.findByRole_NameInAndActiveTrue(ADMIN_TIERS);
+
+	        // 2️⃣ Fetch all EMPLOYEEs created by ANY ADMIN tier
+	        List<User> employees =
+	                userRepository
+	                        .findByRole_NameIgnoreCaseAndCreatedBy_Role_NameInAndActiveTrue(
+	                                "EMPLOYEE",
+	                                ADMIN_TIERS
+	                        );
+
+	        resultUsers.addAll(adminTierUsers);
+	        resultUsers.addAll(employees);
+	    }
+
+	    // ================= ADMIN =================
+	    else if ("ADMIN".equalsIgnoreCase(loggedInRole)) {
+
+	        resultUsers =
+	                userRepository
+	                        .findByCreatedByAndRole_NameAndActiveTrue(
+	                                loggedInUser,
+	                                "EMPLOYEE"
+	                        );
+	    }
+
+	    else {
+	        throw new AuthenticationServiceException(
+	                "Access denied. Only ADMIN or SUPER_ADMIN allowed."
+	        );
+	    }
+
+	    return resultUsers.stream()
+	            .map(userMapper::toResponse)
+	            .toList();
+=======
 		// Get logged-in email
 		String loggedInEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 
@@ -485,6 +539,7 @@ public class UserServiceImpl implements UserService {
 		}
 
 		return resultUsers.stream().map(userMapper::toResponse).toList();
+>>>>>>> 83071b535e87a97d09ccbeb1576fd18c0e9a0ab7
 	}
 	// /** ========================= TERMINATE EMPLOYEE ========================= */
 

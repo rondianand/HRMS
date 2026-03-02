@@ -449,7 +449,7 @@ public class UserServiceImpl implements UserService {
 	@Transactional(readOnly = true)
 	public List<UserResponseDTO> getEmployeesCreatedByAdmin() {
 
-<<<<<<< HEAD
+
 	    // Get logged-in email
 	    String loggedInEmail = SecurityContextHolder
 	            .getContext()
@@ -503,7 +503,7 @@ public class UserServiceImpl implements UserService {
 	    return resultUsers.stream()
 	            .map(userMapper::toResponse)
 	            .toList();
-=======
+
 		// Get logged-in email
 		String loggedInEmail = SecurityContextHolder.getContext().getAuthentication().getName();
 
@@ -540,7 +540,7 @@ public class UserServiceImpl implements UserService {
 		}
 
 		return resultUsers.stream().map(userMapper::toResponse).toList();
->>>>>>> 83071b535e87a97d09ccbeb1576fd18c0e9a0ab7
+
 	}
 	// /** ========================= TERMINATE EMPLOYEE ========================= */
 

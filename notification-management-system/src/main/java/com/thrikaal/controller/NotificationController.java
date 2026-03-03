@@ -1,7 +1,7 @@
 package com.thrikaal.controller;
 
 import com.thrikaal.dto.*;
-
+import com.thrikaal.enums.NotificationStatus;
 import com.thrikaal.exception.UnauthorizedException;
 import com.thrikaal.securityconfig.CurrentUser;
 import com.thrikaal.service.NotificationService;
@@ -92,6 +92,18 @@ public class NotificationController {
 
 		return ResponseEntity.ok(list);
 	}
+	
+	/**
+	 * Marks all notifications as READ for authenticated user
+	 */
+	@PutMapping("/markAllRead")
+	public ResponseEntity<Void> markAllRead(
+	        @AuthenticationPrincipal CurrentUser user) {
+
+	    notificationService.markAllAsRead(user.getEmployeeId());
+
+	    return ResponseEntity.ok().build();
+	}
 
 	/**
 	 * Retrieves notifications specific to the authenticated user.
@@ -100,8 +112,12 @@ public class NotificationController {
 	 * @return List of NotificationResponseDTO
 	 */
 	@GetMapping("/getMyNotifications")
-	public List<NotificationResponseDTO> getMyNotifications(@AuthenticationPrincipal CurrentUser user) {
-		return notificationService.getMyNotifications(user.getEmployeeId());
+	public List<NotificationResponseDTO> getMyNotifications(
+	        @AuthenticationPrincipal CurrentUser user,
+	        @RequestParam(required = false) NotificationStatus status) {
+
+	    return notificationService
+	            .getMyNotifications(user.getEmployeeId(), status);
 	}
 
 	/**

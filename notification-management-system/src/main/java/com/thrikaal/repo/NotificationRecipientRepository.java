@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.thrikaal.entity.NotificationRecipient;
+import com.thrikaal.enums.NotificationStatus;
 
 public interface NotificationRecipientRepository extends JpaRepository<NotificationRecipient, Long> {
 
@@ -20,4 +21,6 @@ public interface NotificationRecipientRepository extends JpaRepository<Notificat
 	List<NotificationRecipient> findByNotificationId(Long notificationId);
 
 	long countByNotificationId(Long notificationId);
+
+	List<NotificationRecipient> findByEmployeeIdAndStatus(String employeeId, NotificationStatus status);
 }

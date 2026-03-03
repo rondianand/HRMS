@@ -65,5 +65,5 @@ public class Task extends AuditableEntity {
 	// ----- Status -----
 	@Enumerated(EnumType.STRING)
 	@Column(name = "status", nullable = false, length = 20)
-	private TaskStatus status = TaskStatus.PENDING;
+	private TaskStatus status = TaskStatus.ASSIGNED;
 }

@@ -1,6 +1,7 @@
 package com.thrikaal.service;
 
 import com.thrikaal.dto.*;
+import com.thrikaal.enums.NotificationStatus;
 
 import org.springframework.http.ResponseEntity;
 
@@ -19,9 +20,11 @@ public interface NotificationService {
 
 	ResponseEntity<List<NotificationUserStatusDTO>> getNotificationUserStatus(Long id);
 
-	List<NotificationResponseDTO> getMyNotifications(String employeeId);
+	List<NotificationResponseDTO> getMyNotifications(String employeeId, NotificationStatus status);
 
 	void createNotificationForServices(NotificationDto dto);
 
 	void createNotificationForTeamServices(NotificationTeamDto dto);
+
+	void markAllAsRead(String employeeId);
 }

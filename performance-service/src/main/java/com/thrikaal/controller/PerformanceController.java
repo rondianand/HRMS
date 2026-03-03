@@ -1,13 +1,19 @@
 package com.thrikaal.controller;
 
+import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.PerformanceDashboardDTO;
+import com.thrikaal.dto.PerformanceReviewRequestDTO;
+import com.thrikaal.dto.PerformanceReviewResponseDTO;
 import com.thrikaal.service.impl.PerformanceService;
 
 import lombok.RequiredArgsConstructor;
@@ -65,4 +71,29 @@ public class PerformanceController {
 			throw new RuntimeException("Authentication required");
 		}
 	}
+	
+	
+	// Create Review (Manager/Admin)
+    @PostMapping("/create")
+    public ResponseEntity<Void> createReview(
+            @AuthenticationPrincipal CurrentUser user,
+            @RequestBody PerformanceReviewRequestDTO request) {
+
+        service.createReview(user.getEmployeeId(), request);
+        return ResponseEntity.ok().build();
+    }
+    
+    // Get All Reviews
+    @GetMapping("/reviews")
+    public List<PerformanceReviewResponseDTO> getAllReviews() {
+        return service.getAllReviews();
+    }
+
+    // Get My Reviews (Authenticated Employee)
+    @GetMapping("/my")
+    public List<PerformanceReviewResponseDTO> getMyReviews(
+            @AuthenticationPrincipal CurrentUser user) {
+
+        return service.getMyReviews(user.getEmployeeId());
+    }
 }

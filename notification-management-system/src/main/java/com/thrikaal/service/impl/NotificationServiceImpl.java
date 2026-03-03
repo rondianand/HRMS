@@ -4,7 +4,7 @@ import com.thrikaal.dto.*;
 
 import com.thrikaal.entity.Notification;
 import com.thrikaal.entity.NotificationRecipient;
-
+import com.thrikaal.enums.NotificationStatus;
 import com.thrikaal.enums.TargetSelection;
 import com.thrikaal.exception.InvalidNotificationTargetException;
 import com.thrikaal.exception.NotificationNotFoundException;
@@ -98,7 +98,7 @@ public class NotificationServiceImpl implements NotificationService {
 
 		for (UserDTO user : users) {
 			notificationRecipientRepository.save(NotificationRecipient.builder().employeeId(user.getEmployeeId())
-					.viewed(false).assignedAt(LocalDateTime.now()).notification(notification).build());
+					.viewed(false).assignedAt(LocalDateTime.now()).notification(notification).status(NotificationStatus.UNREAD).build());
 		}
 
 		// ================= AUDIT =================
@@ -167,7 +167,7 @@ public class NotificationServiceImpl implements NotificationService {
 		notification.setCreatedBy(updatedBy);
 
 		notificationRepository.save(notification);
-		notificationRecipientRepository.save(NotificationRecipient.builder().notification(notification).build());
+		notificationRecipientRepository.save(NotificationRecipient.builder().notification(notification).status(NotificationStatus.UNREAD).build());
 
 		log.info("Notification updated | id={}", notificationId);
 
@@ -179,7 +179,7 @@ public class NotificationServiceImpl implements NotificationService {
 
 		List<NotificationRecipient> recipients = users
 				.stream().map(user -> NotificationRecipient.builder().notification(notification)
-						.employeeId(user.getEmployeeId()).viewed(false).assignedAt(LocalDateTime.now()).build())
+						.employeeId(user.getEmployeeId()).viewed(false).status(NotificationStatus.UNREAD).assignedAt(LocalDateTime.now()).build())
 				.toList();
 
 		notificationRecipientRepository.saveAll(recipients);
@@ -281,6 +281,22 @@ public class NotificationServiceImpl implements NotificationService {
 
 		return dto;
 	}
+	
+	private NotificationResponseDTO mapToResponse(NotificationRecipient recipient) {
+
+	    Notification notification = recipient.getNotification();
+
+	    return NotificationResponseDTO.builder()
+	            .id(notification.getId())
+	            .title(notification.getTitle())
+	            .message(notification.getMessage())
+	            .priority(notification.getPriority())
+	            .targetSelection(notification.getTargetSelection())
+	            .active(notification.isActive())
+	            .createdAt(notification.getCreatedAt())
+	            .status(recipient.getStatus())   // ✅ VERY IMPORTANT
+	            .build();
+	}
 
 	/**
 	 * Validates target selection rules.
@@ -334,19 +350,38 @@ public class NotificationServiceImpl implements NotificationService {
 	 * notifications.
 	 */
 	@Override
-	public List<NotificationResponseDTO> getMyNotifications(String employeeId) {
-		List<NotificationRecipient> assigned = notificationRecipientRepository.findByEmployeeId(employeeId);
+public List<NotificationResponseDTO> 
+        getMyNotifications(String employeeId,
+                           NotificationStatus status) {
 
-		List<NotificationResponseDTO> responseList = new ArrayList<>();
+    List<NotificationRecipient> recipients =
+            notificationRecipientRepository
+                    .findByEmployeeIdAndStatus(employeeId, status);
 
-		for (NotificationRecipient recipient : assigned) {
+    recipients.sort(
+        Comparator.comparing(NotificationRecipient::getAssignedAt)
+                  .reversed()
+    );
 
-			Notification event = recipient.getNotification();
+    return recipients.stream()
+            .map(this::mapToResponse)   // pass recipient directly
+            .toList();
+}
+	
+	
+	@Override
+	@Transactional
+	public void markAllAsRead(String employeeId) {
 
-			responseList.add(mapToResponse(event));
-		}
+	    List<NotificationRecipient> recipients =
+	            notificationRecipientRepository.findByEmployeeId(employeeId);
 
-		return responseList.reversed();
+	    for (NotificationRecipient recipient : recipients) {
+	        recipient.setStatus(NotificationStatus.READ);
+	        recipient.setViewed(true);
+	    }
+
+	    notificationRecipientRepository.saveAll(recipients);
 	}
 
 	/**
@@ -368,7 +403,7 @@ public class NotificationServiceImpl implements NotificationService {
 		Notification savedNotification = notificationRepository.save(notification);
 
 		NotificationRecipient recipient = NotificationRecipient.builder().employeeId(dto.getEmployeeId())
-				.notification(savedNotification).viewed(false).assignedAt(LocalDateTime.now()).build();
+				.notification(savedNotification).viewed(false).status(NotificationStatus.UNREAD).assignedAt(LocalDateTime.now()).build();
 
 		notificationRecipientRepository.save(recipient);
 	}
@@ -394,11 +429,11 @@ public class NotificationServiceImpl implements NotificationService {
 		for (String employeeId : dto.getEmployeeIds()) {
 
 			NotificationRecipient recipient = NotificationRecipient.builder().employeeId(employeeId)
-					.notification(savedNotification).viewed(false).assignedAt(LocalDateTime.now()).build();
+					.notification(savedNotification).viewed(false).status(NotificationStatus.UNREAD).assignedAt(LocalDateTime.now()).build();
 
 			recipients.add(recipient);
 		}
-
+		
 		/** 3️) Save all recipients in batch */
 		notificationRecipientRepository.saveAll(recipients);
 	}

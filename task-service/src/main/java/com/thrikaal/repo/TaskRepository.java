@@ -5,6 +5,7 @@ import com.thrikaal.enums.AssigneeType;
 import com.thrikaal.enums.TaskStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 public interface TaskRepository extends JpaRepository<Task, Long> {
@@ -13,4 +14,6 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 	List<Task> findByStatusAndActiveTrueOrderByCreatedAtDesc(TaskStatus status);
 
 	List<Task> findByAssigneeType(AssigneeType type);
+
+	
 }

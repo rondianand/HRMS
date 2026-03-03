@@ -122,11 +122,11 @@ public class JwtAuthenticationFilter implements WebFilter {
 	private boolean isAuthorized(String path, List<String> roles) {
 
 		// ADMIN or HR can register users
-		
+
 		if (path.equals("/api/users/register")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")|| r.equalsIgnoreCase("SUPER_ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
-		
+
 		if (path.equals("/api/users/by-department") || path.equals("/api/users/by-employee")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
@@ -135,11 +135,10 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		if (path.startsWith("/api/hr/"))
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("HR"));
-		
+
 		// SUPER_ADMIN endpoints
 		if (path.startsWith("/api/users/super_admin/")) {
-		    return roles.stream()
-		            .anyMatch(r -> r.equalsIgnoreCase("SUPER_ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 		if (path.startsWith("/api/employee_attend/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
@@ -148,21 +147,24 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
 		if (path.startsWith("/api/employee-hub/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")||r.equalsIgnoreCase("SUPER_ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		if (path.startsWith("/api/audit-log/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")||r.equalsIgnoreCase("SUPER_ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		if (path.startsWith("/tickets/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
-		
-		//NOTIFICATIONS PATH MATCHING
 
-		if (path.startsWith("/api/notifications/getMyNotifications") || path.startsWith("/api/notifications/service")|| path.startsWith("/api/notifications/service/team")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")||  r.equalsIgnoreCase("SUPER_ADMIN"));
+		// NOTIFICATIONS PATH MATCHING
+
+		if (path.startsWith("/api/notifications/getMyNotifications") || path.startsWith("/api/notifications/service")
+				|| path.startsWith("/api/notifications/service/team")
+				|| path.startsWith("/api/notifications/markAllRead")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")
+					|| r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		if (path.startsWith("/api/notifications/create") || path.startsWith("/api/notifications/users")
@@ -170,12 +172,26 @@ public class JwtAuthenticationFilter implements WebFilter {
 				|| path.startsWith("/api/notifications/getAll") || path.startsWith("/api/notifications/get")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
-		
-		//TASKS PATH MATCHING
 
-		if (path.startsWith("/api/tasks/selftasks")
-				|| path.startsWith("/api/tasks/self") || path.startsWith("/api/tasks/mytasks") || path.startsWith("/api/tasks/reviews")) {
+		// TASKS PATH MATCHING
+
+		if (path.startsWith("/api/tasks/selftasks") || path.startsWith("/api/tasks/self")
+				|| path.startsWith("/api/tasks/mytasks") || path.startsWith("/api/tasks/reviews")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
+		}
+
+		// NOTIFICATIONS PATH MATCHING
+
+		if (path.startsWith("/api/task-analytics/monthly") || path.startsWith("/api/task-analytics/quarterly")
+				|| path.startsWith("/api/task-analytics/yearly")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")
+					|| r.equalsIgnoreCase("SUPER_ADMIN"));
+		}
+
+		if (path.startsWith("/api/performance/create") || path.startsWith("/api/performance/reviews")
+				|| path.startsWith("/api/performance/my")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")
+					|| r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		if (path.startsWith("/api/tasks/update/") || path.startsWith("/api/tasks/getAll/")
@@ -191,11 +207,11 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
-		if (path.startsWith("/api/tasks/status")||  path.startsWith("/api/tasks/get")) {
+		if (path.startsWith("/api/tasks/status") || path.startsWith("/api/tasks/get")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
-		
-		//DOCUMENTS PATH MATCHING
+
+		// DOCUMENTS PATH MATCHING
 
 		if (path.startsWith("/api/documents/download") || path.startsWith("/api/documents/my")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
@@ -206,8 +222,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
 
-		//EVENTS PATH MATCHING
-		
+		// EVENTS PATH MATCHING
+
 		if (path.startsWith("/api/events/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
@@ -221,8 +237,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 				|| path.startsWith("/api/events/deleteEvent")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
-		
-		//TEAMS Path matching
+
+		// TEAMS Path matching
 
 		if (path.startsWith("/api/teams/myteams")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
@@ -233,19 +249,18 @@ public class JwtAuthenticationFilter implements WebFilter {
 				|| path.startsWith("/api/teams/getTeams")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
-		
-		//Project-service Path Matching
+
+		// Project-service Path Matching
 
 		if (path.startsWith("/api/projects/myProjects") || path.startsWith("/api/reviews/getMy-reviews")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
-		
-		if (path.startsWith("/api/reviews/create")|| path.startsWith("/api/reviews/getAll-reviews")) {
+
+		if (path.startsWith("/api/reviews/create") || path.startsWith("/api/reviews/getAll-reviews")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		return true;
-		
-		
+
 	}
 }

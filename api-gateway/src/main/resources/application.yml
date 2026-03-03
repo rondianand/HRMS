@@ -93,7 +93,7 @@ spring:
         - id: task-service
           uri: lb://task-service
           predicates:
-            - Path=/api/tasks/**,/api/teams/**
+            - Path=/api/tasks/**,/api/teams/**,/api/task-analytics/**
 
         # PERFORMANCE SERVICE (NEW)
         - id: performance-service

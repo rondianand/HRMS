@@ -1,5 +1,6 @@
 package com.thrikaal.service.impl;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -7,7 +8,9 @@ import org.springframework.stereotype.Service;
 
 import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.*;
+import com.thrikaal.entity.PerformanceReview;
 import com.thrikaal.feign.*;
+import com.thrikaal.repo.PerformanceReviewRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -43,6 +46,7 @@ public class PerformanceService {
 	private final EmployeeClient employeeClient;
 	private final TaskClient taskClient;
 	private final AttendanceClient attendanceClient;
+	private final PerformanceReviewRepository repository;
 
 	// ================= MAIN DASHBOARD =================
 
@@ -95,13 +99,12 @@ public class PerformanceService {
 	private List<EmployeeDTO> filterEmployeesByRole(List<EmployeeDTO> employees, String role) {
 
 		if ("ADMIN".equalsIgnoreCase(role)) {
-			return employees.stream().filter(emp -> "EMPLOYEE".equalsIgnoreCase(emp.getRole())).toList();
+			return employees.stream().filter(emp -> "EMPLOYEE".equalsIgnoreCase(emp.getRole().getName())).toList();
 		}
 
 		if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
-			return employees.stream().filter(
-					emp -> "ADMIN".equalsIgnoreCase(emp.getRole()) || "EMPLOYEE".equalsIgnoreCase(emp.getRole()))
-					.toList();
+			return employees.stream().filter(emp -> "ADMIN".equalsIgnoreCase(emp.getRole().getName())
+					|| "EMPLOYEE".equalsIgnoreCase(emp.getRole().getName())).toList();
 		}
 
 		return List.of();
@@ -269,5 +272,33 @@ public class PerformanceService {
 		Set<String> allowedIds = allowedEmployees.stream().map(EmployeeDTO::getEmployeeId).collect(Collectors.toSet());
 
 		return lowPerformers.stream().filter(t -> allowedIds.contains(t.getEmployeeId())).toList();
+	}
+
+	public void createReview(String createdBy, PerformanceReviewRequestDTO request) {
+
+		PerformanceReview review = PerformanceReview.builder().feedback(request.getFeedback())
+				.strengths(request.getStrengths()).areasOfImprovement(request.getAreasOfImprovement())
+				.periodType(request.getPeriodType()).rating(request.getRating()).period(request.getPeriod())
+				.employeeId(request.getEmployeeId()).createdBy(createdBy).createdAt(LocalDateTime.now()).build();
+
+		repository.save(review);
+	}
+
+	public List<PerformanceReviewResponseDTO> getAllReviews() {
+		return repository.findAll().stream().map(this::mapToResponse).toList();
+	}
+
+	public List<PerformanceReviewResponseDTO> getMyReviews(String employeeId) {
+
+		return repository.findByEmployeeId(employeeId).stream().map(this::mapToResponse).toList();
+	}
+
+	private PerformanceReviewResponseDTO mapToResponse(PerformanceReview review) {
+
+		return PerformanceReviewResponseDTO.builder().id(review.getId()).feedback(review.getFeedback())
+				.strengths(review.getStrengths()).areasOfImprovement(review.getAreasOfImprovement())
+				.periodType(review.getPeriodType()).rating(review.getRating()).period(review.getPeriod())
+				.createdBy(review.getCreatedBy()).employeeId(review.getEmployeeId()).createdAt(review.getCreatedAt())
+				.build();
 	}
 }

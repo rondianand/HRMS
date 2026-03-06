@@ -25,4 +25,6 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 			+ "AND FUNCTION('DATE', a.date) BETWEEN :start AND :end")
 	List<Attendance> findByEmployeeIdAndDateBetween(@Param("employeeId") String employeeId,
 			@Param("start") LocalDate start, @Param("end") LocalDate end);
+
+	long countByEmployeeIdAndStatusAndDateBetween(String employeeId, String late, LocalDate start, LocalDate end);
 }

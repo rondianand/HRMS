@@ -203,7 +203,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
 				|| path.startsWith("/api/tasks/summary") || path.startsWith("/api/performance/department-wise")
 				|| path.startsWith("/api/performance/employees") || path.startsWith("/api/performance/dashboard")
-				|| path.startsWith("/api/tasks/review") || path.startsWith("/api/tasks/create")) {
+				|| path.startsWith("/api/tasks/review") || path.startsWith("/api/tasks/create")|| path.startsWith("/api/performance/percentage") ) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
@@ -223,10 +223,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		// EVENTS PATH MATCHING
-
-		if (path.startsWith("/api/events/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
-		}
 
 		if (path.startsWith("/api/events/getAllEvents")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));

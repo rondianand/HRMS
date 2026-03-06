@@ -8,10 +8,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.PerformanceDashboardDTO;
+import com.thrikaal.dto.PerformancePercentageDTO;
 import com.thrikaal.dto.PerformanceReviewRequestDTO;
 import com.thrikaal.dto.PerformanceReviewResponseDTO;
 import com.thrikaal.service.impl.PerformanceService;
@@ -95,5 +97,25 @@ public class PerformanceController {
             @AuthenticationPrincipal CurrentUser user) {
 
         return service.getMyReviews(user.getEmployeeId());
+    }
+    
+    @GetMapping("/percentage")
+    public ResponseEntity<PerformancePercentageDTO> getPerformancePercentage(
+            @AuthenticationPrincipal CurrentUser user,
+            @RequestParam String periodType, // monthly, quarterly, yearly
+            @RequestParam String employeeId,
+            @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) Integer month,
+            @RequestParam(required = false) Integer quarter) {
+
+        validateAuth(user);
+
+        // Validate periodType
+        if (!List.of("monthly", "quarterly", "yearly").contains(periodType.toLowerCase())) {
+            throw new IllegalArgumentException("Invalid periodType. Must be monthly, quarterly, or yearly");
+        }
+
+        PerformancePercentageDTO dto = service.getPerformancePercentage(employeeId, periodType, year, month, quarter);
+        return ResponseEntity.ok(dto);
     }
 }

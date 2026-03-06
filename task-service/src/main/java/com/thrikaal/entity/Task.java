@@ -10,9 +10,7 @@ import java.time.OffsetDateTime;
 @Table(name = "tasks", indexes = { @Index(name = "idx_task_status", columnList = "status"),
 		@Index(name = "idx_task_priority", columnList = "priority"),
 		@Index(name = "idx_task_assignee_type", columnList = "assignee_type"),
-		@Index(name = "idx_task_employee", columnList = "assignee_employee_id"),
-		@Index(name = "idx_task_team", columnList = "assignee_team_id"),
-		@Index(name = "idx_task_department", columnList = "assignee_department") })
+		@Index(name = "idx_task_team", columnList = "assignee_team_id") })
 @Getter
 @Setter
 @NoArgsConstructor

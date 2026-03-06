@@ -92,17 +92,24 @@ public class NotificationController {
 
 		return ResponseEntity.ok(list);
 	}
-	
+
 	/**
 	 * Marks all notifications as READ for authenticated user
 	 */
 	@PutMapping("/markAllRead")
-	public ResponseEntity<Void> markAllRead(
-	        @AuthenticationPrincipal CurrentUser user) {
+	public ResponseEntity<Void> markAllRead(@AuthenticationPrincipal CurrentUser user) {
 
-	    notificationService.markAllAsRead(user.getEmployeeId());
+		notificationService.markAllAsRead(user.getEmployeeId());
 
-	    return ResponseEntity.ok().build();
+		return ResponseEntity.ok().build();
+	}
+
+	@PutMapping("/markRead/{notificationId}")
+	public ResponseEntity<Void> markRead(@PathVariable Long notificationId, @AuthenticationPrincipal CurrentUser user) {
+
+		notificationService.markAsRead(user.getEmployeeId(), notificationId);
+
+		return ResponseEntity.ok().build();
 	}
 
 	/**
@@ -112,12 +119,10 @@ public class NotificationController {
 	 * @return List of NotificationResponseDTO
 	 */
 	@GetMapping("/getMyNotifications")
-	public List<NotificationResponseDTO> getMyNotifications(
-	        @AuthenticationPrincipal CurrentUser user,
-	        @RequestParam(required = false) NotificationStatus status) {
+	public List<NotificationResponseDTO> getMyNotifications(@AuthenticationPrincipal CurrentUser user,
+			@RequestParam(required = false) NotificationStatus status) {
 
-	    return notificationService
-	            .getMyNotifications(user.getEmployeeId(), status);
+		return notificationService.getMyNotifications(user.getEmployeeId(), status);
 	}
 
 	/**

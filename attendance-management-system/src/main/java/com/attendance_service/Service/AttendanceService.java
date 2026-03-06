@@ -20,4 +20,10 @@ public interface AttendanceService {
 	List<AdminEmployeeAttendanceDTO> getAttendanceForAdmin(LocalDate from, LocalDate to, String status);
 
 	List<AttendanceDTO> getAttendancePercentage();
+
+	AttendanceAnayticsResponse getQuarterly(String employeeId, int year, int quarter);
+
+	AttendanceAnayticsResponse getYearly(String employeeId, int year);
+
+	AttendanceAnayticsResponse getMonthly(String employeeId, int year, int month);
 }

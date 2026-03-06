@@ -27,4 +27,6 @@ public interface NotificationService {
 	void createNotificationForTeamServices(NotificationTeamDto dto);
 
 	void markAllAsRead(String employeeId);
+
+	void markAsRead(String employeeId, Long notificationId);
 }

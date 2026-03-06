@@ -383,6 +383,16 @@ public List<NotificationResponseDTO>
 
 	    notificationRecipientRepository.saveAll(recipients);
 	}
+	
+	@Override
+	public void markAsRead(String employeeId, Long notificationId) {
+		// TODO Auto-generated method stub
+		NotificationRecipient recipient = notificationRecipientRepository.findByEmployeeIdAndNotificationId(employeeId,notificationId).get();
+ 
+		recipient.setStatus(NotificationStatus.READ);
+		recipient.setViewed(true);
+		notificationRecipientRepository.save(recipient);
+	}
 
 	/**
 	 * Lightweight notification creation used internally by other services.

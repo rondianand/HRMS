@@ -36,7 +36,6 @@ public class AttendanceServiceImpl implements AttendanceService {
 	private final DepartmentShiftService departmentShiftService;
 	private final NotificationClient notificationClient;
 	private final LeaveServiceFeignClient leaveServiceFeignClient;
-
 	/**
 	 * - CHECK-IN Purpose: - Allows logged-in employee to mark attendance for today
 	 * - Prevents duplicate check-in on same day
@@ -397,138 +396,162 @@ public class AttendanceServiceImpl implements AttendanceService {
 		}
 		return actualStatus.equalsIgnoreCase(filterStatus);
 	}
-
-////////////ATTENDANCE ANALYTICS (MONTHLY / QUARTERLY / YEARLY) ////////////
-
+	
+	//////////// ATTENDANCE ANALYTICS (MONTHLY / QUARTERLY / YEARLY) ////////////
+	
+	
 	public long getWorkingDays(LocalDate start, LocalDate end) {
 
-		long totalDays = ChronoUnit.DAYS.between(start, end) + 1;
+	    long totalDays = ChronoUnit.DAYS.between(start, end) + 1;
 
-		long weekends = 0;
+	    long weekends = 0;
 
-		for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+	    for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
 
-			DayOfWeek day = date.getDayOfWeek();
+	        DayOfWeek day = date.getDayOfWeek();
 
-			if (day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY) {
-				weekends++;
-			}
-		}
+	        if (day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY) {
+	            weekends++;
+	        }
+	    }
 
-// remove weekends
-		return totalDays - weekends;
+	    // remove weekends
+	    return totalDays - weekends;
 	}
+	
+	
+	
+	private AttendanceAnayticsResponse calculateAnalytics(
+	        String employeeId,
+	        LocalDate start,
+	        LocalDate end) {
 
-	private AttendanceAnayticsResponse calculateAnalytics(String employeeId, LocalDate start, LocalDate end) {
+	    // 1️⃣ Count PRESENT
+	    long presentDays = repository.countByEmployeeIdAndStatusAndDateBetween(
+	            employeeId,
+	            AttendanceStatus.PRESENT,
+	            start,
+	            end
+	    );
 
-// 1️⃣ Count PRESENT
-		long presentDays = repository.countByEmployeeIdAndStatusAndDateBetween(employeeId, AttendanceStatus.PRESENT,
-				start, end);
+	    // 2️⃣ Count LATE
+	    long lateDays = repository.countByEmployeeIdAndStatusAndDateBetween(
+	            employeeId,
+	            AttendanceStatus.LATE,
+	            start,
+	            end
+	    );
 
-// 2️⃣ Count LATE
-		long lateDays = repository.countByEmployeeIdAndStatusAndDateBetween(employeeId, AttendanceStatus.LATE, start,
-				end);
+	    presentDays = presentDays + lateDays;
 
-		presentDays = presentDays + lateDays;
+	    // 3️⃣ GET WORKING DAYS FROM LEAVE SERVICE
+	    long workingDays = 0;
 
-// 3️⃣ GET WORKING DAYS FROM LEAVE SERVICE
-		long workingDays = 0;
+	    try {
 
-		try {
+	        workingDays = leaveServiceFeignClient.getWorkingDays(
+	                start.toString(),
+	                end.toString()
+	        );
 
-			workingDays = leaveServiceFeignClient.getWorkingDays(start.toString(), end.toString());
+	    } catch (Exception e) {
 
-		} catch (Exception e) {
+	        log.error("Leave service call failed", e);
 
-			log.error("Leave service call failed", e);
+	        // fallback
+	        workingDays = getWorkingDays(start, end);
 
-			// fallback
-			workingDays = getWorkingDays(start, end);
+	    }
 
-		}
+	    // 4️⃣ ABSENT DAYS
+	    long absentDays = workingDays - presentDays;
 
-// 4️⃣ ABSENT DAYS
-		long absentDays = workingDays - presentDays;
+	    if (absentDays < 0) {
+	        absentDays = 0;
+	    }
 
-		if (absentDays < 0) {
-			absentDays = 0;
-		}
+	    // 5️⃣ PERCENTAGE
+	    double percentage = workingDays == 0
+	            ? 0
+	            : (presentDays * 100.0) / workingDays;
 
-// 5️⃣ PERCENTAGE
-		double percentage = workingDays == 0 ? 0 : (presentDays * 100.0) / workingDays;
-
-		return new AttendanceAnayticsResponse(presentDays, absentDays, percentage);
+	    return new AttendanceAnayticsResponse(
+	            presentDays,
+	            absentDays,
+	            percentage
+	    );
 	}
-
-//private AttendanceAnayticsResponse calculateAnalytics(String employeeId, LocalDate start, LocalDate end) {
+	
+//	private AttendanceAnayticsResponse calculateAnalytics(String employeeId, LocalDate start, LocalDate end) {
 //
-//// 1️⃣ Count PRESENT days
-//long presentDays = repository.countByEmployeeIdAndStatusAndDateBetween(
-//       employeeId,
-//       AttendanceStatus.PRESENT,
-//       start,
-//       end
-//);
+//	    // 1️⃣ Count PRESENT days
+//	    long presentDays = repository.countByEmployeeIdAndStatusAndDateBetween(
+//	            employeeId,
+//	            AttendanceStatus.PRESENT,
+//	            start,
+//	            end
+//	    );
 //
-//// 2️⃣ Count LATE days (late employees are also present)
-//long lateDays = repository.countByEmployeeIdAndStatusAndDateBetween(
-//       employeeId,
-//       AttendanceStatus.LATE,
-//       start,
-//       end
-//);
+//	    // 2️⃣ Count LATE days (late employees are also present)
+//	    long lateDays = repository.countByEmployeeIdAndStatusAndDateBetween(
+//	            employeeId,
+//	            AttendanceStatus.LATE,
+//	            start,
+//	            end
+//	    );
 //
-//presentDays = presentDays + lateDays;
+//	    presentDays = presentDays + lateDays;
 //
-//// 3️⃣ Get working days (remove weekends)
-//long workingDays = getWorkingDays(start, end);
+//	    // 3️⃣ Get working days (remove weekends)
+//	    long workingDays = getWorkingDays(start, end);
 //
-//// 4️⃣ Calculate absent days
-//long absentDays = workingDays - presentDays;
+//	    // 4️⃣ Calculate absent days
+//	    long absentDays = workingDays - presentDays;
 //
-//if (absentDays < 0) {
-//   absentDays = 0;
-//}
+//	    if (absentDays < 0) {
+//	        absentDays = 0;
+//	    }
 //
-//// 5️⃣ Calculate attendance percentage
-//double percentage = workingDays == 0
-//       ? 0
-//       : (presentDays * 100.0) / workingDays;
+//	    // 5️⃣ Calculate attendance percentage
+//	    double percentage = workingDays == 0
+//	            ? 0
+//	            : (presentDays * 100.0) / workingDays;
 //
-//return new AttendanceAnayticsResponse(
-//       presentDays,
-//       absentDays,
-//       percentage
-//);
-//}
-//
-
+//	    return new AttendanceAnayticsResponse(
+//	            presentDays,
+//	            absentDays,
+//	            percentage
+//	    );
+//	}
+//	
+	
+	
 	@Override
 	public AttendanceAnayticsResponse getMonthly(String employeeId, int year, int month) {
 
-		LocalDate start = LocalDate.of(year, month, 1);
-		LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
+	    LocalDate start = LocalDate.of(year, month, 1);
+	    LocalDate end = start.withDayOfMonth(start.lengthOfMonth());
 
-		return calculateAnalytics(employeeId, start, end);
+	    return calculateAnalytics(employeeId, start, end);
 	}
-
 	@Override
 	public AttendanceAnayticsResponse getQuarterly(String employeeId, int year, int quarter) {
 
-		int startMonth = (quarter - 1) * 3 + 1;
+	    int startMonth = (quarter - 1) * 3 + 1;
 
-		LocalDate start = LocalDate.of(year, startMonth, 1);
-		LocalDate end = start.plusMonths(2).withDayOfMonth(start.plusMonths(2).lengthOfMonth());
+	    LocalDate start = LocalDate.of(year, startMonth, 1);
+	    LocalDate end = start.plusMonths(2)
+	            .withDayOfMonth(start.plusMonths(2).lengthOfMonth());
 
-		return calculateAnalytics(employeeId, start, end);
+	    return calculateAnalytics(employeeId, start, end);
 	}
 
 	@Override
 	public AttendanceAnayticsResponse getYearly(String employeeId, int year) {
 
-		LocalDate start = LocalDate.of(year, 1, 1);
-		LocalDate end = LocalDate.of(year, 12, 31);
+	    LocalDate start = LocalDate.of(year, 1, 1);
+	    LocalDate end = LocalDate.of(year, 12, 31);
 
-		return calculateAnalytics(employeeId, start, end);
+	    return calculateAnalytics(employeeId, start, end);
 	}
 }

@@ -416,15 +416,60 @@ public class UserServiceImpl implements UserService {
 	/**
 	 * This is the method to get all the users
 	 */
+	@Override
+	@Transactional(readOnly = true)
 	public List<EmployeeDTO> findByActiveTrue() {
-		List<User> allEmployees = userRepository.findByActiveTrue();
 
-		List<EmployeeDTO> employeeDTOList = allEmployees
-				.stream().map(user -> new EmployeeDTO(user.getEmployeeId(), user.getDateOfJoining(),
-						user.getDepartment(), user.getFirstName(), user.getLastName(),user.getRole(), user.getProfileImage()))
-				.collect(Collectors.toList());
+	    String loggedInEmail = SecurityContextHolder
+	            .getContext()
+	            .getAuthentication()
+	            .getName();
 
-		return employeeDTOList;
+	    User loggedInUser = userRepository.findByEmail(loggedInEmail)
+	            .orElseThrow(() -> new RuntimeException("User not found"));
+
+	    String role = loggedInUser.getRole().getName();
+
+	    List<User> users = new ArrayList<>();
+
+	    // ================= SUPER_ADMIN =================
+	    if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
+
+	        List<User> adminTierUsers =
+	                userRepository.findByRole_NameInAndActiveTrue(ADMIN_TIERS);
+
+	        List<User> employees =
+	                userRepository.findByRole_NameIgnoreCaseAndActiveTrue("EMPLOYEE");
+
+	        users.addAll(adminTierUsers);
+	        users.addAll(employees);
+	    }
+
+	    // ================= ADMIN =================
+	    else if ("ADMIN".equalsIgnoreCase(role)) {
+
+	        users = userRepository
+	                .findByRole_NameIgnoreCaseAndActiveTrue("EMPLOYEE");
+
+	    }
+
+	    else {
+	        throw new RuntimeException("Access denied");
+	    }
+
+	    List<EmployeeDTO> employeeDTOList = users
+	            .stream()
+	            .map(user -> new EmployeeDTO(
+	                    user.getEmployeeId(),
+	                    user.getDateOfJoining(),
+	                    user.getDepartment(),
+	                    user.getFirstName(),
+	                    user.getLastName(),
+	                    user.getRole(),
+	                    user.getProfileImage()))
+	            .collect(Collectors.toList());
+
+	    return employeeDTOList;
 	}
 
 	@Override

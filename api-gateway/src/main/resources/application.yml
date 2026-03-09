@@ -38,7 +38,7 @@ spring:
         - id: user-service
           uri: lb://user-service
           predicates:
-            - Path=/api/users/**
+            - Path=/api/users/**,/api/resignations/**
 
         # ATTENDANCE SERVICE
         - id: attendance-service

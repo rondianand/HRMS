@@ -243,7 +243,19 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/reviews/create")|| path.startsWith("/api/reviews/getAll-reviews")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
-
+		
+		
+		//FRIDAY(06-03-2025)-ANAND   employee
+		if (path.startsWith("/api/resignations/apply") || path.startsWith("/api/resignations/my-get")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE")|| r.equalsIgnoreCase("ADMIN")|| r.equalsIgnoreCase("PROJECT_MANAGER"));
+		}
+		
+		//FRIDAY-ANAND  FOR ADMIN
+    
+		 if(path.startsWith("/api/resignations/admin/"))
+		 {
+			 return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")|| r.equalsIgnoreCase("SUPER_ADMIN"));
+		 }
 		return true;
 		
 		

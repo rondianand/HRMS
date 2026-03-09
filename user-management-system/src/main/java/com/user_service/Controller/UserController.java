@@ -271,6 +271,19 @@ public class UserController {
 		return ResponseEntity.ok(userService.updateSuperAdminDetails(employeeId, request));
 	}
 
+	
+	@PutMapping("/super-admin/update-profile")
+	public ResponseEntity<UserResponseDTO> updateSuperAdminProfile(
+	        @RequestBody SuperAdminUpdateRequestDTO request) {
+
+	   Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+	   String email=auth.getName();
+	   User currentUser = userService.findByEmail(email);
+
+	    return ResponseEntity.ok(
+	            userService.updateSuperAdminProfile(currentUser.getEmployeeId(), request)
+	    );
+	}
 	// ANAND
 	@PutMapping("/admin/terminate/{employeeId}")
 	public ResponseEntity<String> terminateUser(@PathVariable String employeeId,

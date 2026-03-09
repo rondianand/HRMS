@@ -103,6 +103,8 @@ public interface UserService {
 	 */
 	List<ProjectManagerResponseDTO> getAllProjectManagers();
 
+	UserResponseDTO updateSuperAdminProfile(String employeeId, SuperAdminUpdateRequestDTO request);
+
 //	UserResponseDTO approvePendingEmployee(String employeeId, String approverEmployeeId);
 
 //	

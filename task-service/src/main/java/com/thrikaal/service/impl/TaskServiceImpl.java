@@ -144,7 +144,7 @@ public class TaskServiceImpl implements TaskService {
 			Task task = Task.builder().title(request.getTitle()).description(request.getDescription())
 					.assigneeType(AssigneeType.TEAM).assigneeTeamId(request.getTeamId()).priority(request.getPriority())
 					.slaDueAt(slaDueAt).deadlineAt(request.getDeadlineAt()).createdBy(createdBy)
-					.status(TaskStatus.PENDING).active(true).build();
+					.status(TaskStatus.ASSIGNED).active(true).build();
 
 			taskRepository.save(task);
 
@@ -160,14 +160,14 @@ public class TaskServiceImpl implements TaskService {
 
 				TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
 						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
-						.department(user.getDepartment()).status(TaskStatus.PENDING).assignedAt(OffsetDateTime.now())
+						.department(user.getDepartment()).status(TaskStatus.ASSIGNED).assignedAt(OffsetDateTime.now())
 						.build();
 
 				assignments.add(assignment);
 
 				assignedList.add(AssignedEmployeeDTO.builder().taskId(task.getTaskId()).employeeId(user.getEmployeeId())
 						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
-						.department(user.getDepartment()).status(TaskStatus.PENDING).build());
+						.department(user.getDepartment()).status(TaskStatus.ASSIGNED).build());
 
 				sendNotification(user.getEmployeeId(), request, createdBy);
 			}
@@ -205,7 +205,7 @@ public class TaskServiceImpl implements TaskService {
 			Task task = Task.builder().title(request.getTitle()).description(request.getDescription())
 					.assigneeType(AssigneeType.DEPARTMENT).department(request.getDepartment())
 					.priority(request.getPriority()).slaDueAt(slaDueAt).deadlineAt(request.getDeadlineAt())
-					.createdBy(createdBy).status(TaskStatus.PENDING).active(true).build();
+					.createdBy(createdBy).status(TaskStatus.ASSIGNED).active(true).build();
 
 			taskRepository.save(task);
 
@@ -216,14 +216,14 @@ public class TaskServiceImpl implements TaskService {
 
 				TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
 						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
-						.department(user.getDepartment()).status(TaskStatus.PENDING).assignedAt(OffsetDateTime.now())
+						.department(user.getDepartment()).status(TaskStatus.ASSIGNED).assignedAt(OffsetDateTime.now())
 						.build();
 
 				assignments.add(assignment);
 
 				assignedList.add(AssignedEmployeeDTO.builder().taskId(task.getTaskId()).employeeId(user.getEmployeeId())
 						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
-						.department(user.getDepartment()).status(TaskStatus.PENDING).build());
+						.department(user.getDepartment()).status(TaskStatus.ASSIGNED).build());
 
 				sendNotification(user.getEmployeeId(), request, createdBy);
 			}
@@ -264,14 +264,14 @@ public class TaskServiceImpl implements TaskService {
 			// Step 2: Create TaskAssignment
 			TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
 					.employeeName(user.getUsername()).employeeEmail(user.getEmail()).department(user.getDepartment())
-					.status(TaskStatus.PENDING).assignedAt(OffsetDateTime.now()).build();
+					.status(TaskStatus.ASSIGNED).assignedAt(OffsetDateTime.now()).build();
 
 			taskAssignmentRepository.save(assignment);
 
 			// Step 3: Response DTO
 			AssignedEmployeeDTO assigned = AssignedEmployeeDTO.builder().taskId(task.getTaskId())
 					.employeeId(user.getEmployeeId()).employeeName(user.getUsername()).employeeEmail(user.getEmail())
-					.department(user.getDepartment()).status(TaskStatus.PENDING).build();
+					.department(user.getDepartment()).status(TaskStatus.ASSIGNED).build();
 
 			// Step 4: Notification & Audit
 			sendNotification(user.getEmployeeId(), request, createdBy);
@@ -279,7 +279,7 @@ public class TaskServiceImpl implements TaskService {
 
 			return TaskResponseDTO.builder().taskId(task.getTaskId()).title(task.getTitle())
 					.description(task.getDescription()).assigneeType(AssigneeType.EMPLOYEE).priority(task.getPriority())
-					.slaDueAt(slaDueAt).status(TaskStatus.PENDING).department(task.getDepartment())
+					.slaDueAt(slaDueAt).status(TaskStatus.ASSIGNED).department(task.getDepartment())
 					.deadlineAt(task.getDeadlineAt()).message("Task assigned successfully").totalTasksCreated(1)
 					.assignedEmployees(List.of(assigned)).build();
 		}
@@ -298,7 +298,7 @@ public class TaskServiceImpl implements TaskService {
 
 		return Task.builder().title(request.getTitle()).description(request.getDescription()).assigneeType(assignType)
 				.assigneeTeamId(teamId).department(user.getDepartment()).priority(request.getPriority())
-				.slaDueAt(slaDueAt).deadlineAt(request.getDeadlineAt()).createdBy(createdBy).status(TaskStatus.PENDING)
+				.slaDueAt(slaDueAt).deadlineAt(request.getDeadlineAt()).createdBy(createdBy).status(TaskStatus.ASSIGNED)
 				.totalTasksCreated(count).active(true).build();
 	}
 
@@ -531,7 +531,7 @@ public class TaskServiceImpl implements TaskService {
 
 				TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
 						.employeeName(user.getUsername()).employeeEmail(user.getEmail())
-						.department(user.getDepartment()).status(TaskStatus.PENDING).assignedAt(OffsetDateTime.now())
+						.department(user.getDepartment()).status(TaskStatus.ASSIGNED).assignedAt(OffsetDateTime.now())
 						.build();
 
 				newAssignments.add(assignment);
@@ -555,7 +555,7 @@ public class TaskServiceImpl implements TaskService {
 
 					TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
 							.employeeName(user.getUsername()).employeeEmail(user.getEmail())
-							.department(user.getDepartment()).status(TaskStatus.PENDING)
+							.department(user.getDepartment()).status(TaskStatus.ASSIGNED)
 							.assignedAt(OffsetDateTime.now()).build();
 
 					newAssignments.add(assignment);
@@ -576,7 +576,7 @@ public class TaskServiceImpl implements TaskService {
 
 					TaskAssignment assignment = TaskAssignment.builder().task(task).employeeId(user.getEmployeeId())
 							.employeeName(user.getUsername()).employeeEmail(user.getEmail())
-							.department(user.getDepartment()).status(TaskStatus.PENDING)
+							.department(user.getDepartment()).status(TaskStatus.ASSIGNED)
 							.assignedAt(OffsetDateTime.now()).build();
 
 					newAssignments.add(assignment);
@@ -907,16 +907,14 @@ public class TaskServiceImpl implements TaskService {
 
 		boolean anyInProgress = allAssignments.stream().anyMatch(a -> a.getStatus() == TaskStatus.INPROGRESS);
 
-		boolean anyPending = allAssignments.stream().anyMatch(a -> a.getStatus() == TaskStatus.PENDING);
+		
 
 		// ---- Update Task Status ----
 		if (allCompleted) {
 			task.setStatus(TaskStatus.COMPLETED);
 		} else if (anyInProgress) {
 			task.setStatus(TaskStatus.INPROGRESS);
-		} else if (anyPending) {
-			task.setStatus(TaskStatus.PENDING);
-		}
+		} 
 
 		taskRepository.save(task);
 

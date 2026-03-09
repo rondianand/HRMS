@@ -13,4 +13,6 @@ public interface TerminationRequestRepository
 	boolean existsByEmployeeIdAndStatus(String employeeId, TerminationRequest.Status status);
 
 	boolean existsByEmployeeIdAndStatusIn(String employeeId, List<TerminationRequest.Status> statuses);
+	List<TerminationRequest> findByStatus(TerminationRequest.Status status);
+	 
 }

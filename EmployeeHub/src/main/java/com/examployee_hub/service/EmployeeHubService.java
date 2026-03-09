@@ -256,4 +256,45 @@ public class EmployeeHubService {
 
 		notificationClient.createNotificationForServices(dto2);
 	}
+	
+	
+	public List<TerminationRequestResponse> getPendingTerminationRequests() {
+
+	    CurrentUser currentUser = CurrentUser.getCurrentUser();
+
+	    if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole())) {
+	        throw new ResponseStatusException(
+	                HttpStatus.FORBIDDEN,
+	                "Only SUPER_ADMIN can view termination requests"
+	        );
+	    }
+
+	    // 1️⃣ Get all users (employees + admins)
+	    List<UserResponse> users = userClient.getAdminEmployeees();
+
+	    // 2️⃣ Create employeeId -> username map
+	    Map<String, String> nameMap = users.stream()
+	            .collect(Collectors.toMap(
+	                    UserResponse::getEmployeeId,
+	                    UserResponse::getUsername
+	            ));
+
+	    // 3️⃣ Fetch pending requests
+	    List<TerminationRequest> pendingRequests =
+	            terminationRequestRepository.findByStatus(TerminationRequest.Status.PENDING);
+
+	    // 4️⃣ Build response
+	    return pendingRequests.stream()
+	            .map(req -> TerminationRequestResponse.builder()
+	                    .requestId(req.getId())
+	                    .employeeId(req.getEmployeeId())
+	                    .employeeName(nameMap.getOrDefault(req.getEmployeeId(), "Unknown"))
+	                    .reason(req.getReason())
+	                    .createdAt(req.getCreatedAt())
+	                    .status(req.getStatus().name())
+	                    .requestedBy(req.getRequestedBy())
+	                    .requestedByName(nameMap.getOrDefault(req.getRequestedBy(), "Unknown"))
+	                    .build())
+	            .collect(Collectors.toList());
+	}
 }

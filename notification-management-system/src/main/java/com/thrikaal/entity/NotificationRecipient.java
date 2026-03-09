@@ -2,6 +2,9 @@ package com.thrikaal.entity;
 
 import java.time.LocalDateTime;
 
+import com.thrikaal.enums.NotificationStatus;
+
+
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -25,4 +28,8 @@ public class NotificationRecipient {
 	private boolean viewed;
 
 	private LocalDateTime assignedAt;
+	
+	@Enumerated(EnumType.STRING)
+	@Column(name = "status", nullable = false, length = 20)
+	private NotificationStatus status;
 }

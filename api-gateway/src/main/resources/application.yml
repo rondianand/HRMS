@@ -38,19 +38,19 @@ spring:
         - id: user-service
           uri: lb://user-service
           predicates:
-            - Path=/api/users/**
+            - Path=/api/users/**,/api/resignations/**
 
         # ATTENDANCE SERVICE
         - id: attendance-service
           uri: lb://attendance-service
           predicates:
-            - Path=/api/employee_attend/**
+            - Path=/api/employee_attend/**,/api/attendance-analytics/**
 
         # LEAVE SERVICE
         - id: leave-management-system
           uri: lb://leave-management-system
           predicates:
-            - Path=/leave-requests/**
+            - Path=/leave-requests/**,/api/leave-analytics/**,/api/working-days/**
 
         # SUPPORT TICKETING
         - id: support-ticketing-system
@@ -93,7 +93,7 @@ spring:
         - id: task-service
           uri: lb://task-service
           predicates:
-            - Path=/api/tasks/**,/api/teams/**
+            - Path=/api/tasks/**,/api/teams/**,/api/task-analytics/**
 
         # PERFORMANCE SERVICE (NEW)
         - id: performance-service

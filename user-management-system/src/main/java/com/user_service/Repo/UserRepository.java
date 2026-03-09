@@ -109,4 +109,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 			AND u.active = true
 			""")
 	List<User> findActiveUsersByRoleName(String roleName);
+	
+	//Anand -09/03/2026
+   Optional<User> findByRole_Name(String string);
 }

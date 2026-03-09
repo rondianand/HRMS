@@ -19,6 +19,7 @@ public class UserResponseDTO {
 	private String department;
 	private String role;
 	private LocalDate dateOfJoining;
+	private LocalDate dateOfBirth;
 	private String phoneNumber;
 	private String address;
 	private String createdByEmployeeId;

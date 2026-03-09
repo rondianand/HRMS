@@ -101,12 +101,15 @@ public class UserServiceImpl implements UserService {
 			throw new AuthenticationServiceException("Permission denied");
 		}
 
-		/** ================= UNIQUENESS VALIDATION ================= */
-		/* Ensure email and employeeId are unique in system */
+	    // ================= UNIQUENESS VALIDATION =================
+	    // Ensure email and employeeId are unique in system
 		if (userRepository.existsByEmail(request.getEmail())
-				|| userRepository.existsByEmployeeId(request.getEmployeeId())) {
-			throw new RuntimeException("Email or EmployeeId already exists");
+		        || userRepository.existsByEmployeeId(request.getEmployeeId())
+		        || pendingEmployeeRepository.existsByEmail(request.getEmail())
+		        || pendingEmployeeRepository.existsByEmployeeId(request.getEmployeeId())) {
+		    throw new RuntimeException("Email or EmployeeId already exists in pending approvals");
 		}
+ 
 
 		/** ================= ADMIN FLOW ================= */
 		/* If creator is ADMIN → save data into PendingEmployee table */
@@ -365,20 +368,63 @@ public class UserServiceImpl implements UserService {
 				.orElseThrow(() -> new UserNotFoundException("User not found with employeeId: " + employeeId));
 	}
 
-	/**
-	 * This is the method to get all the users
-	 */
+	@Override
+	@Transactional(readOnly = true)
 	public List<EmployeeDTO> findByActiveTrue() {
-		List<User> allEmployees = userRepository.findByActiveTrue();
-
-		List<EmployeeDTO> employeeDTOList = allEmployees.stream()
-				.map(user -> new EmployeeDTO(user.getEmployeeId(), user.getDateOfJoining(), user.getDepartment(),
-						user.getFirstName(), user.getLastName(), user.getRole().getName(), user.getProfileImage()))
-				.collect(Collectors.toList());
-
-		return employeeDTOList;
+	
+	    String loggedInEmail = SecurityContextHolder
+	            .getContext()
+	            .getAuthentication()
+	            .getName();
+	
+	    User loggedInUser = userRepository.findByEmail(loggedInEmail)
+	            .orElseThrow(() -> new RuntimeException("User not found"));
+	
+	    String role = loggedInUser.getRole().getName();
+	
+	    List<User> users = new ArrayList<>();
+	
+	    // ================= SUPER_ADMIN =================
+	    if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
+	
+	        List<User> adminTierUsers =
+	                userRepository.findByRole_NameInAndActiveTrue(ADMIN_TIERS);
+	
+	        List<User> employees =
+	                userRepository.findByRole_NameIgnoreCaseAndActiveTrue("EMPLOYEE");
+	
+	        users.addAll(adminTierUsers);
+	        users.addAll(employees);
+	    }
+	
+	    // ================= ADMIN =================
+	    else if ("ADMIN".equalsIgnoreCase(role)) {
+	
+	        users = userRepository
+	                .findByRole_NameIgnoreCaseAndActiveTrue("EMPLOYEE");
+	
+	    }
+	
+	    else {
+	        throw new RuntimeException("Access denied");
+	    }
+	
+	    List<EmployeeDTO> employeeDTOList = users
+	            .stream()
+	            .map(user -> new EmployeeDTO(
+	                    user.getEmployeeId(),
+	                    user.getDateOfJoining(),
+	                    user.getDepartment(),
+	                    user.getFirstName(),
+	                    user.getLastName(),
+	                    user.getRole(),
+	                    user.getProfileImage()))
+	            .collect(Collectors.toList());
+	
+	    return employeeDTOList;
 	}
-
+ 
+ 
 	@Override
 	public List<String> getAllDepartments() {
 		/* Returns distinct department names, sorted, no null/blank */
@@ -568,44 +614,78 @@ public class UserServiceImpl implements UserService {
 		return userRepository.findActiveEmployeeIds();
 	}
 
-	/** ================ UPDATE ADMIN PROFILE IMAGE ================= */
-	/**
-	 * Purpose: This method allows an ADMIN to update their profile image.
-	 * 
-	 * Business Rules: - Only users with ADMIN role can update profile image. -
-	 * Image is stored as byte array in database. - Validates user existence before
-	 * updating. - Throws exception if image upload fails.
-	 * 
-	 * Use Case: - Admin dashboard profile settings - Profile management module
-	 */
+	// /** ========================= UPDATE ADMIN PROFILE IMAGE ========================= */
+	// Purpose:
+	// This method allows an ADMIN to update their profile image.
+	//
+	// Business Rules:
+	// - Only users with ADMIN role can update profile image.
+	// - Image is stored as byte array in database.
+	// - Validates user existence before updating.
+	// - Throws exception if image upload fails.
+	//
+	// Use Case:
+	// - Admin dashboard profile settings
+	// - Profile management module
+	@Transactional
 	@Override
 	public UserResponseDTO updateAdminProfileImage(String employeeId, MultipartFile image) {
 
-		/** ================= FETCH USER ================= */
-		/* Retrieve user by employeeId */
-		User user = userRepository.findByEmployeeId(employeeId)
-				.orElseThrow(() -> new RuntimeException("User not found"));
+	    // ================= FETCH USER =================
+	    User user = userRepository.findByEmployeeId(employeeId)
+	            .orElseThrow(() -> new RuntimeException("User not found"));
 
-		/** ================= ROLE VALIDATION ================= */
-		/* Ensure only ADMIN can update profile image */
-		if (!user.getRole().getName().equals("ADMIN")) {
-			throw new RuntimeException("Only admin can update profile image");
-		}
+	    String role = user.getRole().getName();
 
-		/** ================= IMAGE PROCESSING ================= */
-		/* Convert uploaded image to byte array and store in entity */
-		try {
-			user.setProfileImage(image.getBytes());
-		} catch (Exception e) {
-			throw new RuntimeException("Failed to upload image");
-		}
-		/** ================= SAVE UPDATED USER ================= */
-		userRepository.save(user);
+	    // ================= ROLE VALIDATION =================
+	    if (!role.equals("ADMIN") && !role.equals("SUPER_ADMIN")) {
+	        throw new RuntimeException("Only ADMIN or SUPER_ADMIN can update profile image");
+	    }
 
-		/* Convert Entity → DTO and return response */
-		return userMapper.toResponse(user);
+	    // ================= IMAGE PROCESSING =================
+	    try {
+	        user.setProfileImage(image.getBytes());
+	    } catch (Exception e) {
+	        throw new RuntimeException("Failed to upload image");
+	    }
+
+	    // ================= SAVE USER =================
+	    userRepository.save(user);
+
+	    // ================= AUDIT LOG =================
+	    try {
+	        auditFeignClient.logAudit(
+	            AuditRequest.builder()
+	                    .level("UPDATE")
+	                    .user(user.getEmployeeId())
+	                    .role(role)
+	                    .action("UPDATE_PROFILE_IMAGE")
+	                    .message("Profile image updated successfully")
+	                    .module("USER")
+	                    .entity("User")
+	                    .entityId(user.getEmployeeId())
+	                    .serviceName("user-service")
+	                    .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed for profile image update");
+	    }
+
+	    return userMapper.toResponse(user);
 	}
-
+	// /** ========================= REMOVE ADMIN PROFILE IMAGE ========================= */
+	// Purpose:
+	// This method allows an ADMIN to remove their profile image.
+	//
+	// Business Rules:
+	// - Only users with ADMIN role can remove profile image.
+	// - Profile image is cleared by setting it to null in database.
+	// - Validates user existence before performing operation.
+	//
+	// Use Case:
+	// - Admin profile settings
+	// - Image reset functionality
+	
 	/**
 	 * =================== REMOVE ADMIN PROFILE IMAGE ================
 	 */
@@ -1045,29 +1125,54 @@ public class UserServiceImpl implements UserService {
 		User approver = userRepository.findByEmail(approverEmail)
 				.orElseThrow(() -> new RuntimeException("Approver not found"));
 
-		/* Only SUPER_ADMIN allowed */
-		if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
-			throw new RuntimeException("Only SUPER_ADMIN can reject pending employees");
-		}
+	    // ================= ROLE VALIDATION =================
+	    if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
+	        throw new RuntimeException("Only SUPER_ADMIN can reject pending employees");
+	    }
 
-		/* Fetch pending employee */
-		PendingEmployee pending = pendingEmployeeRepository.findByEmployeeId(employeeId);
-		if (pending == null) {
-			throw new RuntimeException("Pending employee not found");
-		}
+	    // ================= FETCH PENDING EMPLOYEE =================
+	    PendingEmployee pending = pendingEmployeeRepository
+	            .findByEmployeeId(employeeId);
 
-		/* Optional: You can log rejection reason here if needed */
-		try {
-			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(approver.getEmployeeId()) // WHO
-					.role(approver.getRole().getName()).action("REJECT_PENDING_EMPLOYEE")
-					.message("Pending employee rejected").module("USER").entity("PendingEmployee").entityId(employeeId) // TO
-																														// WHOM
-					.serviceName("user-service").details("{\"reason\":\"" + reason + "\"}").build());
-		} catch (Exception ex) {
-			log.warn("Audit failed for rejection");
-		}
-		/* Delete pending request */
-		pendingEmployeeRepository.delete(pending);
+	    if (pending == null) {
+	        throw new RuntimeException("Pending employee not found");
+	    }
+
+	    // ================= PREVENT DOUBLE ACTION =================
+	    if (!"PENDING".equalsIgnoreCase(pending.getStatus())) {
+	        throw new RuntimeException("Employee request already processed");
+	    }
+
+	    // ================= UPDATE STATUS ONLY =================
+	    pending.setStatus("REJECTED");
+
+	    // (Optional) You can store rejection reason if needed
+	    // pending.setRejectionReason(reason);
+
+	    pendingEmployeeRepository.save(pending);
+
+	    // ================= AUDIT =================
+	    try {
+	        auditFeignClient.logAudit(
+	                AuditRequest.builder()
+	                        .level("REJECT")
+	                        .user(approver.getEmployeeId())
+	                        .role(approver.getRole().getName())
+	                        .action("REJECT_PENDING_EMPLOYEE")
+	                        .message("Pending employee rejected")
+	                        .module("USER")
+	                        .entity("PendingEmployee")
+	                        .entityId(employeeId)
+	                        .serviceName("user-service")
+	                        .details("{\"reason\":\"" + reason + "\"}")
+	                        .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed for rejection");
+	    }
+		
+		
+		
 	}
 
 	/**
@@ -1086,4 +1191,73 @@ public class UserServiceImpl implements UserService {
 						.department(user.getDepartment()).designation(user.getDesignation()).build())
 				.toList();
 	}
+	
+	@Override
+	@Transactional
+	public UserResponseDTO updateSuperAdminProfile(String employeeId, SuperAdminUpdateRequestDTO request) {
+
+	    // 1️⃣ Find user
+	    User user = userRepository.findByEmployeeId(employeeId)
+	            .orElseThrow(() -> new UserNotFoundException("User not found with email: " + employeeId));
+
+	    String role =user.getRole().getName();
+	    
+	    // 2️⃣ Check role
+	    if (!"SUPER_ADMIN".equalsIgnoreCase(role)) {
+	        throw new AuthenticationServiceException("Only SUPER_ADMIN can update this profile");
+	    }
+
+	    // 3️⃣ Update allowed fields only
+
+	    if (request.getFirstName() != null && !request.getFirstName().trim().isEmpty()) {
+	        user.setFirstName(request.getFirstName());
+	    }
+
+	    if (request.getLastName() != null && !request.getLastName().trim().isEmpty()) {
+	        user.setLastName(request.getLastName());
+	    }
+
+	    if (request.getEmail() != null && !request.getEmail().trim().isEmpty()) {
+	        user.setEmail(request.getEmail());
+	    }
+
+	    if (request.getPhoneNumber() != null && !request.getPhoneNumber().trim().isEmpty()) {
+	        user.setPhoneNumber(normalizePhone(request.getPhoneNumber()));
+	    }
+
+	    if (request.getDepartment() != null && !request.getDepartment().trim().isEmpty()) {
+	        user.setDepartment(request.getDepartment());
+	    }
+
+	    if (request.getAddress() != null && !request.getAddress().trim().isEmpty()) {
+	        user.setAddress(request.getAddress());
+	    }
+
+	    user.setUpdatedAt(LocalDateTime.now());
+
+	    User savedUser = userRepository.save(user);
+
+	    /** AUDIT LOG */
+	    try {
+	        auditFeignClient.logAudit(
+	                AuditRequest.builder()
+	                        .level("UPDATE")
+	                        .user(savedUser.getEmployeeId())
+	                        .role(savedUser.getRole().getName())
+	                        .action("UPDATE_SUPER_ADMIN_PROFILE")
+	                        .message("Super Admin updated profile")
+	                        .module("USER")
+	                        .entity("User")
+	                        .entityId(savedUser.getEmployeeId())
+	                        .serviceName("user-service")
+	                        .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed for SUPER_ADMIN profile update");
+	    }
+
+	    return userMapper.toResponse(savedUser);
+	}
+
+	
 }

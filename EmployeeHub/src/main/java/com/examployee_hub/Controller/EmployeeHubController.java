@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.examployee_hub.DTO.EmployeeHubResponse;
+import com.examployee_hub.DTO.TerminationRequestResponse;
 import com.examployee_hub.service.EmployeeHubService;
 
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,19 @@ public class EmployeeHubController {
 		return ResponseEntity.ok(employees);
 	}
 
+	@GetMapping("/termination-requests")
+
+	public ResponseEntity<List<TerminationRequestResponse>> getPendingTerminationRequests() {
+	 
+	    List<TerminationRequestResponse> requests =
+
+	            employeeHubService.getPendingTerminationRequests();
+	 
+	    return ResponseEntity.ok(requests);
+
+	}
+	 
+	
 	@PostMapping("/termination-request")
 	public ResponseEntity<String> createRequest(@RequestParam String employeeId, @RequestParam String reason) {
 

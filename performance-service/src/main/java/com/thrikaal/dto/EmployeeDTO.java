@@ -9,5 +9,5 @@ public class EmployeeDTO {
 	private String employeeId;
 	private String department;
 	private String username;
-	private String role;
+	private RoleDTO role;
 }

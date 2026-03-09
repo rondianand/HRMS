@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
  
 @RestController
 
-@RequestMapping("/api/task-analytics")
+@RequestMapping("/api/attendance-analytics")
 
 @RequiredArgsConstructor
 

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 //    );
 //}
 
-@FeignClient(name = "leave-service")
+@FeignClient(name = "leave-management-system")
 public interface LeaveServiceFeignClient {
 
     @GetMapping("/leave/working-days")

@@ -78,6 +78,7 @@ public class ResignationServiceImpl implements ResignationService {
 
     // ================= APPLY RESIGNATION =================
     @Override
+    @Transactional
     public ResignationResponseDTO applyResignation(String employeeId,
                                                    ResignationRequestDTO request,
                                                    MultipartFile file) {
@@ -336,17 +337,33 @@ public class ResignationServiceImpl implements ResignationService {
             }
         }
 
+//        else if ("PENDING_SUPER_ADMIN".equals(r.getStatus())) {
+//
+//            User superAdmin = userRepository
+//                    .findByRole_Name("SUPER_ADMIN")
+//                    .orElse(null);
+//
+//            if (superAdmin != null) {
+//
+//                approvedById = superAdmin.getEmployeeId();
+//                approvedByName = superAdmin.getFirstName() + " " + superAdmin.getLastName();
+//                approvedByEmail = superAdmin.getEmail();
+//            }
+//        }
         else if ("PENDING_SUPER_ADMIN".equals(r.getStatus())) {
 
-            User superAdmin = userRepository
-                    .findByRole_Name("SUPER_ADMIN")
-                    .orElse(null);
+            if (r.getApprovedBy() != null) {
 
-            if (superAdmin != null) {
+                User admin = userRepository
+                        .findByEmployeeId(r.getApprovedBy())
+                        .orElse(null);
 
-                approvedById = superAdmin.getEmployeeId();
-                approvedByName = superAdmin.getFirstName() + " " + superAdmin.getLastName();
-                approvedByEmail = superAdmin.getEmail();
+                if (admin != null) {
+
+                    approvedById = admin.getEmployeeId();
+                    approvedByName = admin.getFirstName() + " " + admin.getLastName();
+                    approvedByEmail = admin.getEmail();
+                }
             }
         }
 
@@ -423,7 +440,7 @@ public class ResignationServiceImpl implements ResignationService {
 
             List<User> managers =
                     userRepository.findByRole_NameInAndActiveTrue(
-                            List.of("ADMIN", "PROJECT_MANAGER"));
+                            List.of("ADMIN", "PROJECT_MANAGER","EMPLOYEE"));
 
             List<String> ids = managers.stream()
                     .map(User::getEmployeeId)

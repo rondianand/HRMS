@@ -1183,13 +1183,50 @@ public class UserServiceImpl implements UserService {
 	@Transactional(readOnly = true)
 	public List<ProjectManagerResponseDTO> getAllProjectManagers() {
 
-		List<User> pmUsers = userRepository.findActiveUsersByRoleName("PROJECT_MANAGER");
+	    // ================= GET LOGGED-IN USER =================
+	    String email = SecurityContextHolder
+	            .getContext()
+	            .getAuthentication()
+	            .getName();
 
-		return pmUsers.stream()
-				.map(user -> ProjectManagerResponseDTO.builder().id(user.getId()).employeeId(user.getEmployeeId())
-						.firstName(user.getFirstName()).lastName(user.getLastName()).email(user.getEmail())
-						.department(user.getDepartment()).designation(user.getDesignation()).build())
-				.toList();
+	    User actor = userRepository.findByEmail(email)
+	            .orElseThrow(() -> new RuntimeException("User not found"));
+
+	    // ================= FETCH PROJECT MANAGERS =================
+	    List<User> pmUsers = userRepository.findActiveUsersByRoleName("PROJECT_MANAGER");
+
+	    // ================= AUDIT LOG =================
+	    try {
+	        auditFeignClient.logAudit(
+	                AuditRequest.builder()
+	                        .level("READ")
+	                        .user(actor.getEmployeeId())
+	                        .role(actor.getRole().getName())
+	                        .action("VIEW_PROJECT_MANAGERS")
+	                        .message("Fetched all active project managers")
+	                        .module("USER")
+	                        .entity("User")
+	                        .entityId("PROJECT_MANAGER_LIST")
+	                        .serviceName("user-service")
+	                        .details("{\"count\":\"" + pmUsers.size() + "\"}")
+	                        .build()
+	        );
+	    } catch (Exception ex) {
+	        log.warn("Audit failed while fetching project managers");
+	    }
+
+	    // ================= RESPONSE =================
+	    return pmUsers.stream()
+	            .map(user -> ProjectManagerResponseDTO.builder()
+	                    .id(user.getId())
+	                    .employeeId(user.getEmployeeId())
+	                    .firstName(user.getFirstName())
+	                    .lastName(user.getLastName())
+	                    .email(user.getEmail())
+	                    .department(user.getDepartment())
+	                    .designation(user.getDesignation())
+	                    .build())
+	            .toList();
 	}
 	
 	@Override

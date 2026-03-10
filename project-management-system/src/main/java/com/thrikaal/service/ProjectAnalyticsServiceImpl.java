@@ -1,8 +1,6 @@
 package com.thrikaal.service;
 
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -10,7 +8,6 @@ import org.springframework.stereotype.Service;
 import com.thrikaal.dto.ProjectAnalyticsResponse;
 import com.thrikaal.entity.Project;
 import com.thrikaal.repo.ProjectRepository;
-
 
 import lombok.RequiredArgsConstructor;
 
@@ -55,7 +52,7 @@ public class ProjectAnalyticsServiceImpl implements ProjectAnalyticsService {
 		double completedPer = total == 0 ? 0 : (completed * 100.0) / total;
 		double inProgressPer = total == 0 ? 0 : (inProgressTasks * 100.0) / total;
 		double assignedPer = total == 0 ? 0 : (total * 100.0) / total;
-		
+
 		return ProjectAnalyticsResponse.builder().completed(completed).inProgress(inProgressTasks).assigned(total)
 				.completedPercentage(round(completedPer)).inProgressPercentage(round(inProgressPer))
 				.assignedPercentage(round(assignedPer)).build();
@@ -64,5 +61,4 @@ public class ProjectAnalyticsServiceImpl implements ProjectAnalyticsService {
 	private double round(double value) {
 		return Math.round(value * 100.0) / 100.0;
 	}
-
 }

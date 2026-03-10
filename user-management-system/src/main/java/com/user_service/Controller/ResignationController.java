@@ -20,96 +20,83 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ResignationController {
 
-    private final ResignationService resignationService;
+	private final ResignationService resignationService;
 
-    /** ---------------- APPLY RESIGNATION ---------------- */
-    @PostMapping(value = "/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ResignationResponseDTO> applyResignation(
-            @ModelAttribute ResignationRequestDTO request,
-            @RequestParam("file") MultipartFile file) {
+	/** ---------------- APPLY RESIGNATION ---------------- */
+	@PostMapping(value = "/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public ResponseEntity<ResignationResponseDTO> applyResignation(@ModelAttribute ResignationRequestDTO request,
+			@RequestParam("file") MultipartFile file) {
 
-        String employeeId = getEmployeeId();
+		String employeeId = getEmployeeId();
 
-        ResignationResponseDTO response =
-                resignationService.applyResignation(employeeId, request, file);
+		ResignationResponseDTO response = resignationService.applyResignation(employeeId, request, file);
 
-        System.out.println("File name: " + file.getOriginalFilename());
+		System.out.println("File name: " + file.getOriginalFilename());
 
-        return ResponseEntity.ok(response);
-    }
-    
+		return ResponseEntity.ok(response);
+	}
 
-    /** ---------------- MY RESIGNATIONS ---------------- */
+	/** ---------------- MY RESIGNATIONS ---------------- */
 
-    @GetMapping("/my-get")
-    public ResponseEntity<List<ResignationResponseDTO>> getMyResignations() {
+	@GetMapping("/my-get")
+	public ResponseEntity<List<ResignationResponseDTO>> getMyResignations() {
 
-        String employeeId = getEmployeeId();
+		String employeeId = getEmployeeId();
 
-        return ResponseEntity.ok(
-                resignationService.getMyResignations(employeeId)
-        );
-    }
+		return ResponseEntity.ok(resignationService.getMyResignations(employeeId));
+	}
 
-    /** ---------------- ADMIN VIEW ALL ---------------- */
+	/** ---------------- ADMIN VIEW ALL ---------------- */
 
-    @GetMapping("/admin/all")
-    public ResponseEntity<List<ResignationResponseDTO>> getAllResignations() {
+	@GetMapping("/admin/all")
+	public ResponseEntity<List<ResignationResponseDTO>> getAllResignations() {
 
-        return ResponseEntity.ok(
-                resignationService.getAllResignations()
-        );
-    }
-    
-    /** ---------------- ADMIN VIEW PENDING ---------------- */
-    
-    @GetMapping("/admin/pending")
-    public ResponseEntity<List<ResignationResponseDTO>> getPendingResignations() {
+		return ResponseEntity.ok(resignationService.getAllResignations());
+	}
 
-        String approverId = getEmployeeId();
+	/** ---------------- ADMIN VIEW PENDING ---------------- */
 
-        return ResponseEntity.ok(
-                resignationService.getPendingResignationsForApprover(approverId)
-        );
-    }
+	@GetMapping("/admin/pending")
+	public ResponseEntity<List<ResignationResponseDTO>> getPendingResignations() {
 
-    /** ---------------- ADMIN APPROVE ---------------- */
+		String approverId = getEmployeeId();
 
-    @PutMapping("/admin/{id}/approve")
-    public ResponseEntity<String> approveResignation(@PathVariable Long id) {
+		return ResponseEntity.ok(resignationService.getPendingResignationsForApprover(approverId));
+	}
 
-        String adminId = getEmployeeId();
+	/** ---------------- ADMIN APPROVE ---------------- */
 
-        resignationService.approveResignation(id, adminId);
+	@PutMapping("/admin/{id}/approve")
+	public ResponseEntity<String> approveResignation(@PathVariable Long id) {
 
-        return ResponseEntity.ok("Resignation approved successfully");
-    }
+		String adminId = getEmployeeId();
 
-    /** ---------------- ADMIN REJECT ---------------- */
+		resignationService.approveResignation(id, adminId);
 
-    @PutMapping("/admin/{id}/reject")
-    public ResponseEntity<String> rejectResignation(@PathVariable Long id) {
+		return ResponseEntity.ok("Resignation approved successfully");
+	}
 
-        String adminId = getEmployeeId();
+	/** ---------------- ADMIN REJECT ---------------- */
 
-        resignationService.rejectResignation(id, adminId);
+	@PutMapping("/admin/{id}/reject")
+	public ResponseEntity<String> rejectResignation(@PathVariable Long id) {
 
-        return ResponseEntity.ok("Resignation rejected successfully");
-    }
+		String adminId = getEmployeeId();
 
+		resignationService.rejectResignation(id, adminId);
 
-    /** ---------------- GET CURRENT EMPLOYEE ID ---------------- */
+		return ResponseEntity.ok("Resignation rejected successfully");
+	}
 
-    private String getEmployeeId() {
+	/** ---------------- GET CURRENT EMPLOYEE ID ---------------- */
 
-        Authentication auth = SecurityContextHolder
-                .getContext()
-                .getAuthentication();
+	private String getEmployeeId() {
 
-        if (auth == null || !auth.isAuthenticated()) {
-            throw new RuntimeException("Unauthorized");
-        }
+		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
 
-        return (String) auth.getDetails();
-    }
+		if (auth == null || !auth.isAuthenticated()) {
+			throw new RuntimeException("Unauthorized");
+		}
+		return (String) auth.getDetails();
+	}
 }

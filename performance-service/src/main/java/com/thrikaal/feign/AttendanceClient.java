@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import com.thrikaal.dto.AttendanceAnayticsResponse;
 import com.thrikaal.dto.AttendanceDTO;
-import com.thrikaal.dto.LeaveAnalyticsResponse;
 
 @FeignClient(name = "attendance-service")
 public interface AttendanceClient {

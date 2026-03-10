@@ -45,7 +45,7 @@ public class AttendanceController {
 
 	@PostMapping("/check-out")
 	public AttendanceResponseDTO checkOut() {
-		return attendanceService.checkOut(currentUser().getEmployeeId());
+		return attendanceService.checkOut(currentUser().getEmployeeId(), false);
 	}
 
 	@GetMapping("/attendance")

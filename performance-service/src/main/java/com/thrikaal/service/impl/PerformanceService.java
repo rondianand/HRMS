@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.thrikaal.config.CurrentUser;
@@ -71,29 +70,25 @@ public class PerformanceService {
 	 * @param user Authenticated user context
 	 * @return Aggregated PerformanceDashboardDTO
 	 */
-	 // ================= MAIN DASHBOARD =================
-    public PerformanceDashboardDTO getFullDashboard(CurrentUser user) {
-        try {
-            String role = user.getRole();
-            List<EmployeeDTO> allEmployees = employeeClient.findAll();
-            List<EmployeeDTO> filteredEmployees = filterEmployeesByRole(allEmployees, role);
+	// ================= MAIN DASHBOARD =================
+	public PerformanceDashboardDTO getFullDashboard(CurrentUser user) {
+		try {
+			String role = user.getRole();
+			List<EmployeeDTO> allEmployees = employeeClient.findAll();
+			List<EmployeeDTO> filteredEmployees = filterEmployeesByRole(allEmployees, role);
 
-            List<DepartmentPerformanceDTO> department = getDepartmentPerformance(filteredEmployees);
-            List<EmployeePerformanceDTO> employees = getEmployeePerformanceList(filteredEmployees);
-            List<TaskPerformanceDTO> top = getTopPerformers(filteredEmployees);
-            List<TaskPerformanceDTO> low = getLowPerformers(filteredEmployees);
+			List<DepartmentPerformanceDTO> department = getDepartmentPerformance(filteredEmployees);
+			List<EmployeePerformanceDTO> employees = getEmployeePerformanceList(filteredEmployees);
+			List<TaskPerformanceDTO> top = getTopPerformers(filteredEmployees);
+			List<TaskPerformanceDTO> low = getLowPerformers(filteredEmployees);
 
-            return PerformanceDashboardDTO.builder()
-                    .departmentPerformance(department)
-                    .employeePerformance(employees)
-                    .topPerformers(top)
-                    .lowPerformers(low)
-                    .build();
-        } catch (Exception ex) {
-            log.error("Error generating full dashboard", ex);
-            throw new PerformanceServiceException("Failed to generate performance dashboard", ex);
-        }
-    }
+			return PerformanceDashboardDTO.builder().departmentPerformance(department).employeePerformance(employees)
+					.topPerformers(top).lowPerformers(low).build();
+		} catch (Exception ex) {
+			log.error("Error generating full dashboard", ex);
+			throw new PerformanceServiceException("Failed to generate performance dashboard", ex);
+		}
+	}
 
 	/**
 	 * Filters employees based on requesting user's role.
@@ -104,26 +99,22 @@ public class PerformanceService {
 	 *
 	 * Ensures data access control at service layer.
 	 */
- // ================= EMPLOYEE FILTER =================
-    private List<EmployeeDTO> filterEmployeesByRole(List<EmployeeDTO> employees, String role) {
-        try {
-            if ("ADMIN".equalsIgnoreCase(role)) {
-                return employees.stream()
-                        .filter(emp -> "EMPLOYEE".equalsIgnoreCase(emp.getRole().getName()))
-                        .toList();
-            }
-            if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
-                return employees.stream()
-                        .filter(emp -> "ADMIN".equalsIgnoreCase(emp.getRole().getName())
-                                || "EMPLOYEE".equalsIgnoreCase(emp.getRole().getName()))
-                        .toList();
-            }
-            return List.of();
-        } catch (Exception ex) {
-            log.error("Error filtering employees by role: {}", role, ex);
-            throw new PerformanceServiceException("Failed to filter employees by role: " + role, ex);
-        }
-    }
+	// ================= EMPLOYEE FILTER =================
+	private List<EmployeeDTO> filterEmployeesByRole(List<EmployeeDTO> employees, String role) {
+		try {
+			if ("ADMIN".equalsIgnoreCase(role)) {
+				return employees.stream().filter(emp -> "EMPLOYEE".equalsIgnoreCase(emp.getRole().getName())).toList();
+			}
+			if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
+				return employees.stream().filter(emp -> "ADMIN".equalsIgnoreCase(emp.getRole().getName())
+						|| "EMPLOYEE".equalsIgnoreCase(emp.getRole().getName())).toList();
+			}
+			return List.of();
+		} catch (Exception ex) {
+			log.error("Error filtering employees by role: {}", role, ex);
+			throw new PerformanceServiceException("Failed to filter employees by role: " + role, ex);
+		}
+	}
 
 	// ================= DEPARTMENT PERFORMANCE =================
 
@@ -317,85 +308,78 @@ public class PerformanceService {
 				.build();
 	}
 
-	 // ================= PERFORMANCE PERCENTAGE =================
-    public PerformancePercentageDTO getPerformancePercentage(
-            String employeeId, String role, String periodType,
-            Integer year, Integer month, Integer quarter) {
+	// ================= PERFORMANCE PERCENTAGE =================
+	public PerformancePercentageDTO getPerformancePercentage(String employeeId, String role, String periodType,
+			Integer year, Integer month, Integer quarter) {
 
-        try {
-            if (employeeId == null || role == null || periodType == null || year == null) {
-                throw new IllegalArgumentException("Missing required parameters");
-            }
+		try {
+			if (employeeId == null || role == null || periodType == null || year == null) {
+				throw new IllegalArgumentException("Missing required parameters");
+			}
 
-            String pt = periodType.toLowerCase();
+			String pt = periodType.toLowerCase();
 
-            TaskAnalyticsResponse taskRes = null;
-            LeaveAnalyticsResponse leaveRes = null;
-            AttendanceAnayticsResponse attendanceRes = null;
-            ProjectAnalyticsResponse projectRes = null;
+			TaskAnalyticsResponse taskRes = null;
+			LeaveAnalyticsResponse leaveRes = null;
+			AttendanceAnayticsResponse attendanceRes = null;
+			ProjectAnalyticsResponse projectRes = null;
 
-            if ("ADMIN".equalsIgnoreCase(role) || "EMPLOYEE".equalsIgnoreCase(role)) {
-                switch (pt) {
-                    case "monthly":
-                        taskRes = taskClient.monthly(employeeId, year, month);
-                        attendanceRes = attendanceClient.monthly(employeeId, year, month);
-                        leaveRes = leaveClient.monthly(employeeId, year, month);
-                        break;
-                    case "quarterly":
-                        taskRes = taskClient.quarterly(employeeId, year, quarter);
-                        attendanceRes = attendanceClient.quarterly(employeeId, year, quarter);
-                        leaveRes = leaveClient.quarterly(employeeId, year, quarter);
-                        break;
-                    case "yearly":
-                        taskRes = taskClient.yearly(employeeId, year);
-                        attendanceRes = attendanceClient.yearly(employeeId, year);
-                        leaveRes = leaveClient.yearly(employeeId, year);
-                        break;
-                    default:
-                        throw new IllegalArgumentException("Invalid periodType. Use monthly, quarterly or yearly");
-                }
-                return PerformancePercentageDTO.builder()
-                        .taskAnalyticsResponse(taskRes)
-                        .leaveAnalyticsResponse(leaveRes)
-                        .attendanceAnayticsResponse(attendanceRes)
-                        .build();
-            }
+			if ("ADMIN".equalsIgnoreCase(role) || "EMPLOYEE".equalsIgnoreCase(role)) {
+				switch (pt) {
+				case "monthly":
+					taskRes = taskClient.monthly(employeeId, year, month);
+					attendanceRes = attendanceClient.monthly(employeeId, year, month);
+					leaveRes = leaveClient.monthly(employeeId, year, month);
+					break;
+				case "quarterly":
+					taskRes = taskClient.quarterly(employeeId, year, quarter);
+					attendanceRes = attendanceClient.quarterly(employeeId, year, quarter);
+					leaveRes = leaveClient.quarterly(employeeId, year, quarter);
+					break;
+				case "yearly":
+					taskRes = taskClient.yearly(employeeId, year);
+					attendanceRes = attendanceClient.yearly(employeeId, year);
+					leaveRes = leaveClient.yearly(employeeId, year);
+					break;
+				default:
+					throw new IllegalArgumentException("Invalid periodType. Use monthly, quarterly or yearly");
+				}
+				return PerformancePercentageDTO.builder().taskAnalyticsResponse(taskRes)
+						.leaveAnalyticsResponse(leaveRes).attendanceAnayticsResponse(attendanceRes).build();
+			}
 
-            if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
-                switch (pt) {
-                    case "monthly":
-                        projectRes = projectClient.monthly(employeeId, year, month);
-                        attendanceRes = attendanceClient.monthly(employeeId, year, month);
-                        leaveRes = leaveClient.monthly(employeeId, year, month);
-                        break;
-                    case "quarterly":
-                        projectRes = projectClient.quarterly(employeeId, year, quarter);
-                        attendanceRes = attendanceClient.quarterly(employeeId, year, quarter);
-                        leaveRes = leaveClient.quarterly(employeeId, year, quarter);
-                        break;
-                    case "yearly":
-                        projectRes = projectClient.yearly(employeeId, year);
-                        attendanceRes = attendanceClient.yearly(employeeId, year);
-                        leaveRes = leaveClient.yearly(employeeId, year);
-                        break;
-                    default:
-                        throw new IllegalArgumentException("Invalid periodType. Use monthly, quarterly or yearly");
-                }
-                return PerformancePercentageDTO.builder()
-                        .projectAnalyticsResponse(projectRes)
-                        .leaveAnalyticsResponse(leaveRes)
-                        .attendanceAnayticsResponse(attendanceRes)
-                        .build();
-            }
+			if ("SUPER_ADMIN".equalsIgnoreCase(role)) {
+				switch (pt) {
+				case "monthly":
+					projectRes = projectClient.monthly(employeeId, year, month);
+					attendanceRes = attendanceClient.monthly(employeeId, year, month);
+					leaveRes = leaveClient.monthly(employeeId, year, month);
+					break;
+				case "quarterly":
+					projectRes = projectClient.quarterly(employeeId, year, quarter);
+					attendanceRes = attendanceClient.quarterly(employeeId, year, quarter);
+					leaveRes = leaveClient.quarterly(employeeId, year, quarter);
+					break;
+				case "yearly":
+					projectRes = projectClient.yearly(employeeId, year);
+					attendanceRes = attendanceClient.yearly(employeeId, year);
+					leaveRes = leaveClient.yearly(employeeId, year);
+					break;
+				default:
+					throw new IllegalArgumentException("Invalid periodType. Use monthly, quarterly or yearly");
+				}
+				return PerformancePercentageDTO.builder().projectAnalyticsResponse(projectRes)
+						.leaveAnalyticsResponse(leaveRes).attendanceAnayticsResponse(attendanceRes).build();
+			}
 
-            throw new IllegalArgumentException("Unsupported role: " + role);
+			throw new IllegalArgumentException("Unsupported role: " + role);
 
-        } catch (IllegalArgumentException ex) {
-            log.warn("Invalid argument: {}", ex.getMessage());
-            throw ex; // Will be handled by GlobalExceptionHandler as 400
-        } catch (Exception ex) {
-            log.error("Error computing performance percentage", ex);
-            throw new PerformanceServiceException("Failed to compute performance percentage", ex);
-        }
-    }
+		} catch (IllegalArgumentException ex) {
+			log.warn("Invalid argument: {}", ex.getMessage());
+			throw ex; // Will be handled by GlobalExceptionHandler as 400
+		} catch (Exception ex) {
+			log.error("Error computing performance percentage", ex);
+			throw new PerformanceServiceException("Failed to compute performance percentage", ex);
+		}
+	}
 }

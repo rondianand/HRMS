@@ -21,6 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 
 @Service
@@ -41,7 +42,7 @@ public class ResignationServiceImpl implements ResignationService {
                 .getName();
 
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Current user not found"));
+                .orElseThrow(() -> new NoSuchElementException("Current user not found"));
     }
 
     // ================= AUDIT HELPER =================
@@ -86,7 +87,7 @@ public class ResignationServiceImpl implements ResignationService {
         try {
 
             if (resignationRepository.existsByEmployeeIdAndStatus(employeeId, "PENDING_ADMIN")) {
-                throw new RuntimeException("Already have a pending resignation");
+            	throw new IllegalStateException("Already have a pending resignation");
             }
 
             Resignation resignation = Resignation.builder()
@@ -119,7 +120,7 @@ public class ResignationServiceImpl implements ResignationService {
             return mapToDTO(resignation);
 
         } catch (IOException e) {
-            throw new RuntimeException("File upload failed");
+        	throw new IllegalStateException("File upload failed", e);
         }
     }
 
@@ -129,20 +130,20 @@ public class ResignationServiceImpl implements ResignationService {
     public void approveResignation(Long id, String approverId) {
 
         Resignation resignation = resignationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Resignation not found"));
+        		.orElseThrow(() -> new NoSuchElementException("Resignation not found"));
 
         if ("APPROVED".equals(resignation.getStatus()) ||
                 "REJECTED".equals(resignation.getStatus())) {
-            throw new RuntimeException("Already processed");
+        	throw new IllegalStateException("Already processed");
         }
 
         User employee = userRepository
                 .findByEmployeeId(resignation.getEmployeeId())
-                .orElseThrow(() -> new RuntimeException("Employee not found"));
+                .orElseThrow(() -> new NoSuchElementException("Employee not found"));
 
         User approver = userRepository
                 .findByEmployeeId(approverId)
-                .orElseThrow(() -> new RuntimeException("Approver not found"));
+                .orElseThrow(() -> new NoSuchElementException("Approver not found"));
 
         String employeeRole = employee.getRole().getName();
         String approverRole = approver.getRole().getName();
@@ -155,7 +156,7 @@ public class ResignationServiceImpl implements ResignationService {
 
                 if (employee.getCreatedBy() == null ||
                         !employee.getCreatedBy().getEmployeeId().equals(approverId)) {
-                    throw new RuntimeException("Only creator ADMIN can approve this");
+                	throw new SecurityException("Only creator ADMIN can approve this");
                 }
 
                 resignation.setStatus("PENDING_SUPER_ADMIN");
@@ -200,14 +201,14 @@ public class ResignationServiceImpl implements ResignationService {
                 return;
             }
 
-            throw new RuntimeException("Invalid approval stage");
+            throw new IllegalStateException("Invalid approval stage");
         }
 
         // ================= ADMIN RESIGNATION =================
         if ("ADMIN".equalsIgnoreCase(employeeRole)) {
 
             if (!"SUPER_ADMIN".equalsIgnoreCase(approverRole)) {
-                throw new RuntimeException("Only SUPER_ADMIN can approve ADMIN resignation");
+            	throw new SecurityException("Only SUPER_ADMIN can approve ADMIN resignation");
             }
 
             resignation.setStatus("APPROVED");
@@ -231,7 +232,7 @@ public class ResignationServiceImpl implements ResignationService {
             return;
         }
 
-        throw new RuntimeException("Unsupported resignation flow");
+        throw new IllegalStateException("Unsupported resignation flow");
     }
 
     // ================= REJECT =================
@@ -240,15 +241,15 @@ public class ResignationServiceImpl implements ResignationService {
     public void rejectResignation(Long id, String approverId) {
 
         Resignation resignation = resignationRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Resignation not found"));
+        		.orElseThrow(() -> new NoSuchElementException("Resignation not found"));
 
         if ("APPROVED".equals(resignation.getStatus()) ||
                 "REJECTED".equals(resignation.getStatus())) {
-            throw new RuntimeException("Already processed");
+        	throw new IllegalStateException("Already processed");
         }
 
         userRepository.findByEmployeeId(approverId)
-                .orElseThrow(() -> new RuntimeException("Approver not found"));
+                .orElseThrow(() -> new NoSuchElementException("Approver not found"));
 
         resignation.setStatus("REJECTED");
         resignation.setApprovedBy(approverId);
@@ -303,7 +304,7 @@ public class ResignationServiceImpl implements ResignationService {
 
         }
         else {
-            throw new RuntimeException("Not authorized");
+        	throw new SecurityException("Not authorized");
         }
 
         return resignations.stream()
@@ -311,7 +312,7 @@ public class ResignationServiceImpl implements ResignationService {
                 .collect(Collectors.toList());
     }
 
-    // ================= DTO MAPPING =================
+  
  // ================= DTO MAPPING =================
     private ResignationResponseDTO mapToDTO(Resignation r) {
 
@@ -416,7 +417,7 @@ public class ResignationServiceImpl implements ResignationService {
     public List<ResignationResponseDTO> getPendingResignationsForApprover(String approverId) {
 
         User approver = userRepository.findByEmployeeId(approverId)
-                .orElseThrow(() -> new RuntimeException("Approver not found"));
+        		.orElseThrow(() -> new NoSuchElementException("Approver not found"));
 
         String role = approver.getRole().getName();
 
@@ -450,7 +451,7 @@ public class ResignationServiceImpl implements ResignationService {
 
         }
         else {
-            throw new RuntimeException("Not authorized");
+        	throw new SecurityException("Not authorized");
         }
 
         return resignations.stream()

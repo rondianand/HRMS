@@ -448,17 +448,33 @@ public class ResignationServiceImpl implements ResignationService {
             }
         }
 
+//        else if ("PENDING_SUPER_ADMIN".equals(r.getStatus())) {
+//
+//            User superAdmin = userRepository
+//                    .findByRole_Name("SUPER_ADMIN")
+//                    .orElse(null);
+//
+//            if (superAdmin != null) {
+//
+//                approvedById = superAdmin.getEmployeeId();
+//                approvedByName = superAdmin.getFirstName() + " " + superAdmin.getLastName();
+//                approvedByEmail = superAdmin.getEmail();
+//            }
+//        }
         else if ("PENDING_SUPER_ADMIN".equals(r.getStatus())) {
 
-            User superAdmin = userRepository
-                    .findByRole_Name("SUPER_ADMIN")
-                    .orElse(null);
+            if (r.getApprovedBy() != null) {
 
-            if (superAdmin != null) {
+                User admin = userRepository
+                        .findByEmployeeId(r.getApprovedBy())
+                        .orElse(null);
 
-                approvedById = superAdmin.getEmployeeId();
-                approvedByName = superAdmin.getFirstName() + " " + superAdmin.getLastName();
-                approvedByEmail = superAdmin.getEmail();
+                if (admin != null) {
+
+                    approvedById = admin.getEmployeeId();
+                    approvedByName = admin.getFirstName() + " " + admin.getLastName();
+                    approvedByEmail = admin.getEmail();
+                }
             }
         }
 

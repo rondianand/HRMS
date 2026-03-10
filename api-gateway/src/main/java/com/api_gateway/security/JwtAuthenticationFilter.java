@@ -189,7 +189,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		if (path.startsWith("/api/performance/create") || path.startsWith("/api/performance/reviews")
-				|| path.startsWith("/api/performance/my")) {
+				|| path.startsWith("/api/performance/my") || path.startsWith("/api/performance/percentage")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")
 					|| r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
@@ -203,7 +203,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
 				|| path.startsWith("/api/tasks/summary") || path.startsWith("/api/performance/department-wise")
 				|| path.startsWith("/api/performance/employees") || path.startsWith("/api/performance/dashboard")
-				|| path.startsWith("/api/tasks/review") || path.startsWith("/api/tasks/create")|| path.startsWith("/api/performance/percentage") ) {
+				|| path.startsWith("/api/tasks/review") || path.startsWith("/api/tasks/create")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 

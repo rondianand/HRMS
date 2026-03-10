@@ -16,4 +16,5 @@ public class PerformancePercentageDTO {
 	private LeaveAnalyticsResponse leaveAnalyticsResponse;
 	private AttendanceAnayticsResponse attendanceAnayticsResponse;
 	private TaskAnalyticsResponse taskAnalyticsResponse;
+	private ProjectAnalyticsResponse projectAnalyticsResponse;
 }

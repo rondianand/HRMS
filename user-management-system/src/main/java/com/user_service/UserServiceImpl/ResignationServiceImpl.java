@@ -1,6 +1,7 @@
 package com.user_service.UserServiceImpl;
 
 import com.user_service.DTO.AuditRequest;
+import com.user_service.DTO.NotificationDto;
 import com.user_service.DTO.ResignationRequestDTO;
 import com.user_service.DTO.ResignationResponseDTO;
 import com.user_service.Entity.Resignation;
@@ -9,6 +10,7 @@ import com.user_service.Repo.ResignationRepository;
 import com.user_service.Repo.UserRepository;
 import com.user_service.Service.ResignationService;
 import com.user_service.feignclient.AuditFeignClient;
+import com.user_service.feignclient.NotificationClient;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -31,6 +34,8 @@ public class ResignationServiceImpl implements ResignationService {
     private final ResignationRepository resignationRepository;
     private final UserRepository userRepository;
     private final AuditFeignClient auditFeignClient;
+    private final NotificationClient notificationClient;
+    private final EmailServiceImpl emailService;
 
     // ================= CURRENT USER =================
     private User getCurrentUser() {
@@ -78,6 +83,7 @@ public class ResignationServiceImpl implements ResignationService {
 
     // ================= APPLY RESIGNATION =================
     @Override
+    @Transactional
     public ResignationResponseDTO applyResignation(String employeeId,
                                                    ResignationRequestDTO request,
                                                    MultipartFile file) {
@@ -114,7 +120,47 @@ public class ResignationServiceImpl implements ResignationService {
                     resignation.getId().toString(),
                     "PENDING_ADMIN"
             );
+            
+            User employee = userRepository.findByEmployeeId(employeeId)
+                    .orElseThrow(() -> new RuntimeException("Employee not found"));
 
+            String currentEmployeeRole = employee.getRole().getName();
+            
+            List<User> admins=userRepository.findByRole_NameIgnoreCaseAndActiveTrue("ADMIN");
+            
+            
+            List<User> superAdmins=userRepository.findByRole_NameIgnoreCaseAndActiveTrue("SUPER_ADMIN");
+            
+            
+            String adminId = admins.stream()
+                    .findFirst()
+                    .map(User::getEmployeeId)
+                    .orElseThrow(() -> new RuntimeException("Admin not found"));
+
+            String superAdminId = superAdmins.stream()
+                    .findFirst()
+                    .map(User::getEmployeeId)
+                    .orElseThrow(() -> new RuntimeException("Super Admin not found"));
+
+            String receiverId = null;
+
+            if ("EMPLOYEE".equalsIgnoreCase(currentEmployeeRole)) {
+                receiverId = adminId;
+            } else if ("ADMIN".equalsIgnoreCase(currentEmployeeRole)) {
+                receiverId = superAdminId;
+            }
+
+            if (receiverId != null) {
+
+                NotificationDto dto = new NotificationDto();
+                dto.setCreatedBy(employeeId);
+                dto.setEmployeeId(receiverId);
+                dto.setMessage(request.getReason() + "\n" + request.getDetailedReason());
+                dto.setTitle("Resignation Request - " + resignation.getStatus());
+
+                notificationClient.createNotificationForServices(dto);
+            }
+            
             return mapToDTO(resignation);
 
         } catch (IOException e) {
@@ -145,6 +191,9 @@ public class ResignationServiceImpl implements ResignationService {
 
         String employeeRole = employee.getRole().getName();
         String approverRole = approver.getRole().getName();
+        
+        NotificationDto notification = new NotificationDto();
+        notification.setCreatedBy(approverId);
 
         // ================= EMPLOYEE RESIGNATION =================
         if ("EMPLOYEE".equalsIgnoreCase(employeeRole)) {
@@ -171,6 +220,17 @@ public class ResignationServiceImpl implements ResignationService {
                         id.toString(),
                         "PENDING_SUPER_ADMIN"
                 );
+                
+             // Notify Super Admins
+                List<User> superAdmins = userRepository.findByRole_NameIgnoreCaseAndActiveTrue("SUPER_ADMIN");
+                if (!superAdmins.isEmpty()) {
+                    notification.setEmployeeId(superAdmins.get(0).getEmployeeId());
+                    notification.setTitle("Resignation Request Pending Approval");
+                    notification.setMessage("Resignation by " + employee.getEmployeeId() +
+                            " is pending your approval.");
+                    notificationClient.createNotificationForServices(notification);
+                }
+
 
                 return;
             }
@@ -195,6 +255,27 @@ public class ResignationServiceImpl implements ResignationService {
                         id.toString(),
                         "APPROVED"
                 );
+                
+                // Notify Employee
+                notification.setEmployeeId(employee.getEmployeeId());
+                notification.setTitle("Your Resignation Approved");
+                notification.setMessage("Super Admin approved your resignation request.");
+                notificationClient.createNotificationForServices(notification);
+                
+             // Send Email to Employee
+                emailService.sendEmail(employee.getEmail(),
+                        "Resignation Approved",
+                        "Dear " + employee.getEmployeeId() + ",\n\nYour resignation has been approved by Admin.");
+
+                // Notify the Admin who approved previously
+                User admin = employee.getCreatedBy();
+                if (admin != null) {
+                    notification.setEmployeeId(admin.getEmployeeId());
+                    notification.setTitle("Resignation Completed");
+                    notification.setMessage("Resignation of " + employee.getEmployeeId() +
+                            " has been approved by Super Admin.");
+                    notificationClient.createNotificationForServices(notification);
+                }
 
                 return;
             }
@@ -226,6 +307,12 @@ public class ResignationServiceImpl implements ResignationService {
                     id.toString(),
                     "APPROVED"
             );
+            
+            // Notify Admin (optional)
+            notification.setEmployeeId(employee.getEmployeeId());
+            notification.setTitle("Your Resignation Approved");
+            notification.setMessage("Super Admin approved your resignation request.");
+            notificationClient.createNotificationForServices(notification);
 
             return;
         }
@@ -246,8 +333,14 @@ public class ResignationServiceImpl implements ResignationService {
             throw new RuntimeException("Already processed");
         }
 
-        userRepository.findByEmployeeId(approverId)
+        User approver = userRepository.findByEmployeeId(approverId)
                 .orElseThrow(() -> new RuntimeException("Approver not found"));
+
+        User employee = userRepository.findByEmployeeId(resignation.getEmployeeId())
+                .orElseThrow(() -> new RuntimeException("Employee not found"));
+
+        String employeeRole = employee.getRole().getName();
+        String approverRole = approver.getRole().getName();
 
         resignation.setStatus("REJECTED");
         resignation.setApprovedBy(approverId);
@@ -263,6 +356,25 @@ public class ResignationServiceImpl implements ResignationService {
                 id.toString(),
                 "REJECTED"
         );
+        
+        // ================= NOTIFICATION =================
+        NotificationDto notification = new NotificationDto();
+        notification.setCreatedBy(approverId);
+
+        if ("EMPLOYEE".equalsIgnoreCase(employeeRole)) {
+            // Notify employee
+            notification.setEmployeeId(employee.getEmployeeId());
+            notification.setTitle("Resignation Rejected");
+            notification.setMessage("Your resignation request was rejected by Admin.");
+            notificationClient.createNotificationForServices(notification);
+
+        } else if ("ADMIN".equalsIgnoreCase(employeeRole)) {
+            // Notify Admin
+            notification.setEmployeeId(employee.getEmployeeId());
+            notification.setTitle("Resignation Rejected");
+            notification.setMessage("Your resignation request was rejected by Super Admin.");
+            notificationClient.createNotificationForServices(notification);
+        }
     }
 
     // ================= GET ALL =================
@@ -423,7 +535,7 @@ public class ResignationServiceImpl implements ResignationService {
 
             List<User> managers =
                     userRepository.findByRole_NameInAndActiveTrue(
-                            List.of("ADMIN", "PROJECT_MANAGER"));
+                            List.of("ADMIN", "PROJECT_MANAGER","EMPLOYEE"));
 
             List<String> ids = managers.stream()
                     .map(User::getEmployeeId)

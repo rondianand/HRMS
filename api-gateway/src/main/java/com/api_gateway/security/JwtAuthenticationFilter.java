@@ -122,7 +122,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 	private boolean isAuthorized(String path, List<String> roles) {
 
 		// ADMIN or HR can register users
-
 		if (path.equals("/api/users/register")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
@@ -144,7 +143,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
 		}
 		if (path.startsWith("/leave-requests/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")
+					|| r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 		if (path.startsWith("/api/employee-hub/")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
@@ -159,7 +159,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		// NOTIFICATIONS PATH MATCHING
-
 		if (path.startsWith("/api/notifications/getMyNotifications") || path.startsWith("/api/notifications/service")
 				|| path.startsWith("/api/notifications/service/team")
 				|| path.startsWith("/api/notifications/markAllRead")) {
@@ -174,14 +173,12 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		// TASKS PATH MATCHING
-
 		if (path.startsWith("/api/tasks/selftasks") || path.startsWith("/api/tasks/self")
 				|| path.startsWith("/api/tasks/mytasks") || path.startsWith("/api/tasks/reviews")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
 
 		// NOTIFICATIONS PATH MATCHING
-
 		if (path.startsWith("/api/task-analytics/monthly") || path.startsWith("/api/task-analytics/quarterly")
 				|| path.startsWith("/api/task-analytics/yearly")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")
@@ -203,7 +200,8 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/tasks/top-performers") || path.startsWith("/api/tasks/low-performers")
 				|| path.startsWith("/api/tasks/summary") || path.startsWith("/api/performance/department-wise")
 				|| path.startsWith("/api/performance/employees") || path.startsWith("/api/performance/dashboard")
-				|| path.startsWith("/api/tasks/review") || path.startsWith("/api/tasks/create")|| path.startsWith("/api/performance/percentage") ) {
+				|| path.startsWith("/api/tasks/review") || path.startsWith("/api/tasks/create")
+				|| path.startsWith("/api/performance/percentage")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
@@ -212,7 +210,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		// DOCUMENTS PATH MATCHING
-
 		if (path.startsWith("/api/documents/download") || path.startsWith("/api/documents/my")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
@@ -223,7 +220,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		// EVENTS PATH MATCHING
-
 		if (path.startsWith("/api/events/getAllEvents")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
@@ -235,7 +231,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		// TEAMS Path matching
-
 		if (path.startsWith("/api/teams/myteams")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
 		}
@@ -247,7 +242,6 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		// Project-service Path Matching
-
 		if (path.startsWith("/api/projects/myProjects") || path.startsWith("/api/reviews/getMy-reviews")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
 		}
@@ -255,20 +249,17 @@ public class JwtAuthenticationFilter implements WebFilter {
 		if (path.startsWith("/api/reviews/create") || path.startsWith("/api/reviews/getAll-reviews")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
-		
-		
-		//FRIDAY(06-03-2025)-ANAND   employee
-		if (path.startsWith("/api/resignations/apply") || path.startsWith("/api/resignations/my-get")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE")|| r.equalsIgnoreCase("ADMIN")|| r.equalsIgnoreCase("PROJECT_MANAGER"));
-		}
-		
-		//FRIDAY-ANAND  FOR ADMIN
-    
-		 if(path.startsWith("/api/resignations/admin/"))
-		 {
-			 return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")|| r.equalsIgnoreCase("SUPER_ADMIN"));
-		 }
-		return true;
 
+		// FRIDAY(06-03-2025)-ANAND employee
+		if (path.startsWith("/api/resignations/apply") || path.startsWith("/api/resignations/my-get")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")
+					|| r.equalsIgnoreCase("PROJECT_MANAGER"));
+		}
+
+		// FRIDAY-ANAND FOR ADMIN
+		if (path.startsWith("/api/resignations/admin/")) {
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN") || r.equalsIgnoreCase("SUPER_ADMIN"));
+		}
+		return true;
 	}
 }

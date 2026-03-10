@@ -11,7 +11,7 @@ import com.thrikaal.dto.EmployeeDTO;
 
 @FeignClient(name = "user-service", configuration = FeignAuthInterceptor.class)
 public interface UserServiceClient {
-	@GetMapping("/api/users/employees")
+	@GetMapping("/api/users/emps")
 	List<EmployeeDTO> getMyEmployees();
 
 	@GetMapping("/api/users/by-role")

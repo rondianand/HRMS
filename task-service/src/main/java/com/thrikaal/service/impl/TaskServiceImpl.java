@@ -40,6 +40,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
@@ -115,7 +116,7 @@ public class TaskServiceImpl implements TaskService {
 	@Override
 	@Transactional
 	public TaskResponseDTO createTask(CreateTaskRequestDTO request, String createdBy) {
-
+ 
 		// SLA Due Date is dynamically calculated based on task priority configuration.
 		// Higher priority → shorter SLA window.
 		OffsetDateTime now = OffsetDateTime.now();
@@ -937,6 +938,49 @@ public class TaskServiceImpl implements TaskService {
 				.employeeId(taskReview.getEmployeeId()).taskId(taskReview.getTaskId()).rating(taskReview.getRating())
 				.reviewedBy(taskReview.getReviewedBy()).reviewId(taskReview.getReviewId())
 				.updatedAt(taskReview.getUpdatedAt()).build();
+	}
+	
+	
+	@Scheduled(fixedRate = 60000) // runs every 1 minute
+	@Transactional
+	public void checkAndMarkBreachedTasks() {
+
+	    OffsetDateTime now = OffsetDateTime.now();
+
+	    // Fetch tasks whose SLA is crossed but not completed
+	    List<Task> breachedTasks =
+	            taskRepository.findBySlaDueAtBeforeAndStatusNot(now, TaskStatus.COMPLETED);
+
+	    for (Task task : breachedTasks) {
+
+	        if (task.getStatus() != TaskStatus.BREACHED) {
+
+	            task.setStatus(TaskStatus.BREACHED);
+	            taskRepository.save(task);
+
+	            // Fetch assignments
+	            List<TaskAssignment> assignments =
+	                    taskAssignmentRepository.findByTask_TaskId(task.getTaskId());
+
+	            for (TaskAssignment assignment : assignments) {
+
+	                // Update assignment status
+	                assignment.setStatus(TaskStatus.BREACHED);
+	                taskAssignmentRepository.save(assignment);
+
+	                // Send notification
+	                NotificationDto dto = new NotificationDto();
+	                dto.setCreatedBy(task.getCreatedBy());
+	                dto.setEmployeeId(assignment.getEmployeeId());
+	                dto.setTitle("Task SLA Breached: " + task.getTitle());
+	                dto.setMessage("Task SLA deadline has been breached.");
+
+	                notificationClient.createNotificationForServices(dto);
+	            }
+
+	            log.warn("Task {} marked as BREACHED due to SLA expiry", task.getTaskId());
+	        }
+	    }
 	}
 
 }

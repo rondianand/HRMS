@@ -47,7 +47,7 @@ public class PerformanceReview {
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
-	private RatingValue rating;
+	private RatingValue rating; 
 
 	@Column(nullable = false)
 	private String period;

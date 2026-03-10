@@ -132,7 +132,8 @@ public class LeaveRequestController {
 	 */
 	@GetMapping("/pending")
 	public List<EmployeeLeaveDTO> getPendingLeaves() {
-		List<EmployeeLeaveDTO> pendingLeaves = leaveAdminService.getPendingEmployeeLeaveDetails();
+		CurrentUser currentUser = CurrentUser.getCurrentUser();
+		List<EmployeeLeaveDTO> pendingLeaves = leaveAdminService.getPendingEmployeeLeaveDetails(currentUser);
 		return pendingLeaves;
 	}
 
@@ -143,7 +144,8 @@ public class LeaveRequestController {
 	 */
 	@GetMapping("/non-pending")
 	public List<EmployeeLeaveDTO> getNonPendingLeaves() {
-		List<EmployeeLeaveDTO> nonPendingLeaves = leaveAdminService.getNonPendingEmployeeLeaveDetails();
+		CurrentUser currentUser = CurrentUser.getCurrentUser();
+		List<EmployeeLeaveDTO> nonPendingLeaves = leaveAdminService.getNonPendingEmployeeLeaveDetails(currentUser);
 		return nonPendingLeaves;
 	}
 

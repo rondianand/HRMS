@@ -8,7 +8,7 @@ import java.util.List;
 public interface AttendanceService {
 	AttendanceResponseDTO checkIn(String employeeId, String department, String email, AttendanceCheckInRequestDTO dto);
 
-	AttendanceResponseDTO checkOut(String employeeId,boolean autocheckout);
+	AttendanceResponseDTO checkOut(String employeeId, boolean autoCheckout);
 
 	List<AttendanceResponseDTO> getAllAttendance(String employeeId);
 
@@ -21,14 +21,11 @@ public interface AttendanceService {
 
 	List<AttendanceDTO> getAttendancePercentage();
 
-	
 	// Analytics Methods
 	AttendanceAnayticsResponse getMonthly(String employeeId, int year, int month);
 
 	AttendanceAnayticsResponse getQuarterly(String employeeId, int year, int quarter);
 
 	AttendanceAnayticsResponse getYearly(String employeeId, int year);
-//	
-//	//10-03-2026
-//	void autoCheckoutForgottenEmployees();
+
 }

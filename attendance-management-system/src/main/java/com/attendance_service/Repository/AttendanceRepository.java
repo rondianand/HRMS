@@ -26,7 +26,6 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 	List<Attendance> findByEmployeeIdAndDateBetween(@Param("employeeId") String employeeId,
 			@Param("start") LocalDate start, @Param("end") LocalDate end);
 	
-	
 	//Anand 
 	long countByEmployeeIdAndStatusAndDateBetween(
 	        String employeeId,
@@ -34,7 +33,6 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 	        LocalDate start,
 	        LocalDate end
 	);
-	
 	
 	// Fetch all attendance records for a specific date where timeOut is null (i.e., employees who haven't clocked out yet)
 	//10-03-2026

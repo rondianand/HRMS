@@ -105,6 +105,8 @@ public interface UserService {
 
 	UserResponseDTO updateSuperAdminProfile(String employeeId, SuperAdminUpdateRequestDTO request);
 
+	List<EmployeeDTO> findAll();
+
 //	UserResponseDTO approvePendingEmployee(String employeeId, String approverEmployeeId);
 
 //	

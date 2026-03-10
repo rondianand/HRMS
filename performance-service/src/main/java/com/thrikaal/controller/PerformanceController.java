@@ -110,12 +110,8 @@ public class PerformanceController {
 
         validateAuth(user);
 
-        // Validate periodType
-        if (!List.of("monthly", "quarterly", "yearly").contains(periodType.toLowerCase())) {
-            throw new IllegalArgumentException("Invalid periodType. Must be monthly, quarterly, or yearly");
-        }
-
-        PerformancePercentageDTO dto = service.getPerformancePercentage(employeeId, periodType, year, month, quarter);
+      
+        PerformancePercentageDTO dto = service.getPerformancePercentage(employeeId,user.getRole(), periodType, year, month, quarter);
         return ResponseEntity.ok(dto);
     }
 }

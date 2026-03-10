@@ -186,7 +186,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 		}
 
 		if (path.startsWith("/api/performance/create") || path.startsWith("/api/performance/reviews")
-				|| path.startsWith("/api/performance/my")) {
+				|| path.startsWith("/api/performance/my") || path.startsWith("/api/performance/percentage")) {
 			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN")
 					|| r.equalsIgnoreCase("SUPER_ADMIN"));
 		}

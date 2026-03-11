@@ -5,9 +5,9 @@ spring:
   application:
     name: leave-management-system
   datasource:
-    url: jdbc:mysql://localhost:3306/internal
-    username: root
-    password: root
+    url: jdbc:mysql://localhost:3306/user_service_dev?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
+    username: dev_user
+    password: dev_password
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:

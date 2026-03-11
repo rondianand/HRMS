@@ -1,6 +1,8 @@
 package com.thrikaal.service;
 
 import com.thrikaal.dto.*;
+import com.thrikaal.enums.AssigneeType;
+import com.thrikaal.enums.TaskPriority;
 import com.thrikaal.enums.TaskStatus;
 
 import jakarta.validation.Valid;
@@ -38,5 +40,5 @@ public interface TaskService {
 	
 	void deleteSelfTaskById(Long taskId);
 
-	void updateTaskStatus(Long taskId, String employeeId, TaskStatus status);
+	void updateTaskStatus(Long taskId, String employeeId, TaskStatus status, TaskPriority taskPriority, AssigneeType assigneeType);
 }

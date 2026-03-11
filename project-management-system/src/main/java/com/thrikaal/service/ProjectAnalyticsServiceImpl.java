@@ -1,8 +1,6 @@
 package com.thrikaal.service;
 
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -10,7 +8,6 @@ import org.springframework.stereotype.Service;
 import com.thrikaal.dto.ProjectAnalyticsResponse;
 import com.thrikaal.entity.Project;
 import com.thrikaal.repo.ProjectRepository;
-
 
 import lombok.RequiredArgsConstructor;
 
@@ -48,7 +45,7 @@ public class ProjectAnalyticsServiceImpl implements ProjectAnalyticsService {
 	            .count();
 	 
 	    long inProgress = filtered.stream()
-	            .filter(p -> "INPROGRESS".equalsIgnoreCase(p.getStatus()))
+	            .filter(p -> "IN-PROGRESS".equalsIgnoreCase(p.getStatus()))
 	            .count();
 	 
 	    long planning = filtered.stream()
@@ -87,5 +84,4 @@ public class ProjectAnalyticsServiceImpl implements ProjectAnalyticsService {
 	private double round(double value) {
 		return Math.round(value * 100.0) / 100.0;
 	}
-
 }

@@ -1,20 +1,19 @@
 package com.examployee_hub.service;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
 import com.examployee_hub.DTO.*;
 import com.examployee_hub.entity.TerminationRequest;
+import com.examployee_hub.exception.*;
 import com.examployee_hub.feignclients.*;
 import com.examployee_hub.repo.TerminationRequestRepository;
 import com.examployee_hub.securityconfig.CurrentUser;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -107,7 +106,7 @@ public class EmployeeHubService {
 		// ================= ROLE VALIDATION =================
 		// Only ADMIN users are allowed to raise termination requests
 		if (!"ADMIN".equalsIgnoreCase(currentUser.getRole())) {
-			throw new RuntimeException("Only ADMIN can create termination request");
+			throw new AccessDeniedException("Only ADMIN can create termination request");
 		}
 
 		// ================= CHECK 1: PREVENT REQUEST FOR TERMINATED USER
@@ -117,7 +116,7 @@ public class EmployeeHubService {
 
 		// If employee already inactive, block request creation
 		if (!userStatus.isActive()) {
-			throw new RuntimeException("Employee already terminated");
+			throw new ConflictException("Employee already terminated");
 		}
 
 		// ================= CHECK 2: PREVENT DUPLICATE PENDING REQUEST
@@ -127,7 +126,7 @@ public class EmployeeHubService {
 				TerminationRequest.Status.PENDING);
 
 		if (pendingExists) {
-			throw new RuntimeException("Termination request already pending for this employee");
+			throw new ConflictException("Termination request already pending for this employee ");
 		}
 
 		// ================= CHECK 3: PREVENT REQUEST AFTER APPROVAL =================
@@ -136,7 +135,7 @@ public class EmployeeHubService {
 				TerminationRequest.Status.APPROVED);
 
 		if (approvedExists) {
-			throw new RuntimeException("Employee termination already approved");
+			throw new ConflictException("Employee termination already approved");
 		}
 
 		// ================= CREATE TERMINATION REQUEST =================
@@ -183,17 +182,15 @@ public class EmployeeHubService {
 
 		// ================= ROLE VALIDATION =================
 		if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole())) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-					"Only SUPER_ADMIN can approve termination requests");
+			throw new AccessDeniedException("Only SUPER_ADMIN can approve termination requests");
 		}
 
 		// ================= FETCH REQUEST =================
 		TerminationRequest request = terminationRequestRepository.findById(requestId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Termination request not found"));
-
+				.orElseThrow(() -> new ResourceNotFoundException("Termination request not found"));
 		// ================= PREVENT DOUBLE APPROVAL =================
 		if (request.getStatus() == TerminationRequest.Status.APPROVED) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Termination request already approved");
+			throw new ConflictException("Termination request already approved");
 		}
 
 		// ================= CALL USER-SERVICE =================
@@ -229,15 +226,15 @@ public class EmployeeHubService {
 		CurrentUser currentUser = CurrentUser.getCurrentUser();
 
 		if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole())) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only SUPER_ADMIN can reject termination requests");
+			throw new AccessDeniedException("Only SUPER_ADMIN can reject termination requests");
 		}
 
 		TerminationRequest request = terminationRequestRepository.findById(requestId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Termination request not found"));
+				.orElseThrow(() -> new ResourceNotFoundException("Termination request not found"));
 
 		// ONLY PENDING CAN BE REJECTED
 		if (request.getStatus() != TerminationRequest.Status.PENDING) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Only PENDING requests can be rejected");
+			throw new ConflictException("Only PENDING requests can be rejected");
 		}
 
 		request.setStatus(TerminationRequest.Status.REJECTED);
@@ -256,45 +253,32 @@ public class EmployeeHubService {
 
 		notificationClient.createNotificationForServices(dto2);
 	}
-	
-	
+
 	public List<TerminationRequestResponse> getPendingTerminationRequests() {
 
-	    CurrentUser currentUser = CurrentUser.getCurrentUser();
+		CurrentUser currentUser = CurrentUser.getCurrentUser();
 
-	    if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole())) {
-	        throw new ResponseStatusException(
-	                HttpStatus.FORBIDDEN,
-	                "Only SUPER_ADMIN can view termination requests"
-	        );
-	    }
+		if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole())) {
+			throw new AccessDeniedException("Only SUPER_ADMIN can view termination requests");
+		}
 
-	    // 1️⃣ Get all users (employees + admins)
-	    List<UserResponse> users = userClient.getAdminEmployeees();
+		// 1️⃣ Get all users (employees + admins)
+		List<UserResponse> users = userClient.getAdminEmployeees();
 
-	    // 2️⃣ Create employeeId -> username map
-	    Map<String, String> nameMap = users.stream()
-	            .collect(Collectors.toMap(
-	                    UserResponse::getEmployeeId,
-	                    UserResponse::getUsername
-	            ));
+		// 2️⃣ Create employeeId -> username map
+		Map<String, String> nameMap = users.stream()
+				.collect(Collectors.toMap(UserResponse::getEmployeeId, UserResponse::getUsername));
 
-	    // 3️⃣ Fetch pending requests
-	    List<TerminationRequest> pendingRequests =
-	            terminationRequestRepository.findByStatus(TerminationRequest.Status.PENDING);
+		// 3️⃣ Fetch pending requests
+		List<TerminationRequest> pendingRequests = terminationRequestRepository
+				.findByStatus(TerminationRequest.Status.PENDING);
 
-	    // 4️⃣ Build response
-	    return pendingRequests.stream()
-	            .map(req -> TerminationRequestResponse.builder()
-	                    .requestId(req.getId())
-	                    .employeeId(req.getEmployeeId())
-	                    .employeeName(nameMap.getOrDefault(req.getEmployeeId(), "Unknown"))
-	                    .reason(req.getReason())
-	                    .createdAt(req.getCreatedAt())
-	                    .status(req.getStatus().name())
-	                    .requestedBy(req.getRequestedBy())
-	                    .requestedByName(nameMap.getOrDefault(req.getRequestedBy(), "Unknown"))
-	                    .build())
-	            .collect(Collectors.toList());
+		// 4️⃣ Build response
+		return pendingRequests.stream()
+				.map(req -> TerminationRequestResponse.builder().requestId(req.getId()).employeeId(req.getEmployeeId())
+						.employeeName(nameMap.getOrDefault(req.getEmployeeId(), "Unknown")).reason(req.getReason())
+						.createdAt(req.getCreatedAt()).status(req.getStatus().name()).requestedBy(req.getRequestedBy())
+						.requestedByName(nameMap.getOrDefault(req.getRequestedBy(), "Unknown")).build())
+				.collect(Collectors.toList());
 	}
 }

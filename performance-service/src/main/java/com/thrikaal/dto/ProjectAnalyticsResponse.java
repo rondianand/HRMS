@@ -1,10 +1,6 @@
 package com.thrikaal.dto;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+
+import lombok.*;
 
 @Getter
 @Setter
@@ -12,12 +8,12 @@ import lombok.Setter;
 @NoArgsConstructor
 @Builder
 public class ProjectAnalyticsResponse {
- 
-    private long completed;
-    private long inProgress;
-    private long assigned;
- 
-    private double completedPercentage;
-    private double inProgressPercentage;
-    private double assignedPercentage;
+
+	private long completed;
+	private long inProgress;
+	private long assigned;
+
+	private double completedPercentage;
+	private double inProgressPercentage;
+	private double assignedPercentage;
 }

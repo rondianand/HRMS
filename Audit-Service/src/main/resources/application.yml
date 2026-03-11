@@ -5,7 +5,7 @@ spring:
   application:
     name: audit-service
   datasource:
-    url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3306/internal
     username: root
     password: root
 

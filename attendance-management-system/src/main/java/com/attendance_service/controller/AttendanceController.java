@@ -1,9 +1,6 @@
 package com.attendance_service.controller;
 
-import com.attendance_service.DTOs.AdminEmployeeAttendanceDTO;
-import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
-import com.attendance_service.DTOs.AttendanceDTO;
-import com.attendance_service.DTOs.AttendanceResponseDTO;
+import com.attendance_service.DTOs.*;
 import com.attendance_service.SecurityConfig.CurrentUser;
 import com.attendance_service.Service.AttendanceService;
 import lombok.RequiredArgsConstructor;
@@ -45,7 +42,7 @@ public class AttendanceController {
 
 	@PostMapping("/check-out")
 	public AttendanceResponseDTO checkOut() {
-		return attendanceService.checkOut(currentUser().getEmployeeId());
+		return attendanceService.checkOut(currentUser().getEmployeeId(), false);
 	}
 
 	@GetMapping("/attendance")
@@ -81,4 +78,28 @@ public class AttendanceController {
 			@RequestParam(required = false) LocalDate to, @RequestParam(required = false) String status) {
 		return attendanceService.getAttendanceForAdmin(from, to, status);
 	}
+
+//	@GetMapping("/auto-checkout")
+//	public ResponseEntity<String> testAutoCheckout() {
+//
+//	    log.info("[CONTROLLER] Manual AUTO CHECKOUT triggered by admin {}",
+//	            currentUser().getEmployeeId());
+//
+//	    try {
+//
+//	        attendanceService.autoCheckoutForgottenEmployees();
+//
+//	        return ResponseEntity
+//	                .status(HttpStatus.OK)
+//	                .body("Auto checkout executed successfully");
+//
+//	    } catch (Exception e) {
+//
+//	        log.error("Auto checkout failed", e);
+//
+//	        return ResponseEntity
+//	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+//	                .body("Auto checkout failed: " + e.getMessage());
+//	    }
+//	}
 }

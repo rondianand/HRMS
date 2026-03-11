@@ -8,8 +8,8 @@ import com.attendance_service.Maper.AttendanceMapper;
 import com.attendance_service.Repository.AttendanceRepository;
 import com.attendance_service.Service.AttendanceService;
 import com.attendance_service.Status.AttendanceStatus;
-import com.attendance_service.exception.GlobalExceptionHandler.AttendanceException;
-import com.attendance_service.exception.GlobalExceptionHandler.ResourceNotFoundException;
+import com.attendance_service.exception.AttendanceException;
+import com.attendance_service.exception.ResourceNotFoundException;
 import com.attendance_service.userclient.*;
 
 import com.attendance_service.SecurityConfig.CurrentUser;
@@ -127,156 +127,69 @@ public class AttendanceServiceImpl implements AttendanceService {
 	@Override
 	public AttendanceResponseDTO checkOut(String employeeId, boolean autoCheckout) {
 
-		LocalDate today = LocalDate.now();
-		log.info("[SERVICE] checkOut called for employeeId={}, autoCheckout={}, date={}", employeeId, autoCheckout,
-				today);
+	    LocalDate today = LocalDate.now();
+	    log.info("[SERVICE] checkOut called for employeeId={}, autoCheckout={}, date={}", employeeId, autoCheckout, today);
 
-		Attendance saved;
+	    Attendance saved;
 
-		try {
+	    try {
 
-			/** 1️) Fetch today's attendance */
-			Attendance attendance = repository.findByEmployeeIdAndDate(employeeId, today)
-			.orElseThrow(() -> {
-				log.warn("[SERVICE] No check-in found for employee {} today", employeeId);
-				throw new RuntimeException("No check-in found today");
-			});
+	        // 1️⃣ Fetch today's attendance
+	        Attendance attendance = repository.findByEmployeeIdAndDate(employeeId, today)
+	                .orElseThrow(() -> {
+	                    log.warn("[SERVICE] No check-in found for employee {} today", employeeId);
+	                    throw new RuntimeException("No check-in found today");
+	                });
 
-			/** 2️) Prevent double checkout */
-			if (attendance.getTimeOut() != null) {
+	        // 2️⃣ Prevent double checkout
+	        if (attendance.getTimeOut() != null) {
 
-				if (autoCheckout) {
-					log.info("[SERVICE] Employee {} already checked out, skipping auto checkout", employeeId);
-					return mapper.toDto(attendance);
-				}
+	            if (autoCheckout) {
+	                log.info("[SERVICE] Employee {} already checked out, skipping auto checkout", employeeId);
+	                return mapper.toDto(attendance);
+	            }
 
-				log.warn("[SERVICE] Employee {} already checked out at {}", employeeId, attendance.getTimeOut());
-				throw new RuntimeException("Already checked out");
-			}
+	            log.warn("[SERVICE] Employee {} already checked out at {}", employeeId, attendance.getTimeOut());
+	            throw new AttendanceException("Already checked out");
+	        }
 
-			/** 3️) Determine department */
-			String department = attendance.getDepartment() != null ? attendance.getDepartment()
-					: CurrentUser.getCurrentUser().getDepartment();
+	        // 3️⃣ Determine department
+	        String department = attendance.getDepartment() != null
+	                ? attendance.getDepartment()
+	                : CurrentUser.getCurrentUser().getDepartment();
 
-			log.info("[SERVICE] Using department '{}' for employee {}", department, employeeId);
+	        // 4️⃣ Fetch shift
+	        DepartmentShiftService.DepartmentShift shift = departmentShiftService.getShift(department);
 
-			/** 4️) Fetch shift */
-			DepartmentShiftService.DepartmentShift shift = departmentShiftService.getShift(department);
-
-			log.info("[SERVICE] Shift for department {}: start={} end={}", department, shift.getStartTime(),
-					shift.getEndTime());
-
-			/** 5️) Determine checkout time */
-			LocalDateTime now = LocalDateTime.now();
-			LocalDateTime shiftEndTime = LocalDateTime.of(today, shift.getEndTime());
-
-			if (autoCheckout) {
-
-				/** AUTO CHECKOUT */
-				attendance.setTimeOut(shiftEndTime);
-				log.info("[SERVICE] Auto checkout applied for employee {} at {}", employeeId, shiftEndTime);
-
-			} else {
-
-				/** MANUAL CHECKOUT */
-				if (now.isAfter(shiftEndTime)) {
-
-					attendance.setTimeOut(shiftEndTime);
-					log.info("[SERVICE] Late manual checkout adjusted to shift end {}", shiftEndTime);
-
-				} else {
-					attendance.setTimeOut(now);
-					log.info("[SERVICE] Manual checkout employee {} at {}", employeeId, now);
-				}
-			}
-
-			/** 6️) Calculate working hours */
-			Duration duration = Duration.between(attendance.getTimeIn(), attendance.getTimeOut());
-
-			String totalHours = format(duration);
-
-			attendance.setTotalHours(totalHours);
-
-			log.info("[SERVICE] Employee {} total working hours: {}", employeeId, totalHours);
-
-			/** 7️) Save attendance */
-			saved = repository.save(attendance);
-
-			log.info("[SERVICE] Attendance updated for employee {}", employeeId);
-
-			/** 8️) AUDIT */
-			AuditRequest audit1 = AuditRequest.builder().user(employeeId).role(CurrentUser.getCurrentUser().getRole())
-					.level("UPDATE").action(autoCheckout ? "AUTO_CHECK_OUT" : "CHECK_OUT").module("ATTENDANCE")
-					.entity("Attendance").entityId(employeeId)
-					.message("Employee checked out at " + attendance.getTimeOut() + ", total hours " + totalHours)
-					.serviceName("ATTENDANCE-SERVICE").details("Attendance checkout details: " + attendance.toString())
-					.build();
-
-			audit.logAudit(audit1);
-
-			log.info("[AUDIT] Check-out audit saved for employee {}", employeeId);
-
-		} catch (Exception e) {
-
-			log.error("[SERVICE] Error during check-out for employee {}: {}", employeeId, e.getMessage(), e);
-
-	        /** 5️⃣ Determine checkout time */
 	        LocalDateTime now = LocalDateTime.now();
 	        LocalDateTime shiftEndTime = LocalDateTime.of(today, shift.getEndTime());
 
+	        // 5️⃣ Determine checkout time
 	        if (autoCheckout) {
-			audit.logAudit(errorAudit);
 
-			log.info("[AUDIT] Check-out error audit saved for employee {}", employeeId);
-
-	            /** AUTO CHECKOUT */
 	            attendance.setTimeOut(shiftEndTime);
 	            log.info("[SERVICE] Auto checkout applied for employee {} at {}", employeeId, shiftEndTime);
 
 	        } else {
 
-	            /** MANUAL CHECKOUT */
-		/** 9️) Notification only for manual checkout */
-		if (!autoCheckout) {
-
-			String title = "CheckedOut : " + LocalDateTime.now();
-
-			NotificationDto dto2 = new NotificationDto();
-			dto2.setCreatedBy(employeeId);
-			dto2.setEmployeeId(employeeId);
-			dto2.setMessage("CheckOut Sucessfull: " + saved.getLocationName());
-			dto2.setTitle(title);
-
-			notificationClient.createNotificationForServices(dto2);
-		}
-
 	            if (now.isAfter(shiftEndTime)) {
-
 	                attendance.setTimeOut(shiftEndTime);
 	                log.info("[SERVICE] Late manual checkout adjusted to shift end {}", shiftEndTime);
-
 	            } else {
-
 	                attendance.setTimeOut(now);
 	                log.info("[SERVICE] Manual checkout employee {} at {}", employeeId, now);
 	            }
 	        }
 
-	        /** 6️⃣ Calculate working hours */
+	        // 6️⃣ Calculate working hours
 	        Duration duration = Duration.between(attendance.getTimeIn(), attendance.getTimeOut());
-
 	        String totalHours = format(duration);
-
 	        attendance.setTotalHours(totalHours);
 
-	        log.info("[SERVICE] Employee {} total working hours: {}", employeeId, totalHours);
-
-	        /** 7️⃣ Save attendance */
+	        // 7️⃣ Save attendance
 	        saved = repository.save(attendance);
 
-	        log.info("[SERVICE] Attendance updated for employee {}", employeeId);
-
-	        /** 8️⃣ AUDIT */
+	        // 8️⃣ AUDIT
 	        AuditRequest audit1 = AuditRequest.builder()
 	                .user(employeeId)
 	                .role(CurrentUser.getCurrentUser().getRole())
@@ -285,15 +198,12 @@ public class AttendanceServiceImpl implements AttendanceService {
 	                .module("ATTENDANCE")
 	                .entity("Attendance")
 	                .entityId(employeeId)
-	                .message("Employee checked out at " + attendance.getTimeOut() +
-	                        ", total hours " + totalHours)
+	                .message("Employee checked out at " + attendance.getTimeOut() + ", total hours " + totalHours)
 	                .serviceName("ATTENDANCE-SERVICE")
 	                .details("Attendance checkout details: " + attendance.toString())
 	                .build();
 
 	        audit.logAudit(audit1);
-
-	        log.info("[AUDIT] Check-out audit saved for employee {}", employeeId);
 
 	    } catch (Exception e) {
 
@@ -314,13 +224,10 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 	        audit.logAudit(errorAudit);
 
-	        log.info("[AUDIT] Check-out error audit saved for employee {}", employeeId);
-
 	        throw e;
 	    }
 
-	    /** 9️⃣ Notification only for manual checkout */
-
+	    // 9️⃣ Notification only for manual checkout
 	    if (!autoCheckout) {
 
 	        String title = "CheckedOut : " + LocalDateTime.now();
@@ -328,7 +235,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 	        NotificationDto dto2 = new NotificationDto();
 	        dto2.setCreatedBy(employeeId);
 	        dto2.setEmployeeId(employeeId);
-	        dto2.setMessage("CheckOut Sucessfull: " + saved.getLocationName());
+	        dto2.setMessage("CheckOut Successful");
 	        dto2.setTitle(title);
 
 	        notificationClient.createNotificationForServices(dto2);
@@ -336,7 +243,6 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 	    return mapper.toDto(saved);
 	}
-
 	/**
 	 * GET ALL ATTENDANCE (LOGIN USER) Purpose: - Used by employee dashboard - Shows
 	 * entire attendance history

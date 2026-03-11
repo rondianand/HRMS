@@ -6,15 +6,9 @@ spring:
         name: performance-service
 
     datasource:
-<<<<<<< HEAD
         url: jdbc:mysql://localhost:3306/user_service_dev?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
         username: dev_user
         password: dev_password
-=======
-        url: jdbc:mysql://localhost:3306/internal
-        username: root
-        password: root
->>>>>>> dev
         driver-class-name: com.mysql.cj.jdbc.Driver
 
     jpa:

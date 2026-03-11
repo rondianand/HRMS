@@ -328,79 +328,88 @@ public class AttendanceServiceImpl implements AttendanceService {
 	@Transactional(readOnly = true)
 	public List<AdminEmployeeAttendanceDTO> getAttendanceForAdmin(LocalDate from, LocalDate to, String status) {
 
-		CurrentUser admin = CurrentUser.getCurrentUser();
-		log.info("[ADMIN ATTENDANCE] Admin {}", admin.getEmployeeId());
+	    CurrentUser admin = CurrentUser.getCurrentUser();
+	    log.info("[ADMIN ATTENDANCE] Admin {}", admin.getEmployeeId());
 
-		/** 1️) Fetch employees created by this admin */
-		List<UserResponse> employees = userClient.getMyEmployees();
-		if (employees.isEmpty()) {
-			return Collections.emptyList();
-		}
+	    /** 1️) Fetch employees created by this admin */
+	    List<UserResponse> employees = userClient.getMyEmployees();
+	    if (employees.isEmpty()) {
+	        return Collections.emptyList();
+	    }
 
-		List<String> employeeIds = employees.stream().map(UserResponse::getEmployeeId).toList();
+	    List<String> employeeIds = employees.stream().map(UserResponse::getEmployeeId).toList();
 
-		/** 2️) Normalize filters */
-		String normalizedStatus = status == null ? "all" : status.trim().toLowerCase();
+	    /** 2️) Normalize filters */
+	    String normalizedStatus = status == null ? "all" : status.trim().toLowerCase();
 
-		boolean hasDateRange = from != null && to != null;
+	    boolean hasDateRange = from != null && to != null;
 
-		/** 3️) Fetch attendance (ONLY real data) */
-		List<Attendance> attendanceList;
-		if (hasDateRange) {
-			// Filter by employeeIds and date range
-			attendanceList = repository.findByEmployeeIdInAndDateBetween(employeeIds, from, to);
-		} else {
-			// status-only OR all → fetch all attendance for these employees
-			attendanceList = repository.findByEmployeeIdInOrderByDateDesc(employeeIds);
-		}
+	    /** 3️) Fetch attendance (ONLY real data) */
+	    List<Attendance> attendanceList;
+	    if (hasDateRange) {
+	        // Filter by employeeIds and date range
+	        attendanceList = repository.findByEmployeeIdInAndDateBetween(employeeIds, from, to);
+	    } else {
+	        // status-only OR all → fetch all attendance for these employees
+	        attendanceList = repository.findByEmployeeIdInOrderByDateDesc(employeeIds);
+	    }
 
-		if (attendanceList.isEmpty()) {
-			return Collections.emptyList();
-		}
+	    if (attendanceList.isEmpty()) {
+	        return Collections.emptyList();
+	    }
 
-		/** 4️) Group attendance by employeeId */
-		Map<String, List<Attendance>> attendanceMap = attendanceList.stream()
-				.collect(Collectors.groupingBy(Attendance::getEmployeeId));
+	    /** 4️) Group attendance by employeeId */
+	    Map<String, List<Attendance>> attendanceMap = attendanceList.stream()
+	            .collect(Collectors.groupingBy(Attendance::getEmployeeId));
 
-		List<AdminEmployeeAttendanceDTO> result = new ArrayList<>();
+	    List<AdminEmployeeAttendanceDTO> result = new ArrayList<>();
 
-		/** 5️) Build response (NO empty arrays) */
-		for (UserResponse emp : employees) {
+	    /** 5️) Build response (NO empty arrays) */
+	    for (UserResponse emp : employees) {
 
-			List<Attendance> empAttendances = attendanceMap.getOrDefault(emp.getEmployeeId(), List.of());
+	        // ✅ RBAC (ONLY THIS PART ADDED)
+	        if ("SUPER_ADMIN".equalsIgnoreCase(admin.getRole())) {
+	            if (emp.getCreatedByRole() == null ||
+	                    !(emp.getCreatedByRole().equalsIgnoreCase("ADMIN") ||
+	                      emp.getCreatedByRole().equalsIgnoreCase("PROJECT_MANAGER"))) {
+	                continue;
+	            }
+	        }
 
-			List<AttendanceResponseDTO> attendanceDtoList = empAttendances.stream()
-					.filter(a -> matchesStatus(normalizedStatus, a.getStatus()))
-					.map(a -> AttendanceResponseDTO.builder().id(a.getId()).employeeId(emp.getEmployeeId())
-							.date(a.getDate()).status(a.getStatus()).timeIn(a.getTimeIn()).timeOut(a.getTimeOut())
-							.totalHours(a.getTotalHours()).locationName(a.getLocationName()).build())
-					.sorted(Comparator.comparing(AttendanceResponseDTO::getDate).reversed()).toList();
+	        List<Attendance> empAttendances = attendanceMap.getOrDefault(emp.getEmployeeId(), List.of());
 
-			// Skip employees with NO matching attendance
-			if (attendanceDtoList.isEmpty()) {
-				continue;
-			}
+	        List<AttendanceResponseDTO> attendanceDtoList = empAttendances.stream()
+	                .filter(a -> matchesStatus(normalizedStatus, a.getStatus()))
+	                .map(a -> AttendanceResponseDTO.builder().id(a.getId()).employeeId(emp.getEmployeeId())
+	                        .date(a.getDate()).status(a.getStatus()).timeIn(a.getTimeIn()).timeOut(a.getTimeOut())
+	                        .totalHours(a.getTotalHours()).locationName(a.getLocationName()).build())
+	                .sorted(Comparator.comparing(AttendanceResponseDTO::getDate).reversed()).toList();
 
-			result.add(
-					AdminEmployeeAttendanceDTO.builder().employeeId(emp.getEmployeeId()).username(emp.getUsername())
-							.department(emp.getDepartment())
-							.profileImage(emp.getProfileImage() != null
-									? Base64.getEncoder().encodeToString(emp.getProfileImage())
-									: null)
-							.dateOfJoining(emp.getDateOfJoining()).email(emp.getEmail())
-							.phoneNumber(emp.getPhoneNumber()).createdByRole(emp.getCreatedByRole()) // ✅ add this
-							.createdByName(emp.getCreatedByName()).userType(emp.getUserType())
-							.attendance(attendanceDtoList).build());
-		}
+	        // Skip employees with NO matching attendance
+	        if (attendanceDtoList.isEmpty()) {
+	            continue;
+	        }
 
-		audit.logAudit(AuditRequest.builder().user(CurrentUser.getCurrentUser().getEmployeeId())
-				.role(CurrentUser.getCurrentUser().getRole()).level("READ").action("ADMIN_VIEW_ATTENDANCE")
-				.module("ATTENDANCE").entity("EmployeeAttendance").entityId("ALL")
-				.message("Admin fetched attendance report").serviceName("ATTENDANCE-SERVICE")
-				.details("from=" + from + ", to=" + to + ", status=" + status).build());
-		return result;
+	        result.add(
+	                AdminEmployeeAttendanceDTO.builder().employeeId(emp.getEmployeeId()).username(emp.getUsername())
+	                        .department(emp.getDepartment())
+	                        .profileImage(emp.getProfileImage() != null
+	                                ? Base64.getEncoder().encodeToString(emp.getProfileImage())
+	                                : null)
+	                        .dateOfJoining(emp.getDateOfJoining()).email(emp.getEmail())
+	                        .phoneNumber(emp.getPhoneNumber()).createdByRole(emp.getCreatedByRole())
+	                        .createdByName(emp.getCreatedByName()).userType(emp.getUserType())
+	                        .attendance(attendanceDtoList).build());
+	    }
+
+	    audit.logAudit(AuditRequest.builder().user(CurrentUser.getCurrentUser().getEmployeeId())
+	            .role(CurrentUser.getCurrentUser().getRole()).level("READ").action("ADMIN_VIEW_ATTENDANCE")
+	            .module("ATTENDANCE").entity("EmployeeAttendance").entityId("ALL")
+	            .message("Admin fetched attendance report").serviceName("ATTENDANCE-SERVICE")
+	            .details("from=" + from + ", to=" + to + ", status=" + status).build());
+
+	    return result;
 	}
-
 	/**
 	 * Matches attendance status according to business rules: - "all" → all statuses
 	 * - "present" → PRESENT + LATE - "late" → only LATE - "absent" → only ABSENT
@@ -417,6 +426,9 @@ public class AttendanceServiceImpl implements AttendanceService {
 		return actualStatus.equalsIgnoreCase(filterStatus);
 	}
 
+	
+	
+	
 	//////////// ATTENDANCE ANALYTICS (MONTHLY / QUARTERLY / YEARLY) ////////////
 
 	public long getWorkingDays(LocalDate start, LocalDate end) {
@@ -479,48 +491,6 @@ public class AttendanceServiceImpl implements AttendanceService {
 		return new AttendanceAnayticsResponse(presentDays, absentDays, percentage);
 	}
 
-//	private AttendanceAnayticsResponse calculateAnalytics(String employeeId, LocalDate start, LocalDate end) {
-//
-//	    // 1️⃣ Count PRESENT days
-//	    long presentDays = repository.countByEmployeeIdAndStatusAndDateBetween(
-//	            employeeId,
-//	            AttendanceStatus.PRESENT,
-//	            start,
-//	            end
-//	    );
-//
-//	    // 2️⃣ Count LATE days (late employees are also present)
-//	    long lateDays = repository.countByEmployeeIdAndStatusAndDateBetween(
-//	            employeeId,
-//	            AttendanceStatus.LATE,
-//	            start,
-//	            end
-//	    );
-//
-//	    presentDays = presentDays + lateDays;
-//
-//	    // 3️⃣ Get working days (remove weekends)
-//	    long workingDays = getWorkingDays(start, end);
-//
-//	    // 4️⃣ Calculate absent days
-//	    long absentDays = workingDays - presentDays;
-//
-//	    if (absentDays < 0) {
-//	        absentDays = 0;
-//	    }
-//
-//	    // 5️⃣ Calculate attendance percentage
-//	    double percentage = workingDays == 0
-//	            ? 0
-//	            : (presentDays * 100.0) / workingDays;
-//
-//	    return new AttendanceAnayticsResponse(
-//	            presentDays,
-//	            absentDays,
-//	            percentage
-//	    );
-//	}
-//	
 
 	@Override
 	public AttendanceAnayticsResponse getMonthly(String employeeId, int year, int month) {

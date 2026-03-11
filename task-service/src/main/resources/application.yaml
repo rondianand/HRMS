@@ -8,7 +8,8 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/internal
     username: root
-    password: buddy
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
     hibernate:

@@ -188,7 +188,7 @@ public class TaskController {
 	public ResponseEntity<String> updateStatus(@PathVariable Long taskId, @RequestBody UpdateStatusRequest request,
 			@AuthenticationPrincipal CurrentUser user) {
 
-		taskService.updateTaskStatus(taskId, user.getEmployeeId(), request.getStatus());
+		taskService.updateTaskStatus(taskId, user.getEmployeeId(), request.getStatus(),request.getPriority(),request.getAssigneeType());
 
 		return ResponseEntity.ok("Status updated successfully");
 	}

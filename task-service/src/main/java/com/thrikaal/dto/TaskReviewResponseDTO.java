@@ -19,4 +19,6 @@ public class TaskReviewResponseDTO {
 	private String reviewedBy;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
+	private String title;
+	private String description;
 }

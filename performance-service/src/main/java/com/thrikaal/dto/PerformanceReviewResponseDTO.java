@@ -22,4 +22,5 @@ public class PerformanceReviewResponseDTO {
     private String createdBy;
     private String employeeId;
     private LocalDateTime createdAt;
+    private String employeeName;
 }

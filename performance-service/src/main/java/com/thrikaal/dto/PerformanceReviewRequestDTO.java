@@ -18,4 +18,5 @@ public class PerformanceReviewRequestDTO {
     private RatingValue rating;
     private String period;
     private String employeeId;
+    private String employeeName;
 }

@@ -859,11 +859,24 @@ public class TaskServiceImpl implements TaskService {
 		}
 
 		return reviews.stream()
-				.map(review -> TaskReviewResponseDTO.builder().reviewId(review.getReviewId()).taskId(review.getTaskId())
-						.employeeId(review.getEmployeeId()).rating(review.getRating()).comments(review.getComments())
-						.reviewedBy(review.getReviewedBy()).createdAt(review.getCreatedAt())
-						.updatedAt(review.getUpdatedAt()).build())
-				.toList();
+	            .map(review -> {
+
+	                Task task = taskRepository.findById(review.getTaskId()).orElse(null);
+
+	                return TaskReviewResponseDTO.builder()
+	                        .reviewId(review.getReviewId())
+	                        .taskId(review.getTaskId())
+	                        .employeeId(review.getEmployeeId())
+	                        .rating(review.getRating())
+	                        .comments(review.getComments())
+	                        .reviewedBy(review.getReviewedBy())
+	                        .createdAt(review.getCreatedAt())
+	                        .updatedAt(review.getUpdatedAt())
+	                        .title(task != null ? task.getTitle() : null)
+	                        .description(task != null ? task.getDescription() : null)
+	                        .build();
+	            })
+	            .toList();
 	}
 
 	@Override
@@ -875,7 +888,25 @@ public class TaskServiceImpl implements TaskService {
 			return List.of();
 		}
 
-		return reviews.stream().map(this::mapToResponseDTO).toList();
+		return reviews.stream()
+	            .map(review -> {
+
+	                Task task = taskRepository.findById(review.getTaskId()).orElse(null);
+
+	                return TaskReviewResponseDTO.builder()
+	                        .reviewId(review.getReviewId())
+	                        .taskId(review.getTaskId())
+	                        .employeeId(review.getEmployeeId())
+	                        .rating(review.getRating())
+	                        .comments(review.getComments())
+	                        .reviewedBy(review.getReviewedBy())
+	                        .createdAt(review.getCreatedAt())
+	                        .updatedAt(review.getUpdatedAt())
+	                        .title(task != null ? task.getTitle() : null)
+	                        .description(task != null ? task.getDescription() : null)
+	                        .build();
+	            })
+	            .toList();
 	}
 
 	/**
@@ -941,44 +972,52 @@ public class TaskServiceImpl implements TaskService {
 	}
 	
 	
-	@Scheduled(fixedRate = 60000) // runs every 1 minute
+	@Scheduled(fixedRate = 60000)
 	@Transactional
 	public void checkAndMarkBreachedTasks() {
 
-	    OffsetDateTime now = OffsetDateTime.now();
+	    OffsetDateTime now = OffsetDateTime.parse("2026-03-12T15:20:00+05:30");
 
-	    // Fetch tasks whose SLA is crossed but not completed
+	    log.info("Scheduler running at {}", now);
+
 	    List<Task> breachedTasks =
-	            taskRepository.findBySlaDueAtBeforeAndStatusNot(now, TaskStatus.COMPLETED);
+	            taskRepository.findByActiveTrueAndSlaDueAtLessThanEqualAndStatusNot(
+	                    now, TaskStatus.COMPLETED);
+
+	    log.info("Breached tasks found {}", breachedTasks.size());
 
 	    for (Task task : breachedTasks) {
 
 	        if (task.getStatus() != TaskStatus.BREACHED) {
 
+	            // Update task status
 	            task.setStatus(TaskStatus.BREACHED);
 	            taskRepository.save(task);
 
-	            // Fetch assignments
+	            // Fetch assignments of this task
 	            List<TaskAssignment> assignments =
 	                    taskAssignmentRepository.findByTask_TaskId(task.getTaskId());
-
+	            
+	         
+	            
+	            log.info("Assignments found for task {} : {}", task.getTaskId(), assignments.size());
+	            
 	            for (TaskAssignment assignment : assignments) {
 
-	                // Update assignment status
-	                assignment.setStatus(TaskStatus.BREACHED);
-	                taskAssignmentRepository.save(assignment);
+	                // Skip completed assignments
+	                if (assignment.getStatus() == TaskStatus.COMPLETED) {
+	                    continue;
+	                }
 
-	                // Send notification
-	                NotificationDto dto = new NotificationDto();
-	                dto.setCreatedBy(task.getCreatedBy());
-	                dto.setEmployeeId(assignment.getEmployeeId());
-	                dto.setTitle("Task SLA Breached: " + task.getTitle());
-	                dto.setMessage("Task SLA deadline has been breached.");
+	                // Update only non-completed assignments
+	                if (assignment.getStatus() != TaskStatus.BREACHED) {
 
-	                notificationClient.createNotificationForServices(dto);
+	                    assignment.setStatus(TaskStatus.BREACHED);
+	                    taskAssignmentRepository.save(assignment);
+	                }
 	            }
-
-	            log.warn("Task {} marked as BREACHED due to SLA expiry", task.getTaskId());
+	            log.warn("Task {} marked as BREACHED and assignments updated",
+	                    task.getTaskId());
 	        }
 	    }
 	}

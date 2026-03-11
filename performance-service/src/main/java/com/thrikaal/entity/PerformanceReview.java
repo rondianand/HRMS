@@ -57,6 +57,9 @@ public class PerformanceReview {
 
 	@Column(nullable = false)
 	private String employeeId; // employee being reviewed
+	
+	@Column(nullable = false)
+	private String employeeName;
 
 	private LocalDateTime createdAt = LocalDateTime.now();
 }

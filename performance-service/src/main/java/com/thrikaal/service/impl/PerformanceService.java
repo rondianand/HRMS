@@ -292,6 +292,7 @@ public class PerformanceService {
 	public void createReview(String createdBy, PerformanceReviewRequestDTO request) {
 
 		PerformanceReview review = PerformanceReview.builder().feedback(request.getFeedback())
+				.employeeName(request.getEmployeeName())
 				.strengths(request.getStrengths()).areasOfImprovement(request.getAreasOfImprovement())
 				.periodType(request.getPeriodType()).rating(request.getRating()).period(request.getPeriod())
 				.employeeId(request.getEmployeeId()).createdBy(createdBy).createdAt(LocalDateTime.now()).build();
@@ -300,17 +301,18 @@ public class PerformanceService {
 	}
 
 	public List<PerformanceReviewResponseDTO> getAllReviews() {
-		return repository.findAll().stream().map(this::mapToResponse).toList();
+		return repository.findAll().stream().map(this::mapToResponse).toList().reversed();
 	}
 
 	public List<PerformanceReviewResponseDTO> getMyReviews(String employeeId) {
 
-		return repository.findByEmployeeId(employeeId).stream().map(this::mapToResponse).toList();
+		return repository.findByEmployeeId(employeeId).stream().map(this::mapToResponse).toList().reversed();
 	}
 
 	private PerformanceReviewResponseDTO mapToResponse(PerformanceReview review) {
 
 		return PerformanceReviewResponseDTO.builder().id(review.getId()).feedback(review.getFeedback())
+				.employeeName(review.getEmployeeName())
 				.strengths(review.getStrengths()).areasOfImprovement(review.getAreasOfImprovement())
 				.periodType(review.getPeriodType()).rating(review.getRating()).period(review.getPeriod())
 				.createdBy(review.getCreatedBy()).employeeId(review.getEmployeeId()).createdAt(review.getCreatedAt())

@@ -15,7 +15,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
 	List<Task> findByAssigneeType(AssigneeType type);
 
-	List<Task> findBySlaDueAtBeforeAndStatusNot(
+	List<Task> findByActiveTrueAndSlaDueAtLessThanEqualAndStatusNot(
 	        OffsetDateTime time,
 	        TaskStatus status
 	);

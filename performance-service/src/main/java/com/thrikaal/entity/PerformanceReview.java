@@ -47,7 +47,7 @@ public class PerformanceReview {
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
-	private RatingValue rating;
+	private RatingValue rating; 
 
 	@Column(nullable = false)
 	private String period;
@@ -57,6 +57,9 @@ public class PerformanceReview {
 
 	@Column(nullable = false)
 	private String employeeId; // employee being reviewed
+	
+	@Column(nullable = false)
+	private String employeeName;
 
 	private LocalDateTime createdAt = LocalDateTime.now();
 }

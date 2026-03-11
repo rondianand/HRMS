@@ -21,6 +21,7 @@ import com.thrikaal.entity.TaskReview;
 import com.thrikaal.entity.Team;
 import com.thrikaal.enums.AssigneeType;
 import com.thrikaal.enums.RatingValue;
+import com.thrikaal.enums.TaskPriority;
 import com.thrikaal.enums.TaskStatus;
 import com.thrikaal.exception.DepartmentRequiredException;
 import com.thrikaal.exception.EmployeeNotFoundException;
@@ -116,7 +117,7 @@ public class TaskServiceImpl implements TaskService {
 	@Override
 	@Transactional
 	public TaskResponseDTO createTask(CreateTaskRequestDTO request, String createdBy) {
- 
+
 		// SLA Due Date is dynamically calculated based on task priority configuration.
 		// Higher priority → shorter SLA window.
 		OffsetDateTime now = OffsetDateTime.now();
@@ -858,25 +859,16 @@ public class TaskServiceImpl implements TaskService {
 			return List.of();
 		}
 
-		return reviews.stream()
-	            .map(review -> {
+		return reviews.stream().map(review -> {
 
-	                Task task = taskRepository.findById(review.getTaskId()).orElse(null);
+			Task task = taskRepository.findById(review.getTaskId()).orElse(null);
 
-	                return TaskReviewResponseDTO.builder()
-	                        .reviewId(review.getReviewId())
-	                        .taskId(review.getTaskId())
-	                        .employeeId(review.getEmployeeId())
-	                        .rating(review.getRating())
-	                        .comments(review.getComments())
-	                        .reviewedBy(review.getReviewedBy())
-	                        .createdAt(review.getCreatedAt())
-	                        .updatedAt(review.getUpdatedAt())
-	                        .title(task != null ? task.getTitle() : null)
-	                        .description(task != null ? task.getDescription() : null)
-	                        .build();
-	            })
-	            .toList();
+			return TaskReviewResponseDTO.builder().reviewId(review.getReviewId()).taskId(review.getTaskId())
+					.employeeId(review.getEmployeeId()).rating(review.getRating()).comments(review.getComments())
+					.reviewedBy(review.getReviewedBy()).createdAt(review.getCreatedAt())
+					.updatedAt(review.getUpdatedAt()).title(task != null ? task.getTitle() : null)
+					.description(task != null ? task.getDescription() : null).build();
+		}).toList();
 	}
 
 	@Override
@@ -888,25 +880,16 @@ public class TaskServiceImpl implements TaskService {
 			return List.of();
 		}
 
-		return reviews.stream()
-	            .map(review -> {
+		return reviews.stream().map(review -> {
 
-	                Task task = taskRepository.findById(review.getTaskId()).orElse(null);
+			Task task = taskRepository.findById(review.getTaskId()).orElse(null);
 
-	                return TaskReviewResponseDTO.builder()
-	                        .reviewId(review.getReviewId())
-	                        .taskId(review.getTaskId())
-	                        .employeeId(review.getEmployeeId())
-	                        .rating(review.getRating())
-	                        .comments(review.getComments())
-	                        .reviewedBy(review.getReviewedBy())
-	                        .createdAt(review.getCreatedAt())
-	                        .updatedAt(review.getUpdatedAt())
-	                        .title(task != null ? task.getTitle() : null)
-	                        .description(task != null ? task.getDescription() : null)
-	                        .build();
-	            })
-	            .toList();
+			return TaskReviewResponseDTO.builder().reviewId(review.getReviewId()).taskId(review.getTaskId())
+					.employeeId(review.getEmployeeId()).rating(review.getRating()).comments(review.getComments())
+					.reviewedBy(review.getReviewedBy()).createdAt(review.getCreatedAt())
+					.updatedAt(review.getUpdatedAt()).title(task != null ? task.getTitle() : null)
+					.description(task != null ? task.getDescription() : null).build();
+		}).toList();
 	}
 
 	/**
@@ -920,37 +903,59 @@ public class TaskServiceImpl implements TaskService {
 	 */
 	@Override
 	@Transactional
-	public void updateTaskStatus(Long taskId, String employeeId, TaskStatus newStatus) {
+	public void updateTaskStatus(Long taskId, String employeeId, TaskStatus newStatus, TaskPriority taskPriority,
+			AssigneeType assigneeType) {
 
-		// 1️⃣ Fetch the assignment for the employee
-		TaskAssignment assignment = taskAssignmentRepository.findByTask_TaskIdAndEmployeeId(taskId, employeeId)
-				.orElseThrow(() -> new RuntimeException("Task assignment not found"));
+		// 1️⃣ Fetch Task once
+		Task task = taskRepository.findById(taskId)
+				.orElseThrow(() -> new TaskNotFoundException("Task Not Found: " + taskId));
 
-		// 2️⃣ Update Employee's Assignment Status
-		assignment.setStatus(newStatus);
-		taskAssignmentRepository.save(assignment);
+		// 2️⃣ If task started → calculate SLA
+		if (newStatus == TaskStatus.INPROGRESS) {
+			OffsetDateTime now = OffsetDateTime.now();
+			OffsetDateTime slaDueAt = now.plus(taskPriority.getSlaDuration());
+			task.setSlaDueAt(slaDueAt);
+		}
 
-		// 3️⃣ Recalculate Parent Task Status based on all assignments
-		Task task = assignment.getTask();
+		// 3️⃣ Update assignments based on assignee type
+		if (assigneeType == AssigneeType.EMPLOYEE) {
 
+			TaskAssignment assignment = taskAssignmentRepository.findByTask_TaskIdAndEmployeeId(taskId, employeeId)
+					.orElseThrow(() -> new TaskNotFoundException("Task assignment not found"));
+
+			assignment.setStatus(newStatus);
+			taskAssignmentRepository.save(assignment);
+
+		} else if (assigneeType == AssigneeType.TEAM || assigneeType == AssigneeType.DEPARTMENT) {
+
+			List<TaskAssignment> assignments = taskAssignmentRepository.findByTask_TaskId(taskId);
+
+			log.info("Assignments found for task {} : {}", taskId, assignments.size());
+
+			assignments.forEach(a -> a.setStatus(newStatus));
+
+			taskAssignmentRepository.saveAll(assignments);
+		}
+
+		// 4️⃣ Recalculate Task Status
 		List<TaskAssignment> allAssignments = taskAssignmentRepository.findByTask_TaskId(taskId);
 
 		boolean allCompleted = allAssignments.stream().allMatch(a -> a.getStatus() == TaskStatus.COMPLETED);
 
 		boolean anyInProgress = allAssignments.stream().anyMatch(a -> a.getStatus() == TaskStatus.INPROGRESS);
 
-		
-
-		// ---- Update Task Status ----
+		// ---- Cascading Task Status Logic ----
 		if (allCompleted) {
 			task.setStatus(TaskStatus.COMPLETED);
 		} else if (anyInProgress) {
 			task.setStatus(TaskStatus.INPROGRESS);
-		} 
+		} else {
+			task.setStatus(TaskStatus.ASSIGNED);
+		}
 
 		taskRepository.save(task);
 
-		// 4️⃣ Send Notification to Admin
+		// 5️⃣ Send Notification
 		sendStatusUpdateNotification(task, employeeId, newStatus);
 	}
 
@@ -970,56 +975,50 @@ public class TaskServiceImpl implements TaskService {
 				.reviewedBy(taskReview.getReviewedBy()).reviewId(taskReview.getReviewId())
 				.updatedAt(taskReview.getUpdatedAt()).build();
 	}
-	
-	
+
 	@Scheduled(fixedRate = 60000)
 	@Transactional
 	public void checkAndMarkBreachedTasks() {
 
-	    OffsetDateTime now = OffsetDateTime.parse("2026-03-12T15:20:00+05:30");
+		OffsetDateTime now = OffsetDateTime.now(java.time.ZoneOffset.UTC);
 
-	    log.info("Scheduler running at {}", now);
+		log.info("Scheduler running at {}", now);
 
-	    List<Task> breachedTasks =
-	            taskRepository.findByActiveTrueAndSlaDueAtLessThanEqualAndStatusNot(
-	                    now, TaskStatus.COMPLETED);
+		List<Task> breachedTasks = taskRepository.findByActiveTrueAndSlaDueAtLessThanEqualAndStatusNot(now,
+				TaskStatus.COMPLETED);
 
-	    log.info("Breached tasks found {}", breachedTasks.size());
+		log.info("Breached tasks found {}", breachedTasks.size());
 
-	    for (Task task : breachedTasks) {
+		for (Task task : breachedTasks) {
 
-	        if (task.getStatus() != TaskStatus.BREACHED) {
+			if (task.getStatus() != TaskStatus.BREACHED) {
 
-	            // Update task status
-	            task.setStatus(TaskStatus.BREACHED);
-	            taskRepository.save(task);
+				// Update task status
+				task.setStatus(TaskStatus.BREACHED);
+				taskRepository.save(task);
 
-	            // Fetch assignments of this task
-	            List<TaskAssignment> assignments =
-	                    taskAssignmentRepository.findByTask_TaskId(task.getTaskId());
-	            
-	         
-	            
-	            log.info("Assignments found for task {} : {}", task.getTaskId(), assignments.size());
-	            
-	            for (TaskAssignment assignment : assignments) {
+				// Fetch assignments of this task
+				List<TaskAssignment> assignments = taskAssignmentRepository.findByTask_TaskId(task.getTaskId());
 
-	                // Skip completed assignments
-	                if (assignment.getStatus() == TaskStatus.COMPLETED) {
-	                    continue;
-	                }
+				log.info("Assignments found for task {} : {}", task.getTaskId(), assignments.size());
 
-	                // Update only non-completed assignments
-	                if (assignment.getStatus() != TaskStatus.BREACHED) {
+				for (TaskAssignment assignment : assignments) {
 
-	                    assignment.setStatus(TaskStatus.BREACHED);
-	                    taskAssignmentRepository.save(assignment);
-	                }
-	            }
-	            log.warn("Task {} marked as BREACHED and assignments updated",
-	                    task.getTaskId());
-	        }
-	    }
+					// Skip completed assignments
+					if (assignment.getStatus() == TaskStatus.COMPLETED) {
+						continue;
+					}
+
+					// Update only non-completed assignments
+					if (assignment.getStatus() != TaskStatus.BREACHED) {
+
+						assignment.setStatus(TaskStatus.BREACHED);
+						taskAssignmentRepository.save(assignment);
+					}
+				}
+				log.warn("Task {} marked as BREACHED and assignments updated", task.getTaskId());
+			}
+		}
 	}
 
 }

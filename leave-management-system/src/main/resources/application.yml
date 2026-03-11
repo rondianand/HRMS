@@ -5,10 +5,9 @@ spring:
   application:
     name: leave-management-system
   datasource:
-    url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3306/internal
     username: root
     password: buddy
-    driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
     hibernate:

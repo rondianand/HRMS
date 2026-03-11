@@ -1,16 +1,11 @@
 package com.attendance_service.controller;
 
-import com.attendance_service.DTOs.AdminEmployeeAttendanceDTO;
-import com.attendance_service.DTOs.AttendanceCheckInRequestDTO;
-import com.attendance_service.DTOs.AttendanceDTO;
-import com.attendance_service.DTOs.AttendanceResponseDTO;
+import com.attendance_service.DTOs.*;
 import com.attendance_service.SecurityConfig.CurrentUser;
 import com.attendance_service.Service.AttendanceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
@@ -83,7 +78,7 @@ public class AttendanceController {
 			@RequestParam(required = false) LocalDate to, @RequestParam(required = false) String status) {
 		return attendanceService.getAttendanceForAdmin(from, to, status);
 	}
-	
+
 //	@GetMapping("/auto-checkout")
 //	public ResponseEntity<String> testAutoCheckout() {
 //

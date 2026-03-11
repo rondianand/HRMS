@@ -1,23 +1,19 @@
 package com.examployee_hub.service;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
 import com.examployee_hub.DTO.*;
 import com.examployee_hub.entity.TerminationRequest;
-import com.examployee_hub.exception.AccessDeniedException;
-import com.examployee_hub.exception.ConflictException;
-import com.examployee_hub.exception.ResourceNotFoundException;
+import com.examployee_hub.exception.*;
 import com.examployee_hub.feignclients.*;
 import com.examployee_hub.repo.TerminationRequestRepository;
 import com.examployee_hub.securityconfig.CurrentUser;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -257,42 +253,32 @@ public class EmployeeHubService {
 
 		notificationClient.createNotificationForServices(dto2);
 	}
-	
-	
+
 	public List<TerminationRequestResponse> getPendingTerminationRequests() {
 
-	    CurrentUser currentUser = CurrentUser.getCurrentUser();
+		CurrentUser currentUser = CurrentUser.getCurrentUser();
 
-	    if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole())) {
-	    	throw new AccessDeniedException("Only SUPER_ADMIN can view termination requests");
-	    }
+		if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole())) {
+			throw new AccessDeniedException("Only SUPER_ADMIN can view termination requests");
+		}
 
-	    // 1️⃣ Get all users (employees + admins)
-	    List<UserResponse> users = userClient.getAdminEmployeees();
+		// 1️⃣ Get all users (employees + admins)
+		List<UserResponse> users = userClient.getAdminEmployeees();
 
-	    // 2️⃣ Create employeeId -> username map
-	    Map<String, String> nameMap = users.stream()
-	            .collect(Collectors.toMap(
-	                    UserResponse::getEmployeeId,
-	                    UserResponse::getUsername
-	            ));
+		// 2️⃣ Create employeeId -> username map
+		Map<String, String> nameMap = users.stream()
+				.collect(Collectors.toMap(UserResponse::getEmployeeId, UserResponse::getUsername));
 
-	    // 3️⃣ Fetch pending requests
-	    List<TerminationRequest> pendingRequests =
-	            terminationRequestRepository.findByStatus(TerminationRequest.Status.PENDING);
+		// 3️⃣ Fetch pending requests
+		List<TerminationRequest> pendingRequests = terminationRequestRepository
+				.findByStatus(TerminationRequest.Status.PENDING);
 
-	    // 4️⃣ Build response
-	    return pendingRequests.stream()
-	            .map(req -> TerminationRequestResponse.builder()
-	                    .requestId(req.getId())
-	                    .employeeId(req.getEmployeeId())
-	                    .employeeName(nameMap.getOrDefault(req.getEmployeeId(), "Unknown"))
-	                    .reason(req.getReason())
-	                    .createdAt(req.getCreatedAt())
-	                    .status(req.getStatus().name())
-	                    .requestedBy(req.getRequestedBy())
-	                    .requestedByName(nameMap.getOrDefault(req.getRequestedBy(), "Unknown"))
-	                    .build())
-	            .collect(Collectors.toList());
+		// 4️⃣ Build response
+		return pendingRequests.stream()
+				.map(req -> TerminationRequestResponse.builder().requestId(req.getId()).employeeId(req.getEmployeeId())
+						.employeeName(nameMap.getOrDefault(req.getEmployeeId(), "Unknown")).reason(req.getReason())
+						.createdAt(req.getCreatedAt()).status(req.getStatus().name()).requestedBy(req.getRequestedBy())
+						.requestedByName(nameMap.getOrDefault(req.getRequestedBy(), "Unknown")).build())
+				.collect(Collectors.toList());
 	}
 }

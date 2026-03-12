@@ -46,6 +46,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PerformanceService {
 
+	private final AuditFeignClient auditFeignClient;
 	private final EmployeeClient employeeClient;
 	private final TaskClient taskClient;
 	private final AttendanceClient attendanceClient;
@@ -280,17 +281,59 @@ public class PerformanceService {
 		return lowPerformers.stream().filter(t -> allowedIds.contains(t.getEmployeeId())).toList();
 	}
 
+//	public void createReview(String createdBy, PerformanceReviewRequestDTO request) {
+//
+//		PerformanceReview review = PerformanceReview.builder().feedback(request.getFeedback())
+//				.employeeName(request.getEmployeeName())
+//				.strengths(request.getStrengths()).areasOfImprovement(request.getAreasOfImprovement())
+//				.periodType(request.getPeriodType()).rating(request.getRating()).period(request.getPeriod())
+//				.employeeId(request.getEmployeeId()).createdBy(createdBy).createdAt(LocalDateTime.now()).build();
+//
+//		repository.save(review);
+//	}
+
+	
 	public void createReview(String createdBy, PerformanceReviewRequestDTO request) {
 
-		PerformanceReview review = PerformanceReview.builder().feedback(request.getFeedback())
-				.employeeName(request.getEmployeeName())
-				.strengths(request.getStrengths()).areasOfImprovement(request.getAreasOfImprovement())
-				.periodType(request.getPeriodType()).rating(request.getRating()).period(request.getPeriod())
-				.employeeId(request.getEmployeeId()).createdBy(createdBy).createdAt(LocalDateTime.now()).build();
+	    PerformanceReview review = PerformanceReview.builder()
+	            .feedback(request.getFeedback())
+	            .employeeName(request.getEmployeeName())
+	            .strengths(request.getStrengths())
+	            .areasOfImprovement(request.getAreasOfImprovement())
+	            .periodType(request.getPeriodType())
+	            .rating(request.getRating())
+	            .period(request.getPeriod())
+	            .employeeId(request.getEmployeeId())
+	            .createdBy(createdBy)
+	            .createdAt(LocalDateTime.now())
+	            .build();
 
-		repository.save(review);
+	    PerformanceReview saved = repository.save(review);
+
+	    // ✅ Audit Log
+	    try {
+	        CurrentUser user = CurrentUser.getCurrentUser();
+
+	        auditFeignClient.logAudit(
+	                AuditRequest.builder()
+	                        .level("INFO")
+	                        .user(user.getEmployeeId())
+	                        .role(user.getRole())
+	                        .action("CREATE_REVIEW")
+	                        .message("Performance review created for employee " + request.getEmployeeId())
+	                        .module("PERFORMANCE")
+	                        .entity("PerformanceReview")
+	                        .entityId(String.valueOf(saved.getId()))
+	                        .ipAddress("N/A")
+	                        .serviceName("PERFORMANCE_SERVICE")
+	                        .details("Rating: " + request.getRating() + ", Period: " + request.getPeriod())
+	                        .build()
+	        );
+
+	    } catch (Exception e) {
+	        log.warn("Audit logging failed: {}", e.getMessage());
+	    }
 	}
-
 	public List<PerformanceReviewResponseDTO> getAllReviews() {
 		return repository.findAll().stream().map(this::mapToResponse).toList().reversed();
 	}

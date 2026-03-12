@@ -1,8 +1,10 @@
 package com.thrikaal.service;
 
+import com.thrikaal.client.AuditFeignClient;
 import com.thrikaal.client.NotificationClient;
 import com.thrikaal.config.CurrentUser;
 import com.thrikaal.dto.AddReviewDto;
+import com.thrikaal.dto.AuditRequest;
 import com.thrikaal.dto.NotificationDto;
 import com.thrikaal.dto.ReviewResponseDTO;
 import com.thrikaal.entity.Project;
@@ -10,6 +12,8 @@ import com.thrikaal.entity.ProjectReview;
 import com.thrikaal.repo.ProjectRepository;
 import com.thrikaal.repo.ProjectReviewRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -41,11 +45,13 @@ import java.util.List;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ReviewServiceImpl implements ReviewService {
 
 	private final ProjectRepository projectRepository;
 	private final ProjectReviewRepository projectReviewRepository;
 	private final NotificationClient notificationClient;
+	private final AuditFeignClient auditFeignClient;
 
 	/**
 	 * Retrieves currently authenticated user from Spring Security context.
@@ -80,35 +86,59 @@ public class ReviewServiceImpl implements ReviewService {
 	 * @param addReviewDto Review payload
 	 * @return ReviewResponseDTO
 	 */
-	@Override
 	public ReviewResponseDTO createReview(String projectCode, AddReviewDto addReviewDto) {
 
-		String employeeId = currentUser().getEmployeeId();
+	    String employeeId = currentUser().getEmployeeId();
 
-		// Validate project existence before creating review
-		Project project = projectRepository.findByProjectCode(projectCode)
-				.orElseThrow(() -> new RuntimeException("Project Not Found"));
+	    // Validate project existence before creating review
+	    Project project = projectRepository.findByProjectCode(projectCode)
+	            .orElseThrow(() -> new RuntimeException("Project Not Found"));
 
-		ProjectReview review = new ProjectReview();
-		review.setReviewedBy(employeeId);
-		review.setComments(addReviewDto.getComments());
-		review.setEmployeeId(project.getProjectManagerId());
-		review.setProjectCode(projectCode);
-		review.setRating(addReviewDto.getRating());
+	    ProjectReview review = new ProjectReview();
+	    review.setReviewedBy(employeeId);
+	    review.setComments(addReviewDto.getComments());
+	    review.setEmployeeId(project.getProjectManagerId());
+	    review.setProjectCode(projectCode);
+	    review.setRating(addReviewDto.getRating());
 
-		ProjectReview saved = projectReviewRepository.save(review);
+	    ProjectReview saved = projectReviewRepository.save(review);
 
-		String title = " New Review: " + project.getName();
+	    // ✅ AUDIT LOG
+	    try {
+	        CurrentUser user = CurrentUser.getCurrentUser();
 
-		// Trigger cross-service notification to project manager
-		NotificationDto dto = new NotificationDto();
-		dto.setCreatedBy(employeeId);
-		dto.setEmployeeId(saved.getEmployeeId());
-		dto.setMessage(project.getDescription());
-		dto.setTitle(title);
-		notificationClient.createNotificationForServices(dto);
+	        auditFeignClient.logAudit(
+	                AuditRequest.builder()
+	                        .level("INFO")
+	                        .user(user.getEmployeeId())
+	                        .role(user.getRole())
+	                        .action("CREATE_PROJECT_REVIEW")
+	                        .message("Review created for project " + projectCode)
+	                        .module("PROJECT_SERVICE")
+	                        .entity("ProjectReview")
+	                        .entityId(String.valueOf(saved.getReviewId()))
+	                        .ipAddress("N/A")
+	                        .serviceName("PROJECT_SERVICE")
+	                        .details("Rating: " + addReviewDto.getRating())
+	                        .build()
+	        );
 
-		return toDto(saved);
+	    } catch (Exception e) {
+	        log.warn("Audit logging failed: {}", e.getMessage());
+	    }
+
+	    String title = " New Review: " + project.getName();
+
+	    // Trigger cross-service notification to project manager
+	    NotificationDto dto = new NotificationDto();
+	    dto.setCreatedBy(employeeId);
+	    dto.setEmployeeId(saved.getEmployeeId());
+	    dto.setMessage(project.getDescription());
+	    dto.setTitle(title);
+
+	    notificationClient.createNotificationForServices(dto);
+
+	    return toDto(saved);
 	}
 
 	/**

@@ -1267,4 +1267,16 @@ public class UserServiceImpl implements UserService {
 
 		return employeeDTOList;
 	}
+
+	@Override
+	public List<EmployeeDTO> findByActiveTrueAdmins() {
+		// TODO Auto-generated method stub
+		List<User> adminTierUsers = userRepository.findByRole_NameInAndActiveTrue(ADMIN_TIERS);
+
+		return adminTierUsers.stream()
+				.map(user -> new EmployeeDTO(user.getEmployeeId(), user.getDateOfJoining(), user.getDepartment(),
+						user.getFirstName(), user.getLastName(), user.getRole(), user.getProfileImage()))
+				.collect(Collectors.toList());
+	}
+
 }

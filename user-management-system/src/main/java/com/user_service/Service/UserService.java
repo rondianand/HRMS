@@ -107,6 +107,9 @@ public interface UserService {
 
 	List<EmployeeDTO> findAll();
 
+	//Vijay
+	List<EmployeeDTO> findByActiveTrueAdmins();
+
 //	UserResponseDTO approvePendingEmployee(String employeeId, String approverEmployeeId);
 
 //	

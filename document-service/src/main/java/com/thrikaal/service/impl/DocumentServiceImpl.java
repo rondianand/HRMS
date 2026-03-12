@@ -386,7 +386,7 @@ public class DocumentServiceImpl implements DocumentService {
 	 */
 	private DocumentResponseDTO mapToResponse(Document doc) {
 		return new DocumentResponseDTO(doc.getId(), doc.getEmployeeId(), doc.getFileName(), doc.getFileType(),
-				doc.getDocumentType(), doc.getUploadedAt());
+				doc.getDocumentType(), doc.getUploadedAt(),doc.getStatus(), doc.isVerified());
 	}
 
 	/**

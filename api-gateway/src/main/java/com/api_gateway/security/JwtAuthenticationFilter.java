@@ -214,12 +214,12 @@ public class JwtAuthenticationFilter implements WebFilter {
 
 		// DOCUMENTS PATH MATCHING
 		if (path.startsWith("/api/documents/download") || path.startsWith("/api/documents/my")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE")|| r.equalsIgnoreCase("ADMIN"));
 		}
 
 		if (path.startsWith("/api/documents/upload") || path.startsWith("/api/documents/")
 				|| path.startsWith("/api/documents/status/")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("ADMIN")|| r.equalsIgnoreCase("SUPER_ADMIN"));
 		}
 
 		// EVENTS PATH MATCHING

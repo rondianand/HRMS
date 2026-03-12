@@ -550,6 +550,31 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			log.warn("Audit failed for termination");
 		}
+		
+		/** ================= NOTIFICATIONS (NEW) ================= */
+		NotificationDto notification = new NotificationDto();
+		notification.setCreatedBy(actor.getEmployeeId());
+ 
+		/** 1️⃣ Notify TERMINATED USER */
+		notification.setEmployeeId(targetUser.getEmployeeId());
+		notification.setTitle("Employment Terminated");
+		notification.setMessage(
+		        "Your employment has been terminated by Super Admin."
+		        + (reason != null ? " Reason: " + reason : "")
+		);
+		notificationClient.createNotificationForServices(notification);
+ 
+		/** 2️⃣ Notify CREATOR ADMIN (if exists) */
+		User creatorAdmin = targetUser.getCreatedBy();
+		if (creatorAdmin != null && "ADMIN".equalsIgnoreCase(creatorAdmin.getRole().getName())) {
+		    notification.setEmployeeId(creatorAdmin.getEmployeeId());
+		    notification.setTitle("Employee Terminated");
+		    notification.setMessage(
+		            "Employee " + targetUser.getEmployeeId()
+		                    + " has been terminated by Super Admin."
+		    );
+		    notificationClient.createNotificationForServices(notification);
+		}
 	}
 
 	/**
@@ -646,6 +671,17 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			log.warn("Audit failed for profile image update");
 		}
+		
+		/** ================= NOTIFICATIONS (NEW) ================= */
+		NotificationDto notification = new NotificationDto();
+		notification.setCreatedBy(user.getEmployeeId());
+ 
+		/** 1️⃣ Notify USER (SELF) */
+		notification.setEmployeeId(user.getEmployeeId());
+		notification.setTitle("Profile Image Updated");
+		notification.setMessage("Your profile image has been updated successfully.");
+		notificationClient.createNotificationForServices(notification);
+ 
 
 		return userMapper.toResponse(user);
 	}
@@ -699,6 +735,16 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			log.warn("Audit failed for image removal");
 		}
+		
+		/** ================= NOTIFICATIONS (NEW) ================= */
+		NotificationDto notification = new NotificationDto();
+		notification.setCreatedBy(user.getEmployeeId());
+ 
+		/** 1️⃣ Notify ADMIN (SELF) */
+		notification.setEmployeeId(user.getEmployeeId());
+		notification.setTitle("Profile Image Removed");
+		notification.setMessage("Your profile image has been removed successfully.");
+		notificationClient.createNotificationForServices(notification);
 	}
 
 	@Override
@@ -809,6 +855,18 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			log.warn("Audit failed for approval");
 		}
+		
+		/** ================= NOTIFICATIONS (NEW) ================= */
+		NotificationDto notification = new NotificationDto();
+		notification.setCreatedBy(approver.getEmployeeId());
+ 
+		// 1️⃣ Notify ORIGINAL ADMIN
+		notification.setEmployeeId(originalAdmin.getEmployeeId());
+		notification.setTitle("Pending Employee Approved");
+		notification.setMessage(
+		        "Employee " + employeeId + " has been approved by Super Admin."
+		);
+		notificationClient.createNotificationForServices(notification);
 
 		/** ================= CLEANUP ================= */
 		/* Remove record from pending table after successful approval */
@@ -965,6 +1023,30 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			log.warn("Audit failed for promotion");
 		}
+		
+		/** ================= NOTIFICATIONS (NEW) ================= */
+		NotificationDto notification = new NotificationDto();
+		notification.setCreatedBy(actor.getEmployeeId());
+ 
+		/** 1️⃣ Notify PROMOTED USER */
+		notification.setEmployeeId(targetUser.getEmployeeId());
+		notification.setTitle("Role Updated");
+		notification.setMessage(
+		        "You have been promoted to " + newRoleName + " by Super Admin."
+		);
+		notificationClient.createNotificationForServices(notification);
+ 
+		/** 2️⃣ Notify CREATOR ADMIN (if exists) */
+		User creatorAdmin = targetUser.getCreatedBy();
+		if (creatorAdmin != null && "ADMIN".equalsIgnoreCase(creatorAdmin.getRole().getName())) {
+		    notification.setEmployeeId(creatorAdmin.getEmployeeId());
+		    notification.setTitle("Employee Promoted");
+		    notification.setMessage(
+		            "Employee " + targetUser.getEmployeeId()
+		                    + " has been promoted to " + newRoleName + "."
+		    );
+		    notificationClient.createNotificationForServices(notification);
+		}
 	}
 
 	/**
@@ -1056,6 +1138,29 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			/* Audit failure must NOT block main operation */
 		}
+		
+		/** ================= 9️ NOTIFICATIONS (NEW) ================= */
+		NotificationDto notification = new NotificationDto();
+		notification.setCreatedBy(superAdmin.getEmployeeId());
+ 
+		/** 1️⃣ Notify UPDATED USER */
+		notification.setEmployeeId(saved.getEmployeeId());
+		notification.setTitle("Profile Updated");
+		notification.setMessage(
+		        "Your profile has been updated by Super Admin."
+		);
+		notificationClient.createNotificationForServices(notification);
+ 
+		/** 2️⃣ Notify ORIGINAL ADMIN (if exists) */
+		User creatorAdmin = saved.getCreatedBy();
+		if (creatorAdmin != null && "ADMIN".equalsIgnoreCase(creatorAdmin.getRole().getName())) {
+		    notification.setEmployeeId(creatorAdmin.getEmployeeId());
+		    notification.setTitle("User Profile Updated");
+		    notification.setMessage(
+		            "Profile of " + saved.getEmployeeId() + " has been updated by Super Admin."
+		    );
+		    notificationClient.createNotificationForServices(notification);
+		}
 
 		/** ================= 9️ RETURN RESPONSE ================= */
 		return userMapper.toResponse(saved);
@@ -1136,6 +1241,21 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			log.warn("Audit failed for rejection");
 		}
+		
+		/** ================= NOTIFICATIONS (NEW) ================= */
+		NotificationDto notification = new NotificationDto();
+		notification.setCreatedBy(approver.getEmployeeId());
+ 
+		/** 1️⃣ Notify ORIGINAL ADMIN */
+		User originalAdmin = userRepository.findByEmail(pending.getCreatedByEmail())
+		        .orElseThrow(() -> new RuntimeException("Original creator not found"));
+ 
+		notification.setEmployeeId(originalAdmin.getEmployeeId());
+		notification.setTitle("Pending Employee Rejected");
+		notification.setMessage(
+		        "Employee " + employeeId + " has been rejected by Super Admin. Reason: " + reason
+		);
+		notificationClient.createNotificationForServices(notification);
 
 	}
 
@@ -1228,6 +1348,17 @@ public class UserServiceImpl implements UserService {
 		} catch (Exception ex) {
 			log.warn("Audit failed for SUPER_ADMIN profile update");
 		}
+		
+		/** ================= 6️⃣ NOTIFICATIONS (NEW) ================= */
+		NotificationDto notification = new NotificationDto();
+		notification.setCreatedBy(savedUser.getEmployeeId());
+ 
+		/** 1️⃣ Notify SELF */
+		notification.setEmployeeId(savedUser.getEmployeeId());
+		notification.setTitle("Profile Updated");
+		notification.setMessage("Your Super Admin profile has been updated successfully.");
+		notificationClient.createNotificationForServices(notification);
+ 
 
 		return userMapper.toResponse(savedUser);
 	}

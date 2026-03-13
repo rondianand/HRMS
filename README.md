@@ -26,34 +26,34 @@
 
 The platform follows a distributed microservices architecture.
 
-                                                              ┌──────────────┐
-                                                              │    Client    │
-                                                              │ (Web/Mobile) │
-                                                              └──────┬───────┘
-                                                                     │
-                                                                     ▼
-                                                              ┌──────────────┐
-                                                              │  API Gateway │
-                                                              └──────┬───────┘
-                                                                     │
-                                                      ┌──────────────┼──────────────┐
-                                                      ▼              ▼              ▼
-                                               ┌────────────┐ ┌────────────┐ ┌──────────── ┐
-                                               │ User       │ │ Project    │ │ Notification│
-                                               │ Service    │ │ Service    │ │ Service     │
-                                               └────────────┘ └────────────┘ └──────────── ┘
-                                                      │              │              │
-                                                      ▼              ▼              ▼
-                                               ┌────────────┐ ┌────────────┐ ┌────────────┐
-                                               │ Attendance │ │ Task       │ │ Document   │
-                                               │ Service    │ │ Service    │ │ Service    │
-                                               └────────────┘ └────────────┘ └────────────┘
-                                                      │
-                                                      ▼
-                                               ┌────────────┐
-                                               │ Leave      │
-                                               │ Service    │
-                                               └────────────┘
+                                                      ┌──────────────┐
+                                                      │    Client    │
+                                                      │ (Web/Mobile) │
+                                                      └──────┬───────┘
+                                                             │
+                                                             ▼
+                                                      ┌──────────────┐
+                                                      │  API Gateway │
+                                                      └──────┬───────┘
+                                                             │
+                                              ┌──────────────┼──────────────┐
+                                              ▼              ▼              ▼
+                                       ┌────────────┐ ┌────────────┐ ┌──────────── ┐
+                                       │ User       │ │ Project    │ │ Notification│
+                                       │ Service    │ │ Service    │ │ Service     │
+                                       └────────────┘ └────────────┘ └──────────── ┘
+                                              │              │              │
+                                              ▼              ▼              ▼
+                                       ┌────────────┐ ┌────────────┐ ┌────────────┐
+                                       │ Attendance │ │ Task       │ │ Document   │
+                                       │ Service    │ │ Service    │ │ Service    │
+                                       └────────────┘ └────────────┘ └────────────┘
+                                              │
+                                              ▼
+                                       ┌────────────┐
+                                       │ Leave      │
+                                       │ Service    │
+                                       └────────────┘
  
 **🔧 Core Infrastructure Services**
 Service	Purpose

@@ -31,272 +31,254 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ProjectService {
 
-	private final UserFeignClient userFeignClient;
+    private final UserFeignClient userFeignClient;
+    private final ProjectRepository projectRepository;
+    private final ProjectDocumentRepository documentRepository;
+    private final FileStorageService fileStorageService;
+    private final NotificationClient notificationClient;
 
-	private final ProjectRepository projectRepository;
+    /**
+     * Safely retrieves the currently authenticated user's employeeId from SecurityContext.
+     * Handles cases where principal may be a String or CurrentUser object.
+     */
+    private String currentUserId() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) {
+            throw new RuntimeException("Unauthorized");
+        }
 
-	private final ProjectDocumentRepository documentRepository;
+        Object principal = auth.getPrincipal();
 
-	private final FileStorageService fileStorageService;
-	
-	private final NotificationClient notificationClient;
+        if (principal instanceof String) {
+            return (String) principal; // your current setup
+        }
 
-	/**
-	 * Retrieves the currently authenticated user from the security context.
-	 *
-	 * @return authenticated CurrentUser
-	 * @throws RuntimeException if the user is not authenticated
-	 */
-	private CurrentUser currentUser() {
-		var auth = SecurityContextHolder.getContext().getAuthentication();
-		if (auth == null || !auth.isAuthenticated()) {
-			throw new RuntimeException("Unauthorized");
-		}
-		return (CurrentUser) auth.getPrincipal();
-	}
+        if (principal instanceof CurrentUser user) {
+            return user.getEmployeeId(); // if you later store CurrentUser
+        }
 
-	/**
-	 * ************GET ALL PROJECT MANAGERS*************
-	 * 
-	 * @return
-	 */
-	public List<ProjectManagerResponseDTO> fetchProjectManagers() {
+        throw new RuntimeException("Invalid principal type: " + principal.getClass());
+    }
 
-		return userFeignClient.getAllProjectManagers();
-	}
+    /**
+     * ************GET ALL PROJECT MANAGERS*************
+     */
+    public List<ProjectManagerResponseDTO> fetchProjectManagers() {
+        return userFeignClient.getAllProjectManagers();
+    }
 
-	/**
-	 * ************************CREATE A PROJECT************************
-	 * 
-	 * @param projectRequestDTO
-	 * @param files
-	 * @return
-	 * @throws IOException
-	 */
-	@Transactional
-	public ProjectRequestDTO createProject(ProjectRequestDTO projectRequestDTO, List<MultipartFile> files)
-			throws IOException {
+    /**
+     * ************************CREATE A PROJECT************************
+     */
+    @Transactional
+    public ProjectRequestDTO createProject(ProjectRequestDTO projectRequestDTO, List<MultipartFile> files)
+            throws IOException {
 
-		String employeeId = currentUser().getEmployeeId();
+        String employeeId = currentUserId();
 
-		// Build project entity
-		Project project = new Project();
+        Project project = new Project();
+        project.setName(projectRequestDTO.getName());
+        project.setDescription(projectRequestDTO.getDescription());
+        project.setClientId(projectRequestDTO.getClientId());
+        project.setStatus(projectRequestDTO.getStatus());
+        project.setPriority(projectRequestDTO.getPriority());
+        project.setStartDate(projectRequestDTO.getStartDate());
+        project.setEndDate(projectRequestDTO.getEndDate());
+        project.setBudget(projectRequestDTO.getBudget());
+        project.setCurrency(projectRequestDTO.getCurrency());
+        project.setCreatedBy(employeeId);
+        project.setProjectManagerId(projectRequestDTO.getProjectManagerId());
+        project.setCreatedAt(LocalDateTime.now());
+        project.setUpdatedAt(LocalDateTime.now());
+        project.setIsActive(true);
 
-		project.setName(projectRequestDTO.getName());
-		project.setDescription(projectRequestDTO.getDescription());
-		project.setClientId(projectRequestDTO.getClientId());
-		project.setStatus(projectRequestDTO.getStatus());
-		project.setPriority(projectRequestDTO.getPriority());
-		project.setStartDate(projectRequestDTO.getStartDate());
-		project.setEndDate(projectRequestDTO.getEndDate());
-		project.setBudget(projectRequestDTO.getBudget());
-		project.setCurrency(projectRequestDTO.getCurrency());
-		project.setCreatedBy(employeeId);
-		project.setProjectManagerId(projectRequestDTO.getProjectManagerId());
-		project.setCreatedAt(LocalDateTime.now());
-		project.setUpdatedAt(LocalDateTime.now());
-		project.setIsActive(true);
+        Project savedProject = projectRepository.save(project);
 
-		// 1️) Save first → MySQL generates ID
-		Project savedProject = projectRepository.save(project);
+        // Generate project code
+        String number = String.format("PROJ%07d", savedProject.getId());
+        savedProject.setProjectCode(number);
+        projectRepository.save(savedProject);
 
-		// 2️) Generate ServiceNow-style number
-		String number = String.format("PROJ%07d", savedProject.getId());
-		savedProject.setProjectCode(number);
+        // Handle file attachments
+        if (files != null && !files.isEmpty()) {
+            List<ProjectDocument> documents = files.stream().map(file -> {
+                try {
+                    String storedPath = fileStorageService.storeFile(file);
+                    return ProjectDocument.builder()
+                            .project(savedProject)
+                            .fileName(file.getOriginalFilename())
+                            .fileType(file.getContentType())
+                            .filePath(storedPath)
+                            .fileSize(file.getSize())
+                            .uploadedBy(employeeId)
+                            .uploadedAt(LocalDateTime.now())
+                            .isActive(true)
+                            .build();
+                } catch (IOException e) {
+                    e.printStackTrace();
+                    return null;
+                }
+            }).filter(Objects::nonNull).collect(Collectors.toList());
 
-		// 3️) Update ticket number
-		projectRepository.save(savedProject);
+            documentRepository.saveAll(documents);
+        }
 
-		// Handle file attachments if provided
-		if (files != null && !files.isEmpty()) {
+        // Notify project manager
+        NotificationDto notification = new NotificationDto();
+        notification.setCreatedBy(employeeId);
+        notification.setEmployeeId(projectRequestDTO.getProjectManagerId());
+        notification.setMessage(projectRequestDTO.getDescription());
+        notification.setTitle("New Project Assigned: " + projectRequestDTO.getName());
+        notificationClient.createNotificationForServices(notification);
 
-			List<ProjectDocument> documents = files.stream().map(file -> {
-				try {
+        return new ProjectRequestDTO(
+                savedProject.getProjectCode(),
+                savedProject.getName(),
+                savedProject.getDescription(),
+                savedProject.getClientId(),
+                savedProject.getStatus(),
+                savedProject.getPriority(),
+                savedProject.getStartDate(),
+                savedProject.getEndDate(),
+                savedProject.getBudget(),
+                savedProject.getCurrency(),
+                savedProject.getCreatedBy(),
+                savedProject.getProjectManagerId(),
+                null
+        );
+    }
 
-					String storedPath = fileStorageService.storeFile(file);
+    /**
+     * ***********GET ALL ACTIVE PROJECTS***********
+     */
+    public List<ProjectResponseDTO> getAllProjects() {
+        List<Project> projects = projectRepository.findAllActiveWithDocuments();
+        return projects.stream().map(this::mapToDTO).toList();
+    }
 
-					ProjectDocument document = ProjectDocument.builder().project(project)
-							.fileName(file.getOriginalFilename()).fileType(file.getContentType()).filePath(storedPath)
-							.fileSize(file.getSize()).uploadedBy(projectRequestDTO.getCreatedBy())
-							.uploadedAt(LocalDateTime.now()).isActive(true).build();
+    /**
+     * ******************SOFT DELETE PROJECT******************
+     */
+    @Transactional
+    public void softDeleteProject(String projectCode) {
+        String employeeId = currentUserId();
 
-					return document;
+        Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
+                .orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
 
-				} catch (IOException e) {
-					e.printStackTrace();
-					return null;
-				}
-			}).filter(Objects::nonNull).collect(Collectors.toList());
+        project.setIsActive(false);
 
-			documentRepository.saveAll(documents);
-		}
-		
-		String title = " New Project Assigned: " + projectRequestDTO.getName();
+        NotificationDto notification = new NotificationDto();
+        notification.setCreatedBy(employeeId);
+        notification.setEmployeeId(project.getProjectManagerId());
+        notification.setMessage(project.getDescription());
+        notification.setTitle("Project Deleted: " + project.getName());
+        notificationClient.createNotificationForServices(notification);
+    }
 
-		NotificationDto dto = new NotificationDto();
-		dto.setCreatedBy(employeeId);
-		dto.setEmployeeId(projectRequestDTO.getProjectManagerId());
-		dto.setMessage(projectRequestDTO.getDescription());
-		dto.setTitle(title);
-		notificationClient.createNotificationForServices(dto);
+    @Transactional
+    public ProjectResponseDTO updateProject(String projectCode, ProjectRequestDTO dto) {
+        String employeeId = currentUserId();
 
-		return new ProjectRequestDTO(savedProject.getProjectCode(), savedProject.getName(),
-				savedProject.getDescription(), savedProject.getClientId(), savedProject.getStatus(),
-				savedProject.getPriority(), savedProject.getStartDate(), savedProject.getEndDate(),
-				savedProject.getBudget(), savedProject.getCurrency(), savedProject.getCreatedBy(),
-				savedProject.getProjectManagerId(), null);
-	}
+        Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
+                .orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
 
-	/**
-	 * ***********GET ALL THE ACTIVE PROJECTS LIST***********
-	 * 
-	 * @return
-	 */
-	public List<ProjectResponseDTO> getAllProjects() {
+        // Update all fields
+        project.setName(dto.getName());
+        project.setDescription(dto.getDescription());
+        project.setClientId(dto.getClientId());
+        project.setStatus(dto.getStatus());
+        project.setPriority(dto.getPriority());
+        project.setStartDate(dto.getStartDate());
+        project.setEndDate(dto.getEndDate());
+        project.setBudget(dto.getBudget());
+        project.setCurrency(dto.getCurrency());
+        project.setProjectManagerId(dto.getProjectManagerId());
 
-		List<Project> projects = projectRepository.findAllActiveWithDocuments();
+        // Notify
+        NotificationDto notification = new NotificationDto();
+        notification.setCreatedBy(employeeId);
+        notification.setEmployeeId(dto.getProjectManagerId());
+        notification.setMessage(dto.getDescription());
+        notification.setTitle("Project Updated: " + dto.getName());
+        notificationClient.createNotificationForServices(notification);
 
-		return projects.stream().map(this::mapToDTO).toList();
-	}
+        return mapToDTO(project);
+    }
 
-	/**
-	 * ******************DELETE PROJECT BY PROJECT CODE******************
-	 * 
-	 * @param projectCode
-	 */
-	@Transactional
-	public void softDeleteProject(String projectCode) {
-		
-		String employeeId = currentUser().getEmployeeId();
+    @Transactional
+    public ProjectResponseDTO partialUpdateProject(String projectCode, ProjectRequestDTO dto) {
+        String employeeId = currentUserId();
 
-		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
-				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
+        Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
+                .orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
 
-		project.setIsActive(false);
-		
-		String title = " Project Deleted: " + project.getName();
+        updateIfNotNull(project, dto);
 
-		NotificationDto dto = new NotificationDto();
-		dto.setCreatedBy(employeeId);
-		dto.setEmployeeId(project.getProjectManagerId());
-		dto.setMessage(project.getDescription());
-		dto.setTitle(title);
-		notificationClient.createNotificationForServices(dto);
-	}
+        NotificationDto notification = new NotificationDto();
+        notification.setCreatedBy(employeeId);
+        notification.setEmployeeId(dto.getProjectManagerId());
+        notification.setMessage(dto.getDescription());
+        notification.setTitle("Project Partially Updated: " + dto.getName());
+        notificationClient.createNotificationForServices(notification);
 
-	@Transactional
-	public ProjectResponseDTO updateProject(String projectCode, ProjectRequestDTO dto) {
-		
-		String employeeId = currentUser().getEmployeeId();
+        return mapToDTO(project);
+    }
 
-		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
-				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
+    /**
+     * Get projects of currently logged-in project manager
+     */
+    public List<ProjectResponseDTO> getProjectsByManagerId() {
+        String projectManagerId = currentUserId();
+        List<Project> projects = projectRepository.findLatestProjectsByManager(projectManagerId);
+        return projects.stream().map(this::mapToDTO).toList();
+    }
 
-		// Update fields
-		project.setName(dto.getName());
-		project.setDescription(dto.getDescription());
-		project.setClientId(dto.getClientId());
-		project.setStatus(dto.getStatus());
-		project.setPriority(dto.getPriority());
-		project.setStartDate(dto.getStartDate());
-		project.setEndDate(dto.getEndDate());
-		project.setBudget(dto.getBudget());
-		project.setCurrency(dto.getCurrency());
-		project.setProjectManagerId(dto.getProjectManagerId());
+    /**
+     * ****************HELPER METHODS****************
+     */
+    private ProjectResponseDTO mapToDTO(Project project) {
+        List<ProjectDocumentDTO> documentDTOs = project.getDocuments().stream()
+                .map(doc -> ProjectDocumentDTO.builder()
+                        .id(doc.getId())
+                        .fileName(doc.getFileName())
+                        .fileType(doc.getFileType())
+                        .filePath(doc.getFilePath())
+                        .fileSize(doc.getFileSize())
+                        .uploadedBy(doc.getUploadedBy())
+                        .uploadedAt(doc.getUploadedAt())
+                        .isActive(doc.getIsActive())
+                        .build())
+                .toList();
 
-		// No save() required (JPA dirty checking)
-		
-		String title = " Project Updated: " + dto.getName();
+        ProjectResponseDTO dto = new ProjectResponseDTO();
+        dto.setProjectCode(project.getProjectCode());
+        dto.setName(project.getName());
+        dto.setDescription(project.getDescription());
+        dto.setClientId(project.getClientId());
+        dto.setStatus(project.getStatus());
+        dto.setPriority(project.getPriority());
+        dto.setStartDate(project.getStartDate());
+        dto.setEndDate(project.getEndDate());
+        dto.setBudget(project.getBudget());
+        dto.setCurrency(project.getCurrency());
+        dto.setCreatedBy(project.getCreatedBy());
+        dto.setProjectManagerId(project.getProjectManagerId());
+        dto.setDocuments(documentDTOs);
 
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(employeeId);
-		dto2.setEmployeeId(dto.getProjectManagerId());
-		dto2.setMessage(dto.getDescription());
-		dto2.setTitle(title);
-		notificationClient.createNotificationForServices(dto2);
+        return dto;
+    }
 
-		return mapToDTO(project);
-	}
-
-	@Transactional
-	public ProjectResponseDTO partialUpdateProject(String projectCode, ProjectRequestDTO dto) {
-		
-		String employeeId = currentUser().getEmployeeId();
-
-		Project project = projectRepository.findByProjectCodeAndIsActiveTrue(projectCode)
-				.orElseThrow(() -> new RuntimeException("Project not found or already deleted"));
-
-		// Update only non-null fields
-
-		updateIfNotNull(project, dto);
-		
-		String title = " Project Partially Updated: " + dto.getName();
-
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(employeeId);
-		dto2.setEmployeeId(dto.getProjectManagerId());
-		dto2.setMessage(dto.getDescription());
-		dto2.setTitle(title);
-		notificationClient.createNotificationForServices(dto2);
-		
-		return mapToDTO(project);
-	}
-	
-	public List<ProjectResponseDTO> getProjectsByManagerId() {
-		String projectManagerId = currentUser().getEmployeeId();
-		
-	    List<Project> projects = projectRepository
-	            .findLatestProjectsByManager(projectManagerId);
-
-	    return projects.stream()
-	            .map(this::mapToDTO)
-	            .toList();
-	}
-
-	/**
-	 * ****************HELPER METHODS****************
-	 * 
-	 * @param project
-	 * @return
-	 */
-	private ProjectResponseDTO mapToDTO(Project project) {
-
-		List<ProjectDocumentDTO> documentDTOs = project.getDocuments().stream()
-				.map(doc -> ProjectDocumentDTO.builder().id(doc.getId()).fileName(doc.getFileName())
-						.fileType(doc.getFileType()).filePath(doc.getFilePath()).fileSize(doc.getFileSize())
-						.uploadedBy(doc.getUploadedBy()).uploadedAt(doc.getUploadedAt()).isActive(doc.getIsActive())
-						.build())
-				.toList();
-
-		ProjectResponseDTO dto = new ProjectResponseDTO();
-
-		dto.setProjectCode(project.getProjectCode());
-		dto.setName(project.getName());
-		dto.setDescription(project.getDescription());
-		dto.setClientId(project.getClientId());
-		dto.setStatus(project.getStatus());
-		dto.setPriority(project.getPriority());
-		dto.setStartDate(project.getStartDate());
-		dto.setEndDate(project.getEndDate());
-		dto.setBudget(project.getBudget());
-		dto.setCurrency(project.getCurrency());
-		dto.setCreatedBy(project.getCreatedBy());
-		dto.setProjectManagerId(project.getProjectManagerId());
-		dto.setDocuments(documentDTOs);
-
-		return dto;
-	}
-
-	private void updateIfNotNull(Project project, ProjectRequestDTO dto) {
-		Optional.ofNullable(dto.getName()).ifPresent(project::setName);
-		Optional.ofNullable(dto.getDescription()).ifPresent(project::setDescription);
-		Optional.ofNullable(dto.getClientId()).ifPresent(project::setClientId);
-		Optional.ofNullable(dto.getStatus()).ifPresent(project::setStatus);
-		Optional.ofNullable(dto.getPriority()).ifPresent(project::setPriority);
-		Optional.ofNullable(dto.getStartDate()).ifPresent(project::setStartDate);
-		Optional.ofNullable(dto.getEndDate()).ifPresent(project::setEndDate);
-		Optional.ofNullable(dto.getBudget()).ifPresent(project::setBudget);
-		Optional.ofNullable(dto.getCurrency()).ifPresent(project::setCurrency);
-		Optional.ofNullable(dto.getProjectManagerId()).ifPresent(project::setProjectManagerId);
-	}
+    private void updateIfNotNull(Project project, ProjectRequestDTO dto) {
+        Optional.ofNullable(dto.getName()).ifPresent(project::setName);
+        Optional.ofNullable(dto.getDescription()).ifPresent(project::setDescription);
+        Optional.ofNullable(dto.getClientId()).ifPresent(project::setClientId);
+        Optional.ofNullable(dto.getStatus()).ifPresent(project::setStatus);
+        Optional.ofNullable(dto.getPriority()).ifPresent(project::setPriority);
+        Optional.ofNullable(dto.getStartDate()).ifPresent(project::setStartDate);
+        Optional.ofNullable(dto.getEndDate()).ifPresent(project::setEndDate);
+        Optional.ofNullable(dto.getBudget()).ifPresent(project::setBudget);
+        Optional.ofNullable(dto.getCurrency()).ifPresent(project::setCurrency);
+        Optional.ofNullable(dto.getProjectManagerId()).ifPresent(project::setProjectManagerId);
+    }
 }

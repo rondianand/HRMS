@@ -31,6 +31,11 @@ public class PendingEmployee {
 	private String designation;
 	private String username;
 	private String address;
+	
+	@Lob
+	@Column(columnDefinition = "LONGBLOB")
+	private byte[] profileImage;
+	
 	@Column(nullable = false)
 	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
 	private LocalDate dateOfJoining;

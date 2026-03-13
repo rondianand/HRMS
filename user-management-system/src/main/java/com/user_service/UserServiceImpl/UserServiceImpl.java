@@ -21,6 +21,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -131,6 +133,12 @@ public class UserServiceImpl implements UserService {
 			pending.setUserType(request.getUserType());
 			pending.setDesignation(request.getDesignation());
 			pending.setAddress(request.getAddress());
+			try {
+				pending.setProfileImage(image != null ? image.getBytes() : null);
+			} catch (IOException e) {
+				// TODO Auto-generated catch block
+				e.printStackTrace();
+			}
 			pending.setDateOfJoining(request.getDateOfJoining()); // Required field
 			pending.setDateOfBirth(request.getDateOfBirth()); // Optional but safe
 			pending.setCreatedByEmail(creator.getEmail());
@@ -166,7 +174,16 @@ public class UserServiceImpl implements UserService {
 
 		/** ================= SUPER_ADMIN FLOW ================= */
 		/* If creator is SUPER_ADMIN → directly create and save user */
-		return saveUserDirectly(request, creator, image);
+		/** SUPER_ADMIN DIRECT CREATION */
+	    byte[] imageBytes = null;
+
+	    try {
+	        imageBytes = image != null ? image.getBytes() : null;
+	    } catch (IOException e) {
+	        throw new RuntimeException("Image upload failed");
+	    }
+
+	    return saveUserDirectly(request, creator, imageBytes);
 	}
 
 	/** ========================= LOGIN =============POST============ */
@@ -861,10 +878,14 @@ public class UserServiceImpl implements UserService {
 		request.setDesignation(pending.getDesignation());
 		request.setUsername(pending.getUsername());
 		request.setAddress(pending.getAddress());
+		 /** IMAGE COPIED FROM PENDING */
+	    byte[] image = pending.getProfileImage();
+
+	   
 
 		/** ================= CREATE ACTUAL USER ================= */
 		/* Pass original ADMIN as creator */
-		UserResponseDTO savedUser = saveUserDirectly(request, originalAdmin, null);
+	    UserResponseDTO savedUser = saveUserDirectly(request, originalAdmin, image);
 		try {
 			auditFeignClient.logAudit(AuditRequest.builder().level("APPROVE").user(approver.getEmployeeId()) // WHO
 					.role(approver.getRole().getName()).action("APPROVE_PENDING_EMPLOYEE")
@@ -908,7 +929,7 @@ public class UserServiceImpl implements UserService {
 	 * 
 	 * Note: - Includes role auto-creation logic if role is missing in database.
 	 */
-	private UserResponseDTO saveUserDirectly(UserRegisterRequestDTO request, User creator, MultipartFile image) {
+	private UserResponseDTO saveUserDirectly(UserRegisterRequestDTO request, User creator, byte[] image) {
 
 		/** ================= ROLE FETCH / CREATE ================= */
 		/* Try to fetch role from database */
@@ -942,13 +963,11 @@ public class UserServiceImpl implements UserService {
 		user.setUpdatedAt(LocalDateTime.now());
 
 		/** ================= PROFILE IMAGE HANDLING ================= */
-		if (image != null && !image.isEmpty()) {
-			try {
-				user.setProfileImage(image.getBytes());
-			} catch (Exception e) {
-				throw new RuntimeException("Image upload failed");
-			}
-		}
+		 /** IMAGE STORED HERE */
+	    if (image != null) {
+	        user.setProfileImage(image);
+	    }
+
 
 		/* Save user to database */
 		User savedUser = userRepository.save(user);

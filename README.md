@@ -122,6 +122,7 @@ The platform follows a distributed microservices architecture.
       Employee profile data
   
 **2️⃣ Project Service**
+
     Responsible for managing project lifecycle.
     
     Features:
@@ -268,104 +269,163 @@ The platform follows a distributed microservices architecture.
 
     
 **📂 Project Service Flow**
-Create Project
-POST /projects
+
+    Create Project
+    
+    POST /projects
 
 **Workflow:**
-Authenticated user creates project
-Project saved to database
-Unique project code generated
 
-Example:
-  PROJ0000001
-  Documents uploaded and stored
-  Notification sent to project manager
+    Authenticated user creates project
+    
+    Project saved to database
+    
+    Unique project code generated
 
+    Example:
+    
+      PROJ0000001
+      
+      Documents uploaded and stored
+      
+      Notification sent to project manager
+      
 **📄 API Example**
-Get Projects Assigned to Logged-in Project Manager
-GET /projects/manager
 
-Response Example:
+    Get Projects Assigned to Logged-in Project Manager
+    
+    GET /projects/manager
 
-[
-  {
-    "projectCode": "PROJ0000005",
-    "name": "Internal HR Portal",
-    "description": "HR system development",
-    "status": "IN_PROGRESS",
-    "priority": "HIGH",
-    "budget": 25000,
-    "currency": "USD"
-  }
-]
+    Response Example:
+    
+        [
+          {
+            "projectCode": "PROJ0000005",
+            "name": "Internal HR Portal",
+            "description": "HR system development",
+            "status": "IN_PROGRESS",
+            "priority": "HIGH",
+            "budget": 25000,
+            "currency": "USD"
+          }
+        ]
 
-Projects are returned sorted by latest created date.
+    Projects are returned sorted by latest created date.
 
 **📁 Document Upload System**
+
 Each project can contain multiple documents.
+
 Stored metadata includes:
+
   File name
+  
   File type
+  
   File size
+  
   Upload timestamp
+  
   Uploaded user
+  
   File path
+  
   Files are stored using a file storage service.
-
+  
 **🔔 Notification Integration**
-Whenever a project action occurs:
-  Project created
-  Project updated
-  Project deleted
-A notification is generated using:
-  NotificationClient (Feign)
+
+    Whenever a project action occurs:
+    
+      Project created
+      
+      Project updated
+      
+      Project deleted
+  
+    A notification is generated using:
+    
+      NotificationClient (Feign)
+  
 **⚙️ Running the Project**
+
   1️⃣ Clone Repository
+  
       git clone https://github.com/your-username/project-name.git
+      
   2️⃣ Build the Project
+  
       mvn clean install
+      
   3️⃣ Start Services
+  
+    Run services in the following order:
+    
+        1. Config Server
+        
+        2. Eureka Server
+        
+        3. API Gateway
+        
+        4. Microservices
+        
+    4️⃣ Access APIs
 
-Run services in the following order:
-1. Config Server
-2. Eureka Server
-3. API Gateway
-4. Microservices
-  4️⃣ Access APIs
+    Example endpoint:
+    
+    http://localhost:8080/projects/manager
+    
+**📊 Database Example**
 
-Example endpoint:
-http://localhost:8080/projects/manager
-📊 Database Example
-Projects table example:
-id	    project_code	    name	        project_manager_id
-1	      PROJ0000001	      HR System	    EMP001
-2	      PROJ0000002	      Inventory	    EMP002
+    Projects table example:
+    
+    id	      project_code	        name	       project_manager_id
+    1	      PROJ0000001	      HR System	            EMP001
+    2	      PROJ0000002	      Inventory	            EMP002
 
 **📈 Future Enhancements**
-Planned improvements include:
-  Docker containerization
-  Kubernetes deployment
-  CI/CD pipeline
-  Advanced role-based access control
-  Real-time notifications (WebSocket)
-  Analytics dashboards
-  Audit logging
+
+    Planned improvements include:
+    
+      Docker containerization
+      
+      Kubernetes deployment
+      
+      CI/CD pipeline
+      
+      Advanced role-based access control
+      
+      Real-time notifications (WebSocket)
+      
+      Analytics dashboards
+      
+      Audit logging
   
-**🧑‍💻 Developer**
-  Chandrabose Pallikanti
-  Anand Rondi
-  Vijay Kulakarni
-  Sushil Lugade
+**🧑‍💻 Developers**
 
+      Chandrabose Pallikanti
+      
+      Anand Rondi
+      
+      Vijay Kulakarni
+      
+      Sushil Lugade
+  
 **Backend Developers specializing in:**
-  Java
-  Spring Boot
-  Microservices Architecture
-  REST API Development
-  Enterprise Backend Systems
 
+      Java
+      
+      Spring Boot
+      
+      Microservices Architecture
+      
+      REST API Development
+      
+      Enterprise Backend Systems
+  
 **⭐ Contribution**
-Contributions are welcome.
-Please open an issue or submit a pull request.
 
-2026 all rights reserved by thrikaalverse privite limited
+    Contributions are welcome.
+    
+    Please open an issue or submit a pull request.
+
+    2026 all rights reserved by thrikaalverse privite limited

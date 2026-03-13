@@ -70,23 +70,27 @@ The platform follows a distributed microservices architecture.
 
 
 **🧰 Technology Stack**
-  Backend
-  Java 17
-  Spring Boot
-  Spring Security
-  Spring Data JPA
-  Hibernate
-  Microservices
-  Spring Cloud
-  Eureka Service Discovery
-  OpenFeign
-  API Gateway
+  Backend:
+    Java 17
+    Spring Boot
+    Spring Security
+    Spring Data JPA
+    Hibernate
+    Microservices
+    Spring Cloud
+    Eureka Service Discovery
+    OpenFeign
+    API Gateway
+  
   Database
-  MySQL
+    MySQL
+    
   Build Tool
-  Maven
+    Maven
+  
   Documentation
-  Swagger / OpenAPI
+    Swagger / OpenAPI
+    
 **📦 Microservices Modules**
 **1️⃣ User Service**
 

@@ -18,4 +18,5 @@ public class UserResponse {
 	private String createdByRole;
 	private String createdByName;
 	private String userType;
+	private  String role;
 }

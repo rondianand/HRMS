@@ -70,6 +70,7 @@ The platform follows a distributed microservices architecture.
 
 
 **🧰 Technology Stack**
+
   Backend:
     Java 17
     Spring Boot

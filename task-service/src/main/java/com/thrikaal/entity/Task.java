@@ -5,15 +5,12 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 @Entity
 @Table(name = "tasks", indexes = { @Index(name = "idx_task_status", columnList = "status"),
 		@Index(name = "idx_task_priority", columnList = "priority"),
 		@Index(name = "idx_task_assignee_type", columnList = "assignee_type"),
-		@Index(name = "idx_task_employee", columnList = "assignee_employee_id"),
-		@Index(name = "idx_task_team", columnList = "assignee_team_id"),
-		@Index(name = "idx_task_department", columnList = "assignee_department") })
+		@Index(name = "idx_task_team", columnList = "assignee_team_id") })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -24,7 +21,7 @@ public class Task extends AuditableEntity {
 	@Id
 	@GeneratedValue
 	@Column(name = "task_id", nullable = false, updatable = false)
-	private UUID taskId;
+	private Long taskId;
 
 	@Column(name = "title", nullable = false, length = 160)
 	private String title;
@@ -37,18 +34,12 @@ public class Task extends AuditableEntity {
 	@Column(name = "assignee_type", nullable = false, length = 20)
 	private AssigneeType assigneeType;
 
-	// if assigneeType = EMPLOYEE (employeeId is String, from user-service)
-	@Column(name = "assignee_employee_id", length = 60)
-	private String assigneeEmployeeId;
-
 	// if assigneeType = TEAM
 	@Column(name = "assignee_team_id")
-	private UUID assigneeTeamId;
+	private Long assigneeTeamId;
 
-	// if assigneeType = DEPARTMENT
-
-	@Column(name = "assignee_department", length = 20)
-	private String assigneeDepartment;
+	@Column(name = "department")
+	private String department;
 
 	// ----- Priority & SLA -----
 	@Enumerated(EnumType.STRING)
@@ -63,14 +54,14 @@ public class Task extends AuditableEntity {
 	@Column(name = "deadline_at", nullable = false)
 	private OffsetDateTime deadlineAt;
 
-    @Column(name = "active", nullable = false)
-    private boolean active = true;
-    
-    private String createdBy;
-    
-    private int totalTasksCreated;
+	@Column(name = "active", nullable = false)
+	private boolean active = true;
+
+	private String createdBy;
+
+	private int totalTasksCreated;
 	// ----- Status -----
 	@Enumerated(EnumType.STRING)
 	@Column(name = "status", nullable = false, length = 20)
-	private TaskStatus status = TaskStatus.PENDING;
+	private TaskStatus status = TaskStatus.ASSIGNED;
 }

@@ -8,7 +8,6 @@ import com.thrikaal.enums.EventStatus;
 import com.thrikaal.enums.MeetingType;
 import com.thrikaal.exception.*;
 import com.thrikaal.feign.*;
-import com.thrikaal.notify.EmailService;
 import com.thrikaal.notify.EventAsyncService;
 import com.thrikaal.notify.EventEmailTemplate;
 import com.thrikaal.repo.EventRecepientRepository;
@@ -18,24 +17,48 @@ import com.thrikaal.service.EventService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * EventServiceImpl
+ *
+ * Core business service responsible for:
+ * ------------------------------------------------------------ 1. Creating,
+ * updating, and deleting events 2. Resolving event recipients dynamically via
+ * User Service 3. Sending async email notifications 4. Triggering system-wide
+ * notifications via Notification Service 5. Maintaining audit trail via Audit
+ * Service 6. Managing event lifecycle state (UPCOMING / ONGOING / COMPLETED)
+ *
+ * Architecture Overview:
+ * ------------------------------------------------------------ This service
+ * follows an Orchestrator Pattern in a microservices ecosystem and integrates
+ * with:
+ *
+ * - User Service (recipient resolution) - Notification Service (in-app
+ * notifications) - Audit Service (compliance logging)
+ *
+ * Design Characteristics:
+ * ------------------------------------------------------------ - Parent (Event)
+ * + Child (EventRecipient) relational mapping - Async email dispatch using
+ * EventAsyncService - Transactional consistency for event + recipients -
+ * Scheduled lifecycle state recalculation
+ *
+ * All critical operations are audit-aware and failure-tolerant.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class EventServiceImpl implements EventService {
 
-   private final EventRepository eventRepository;
+	private final EventRepository eventRepository;
 	private final UserServiceClient userServiceClient;
 	private final EventRecepientRepository eventRecepientRepository;
 	private final NotificationClient notificationClient;
@@ -51,12 +74,26 @@ public class EventServiceImpl implements EventService {
 				.orElse("UNKNOWN");
 	}
 
+	/**
+	 * Creates a new event and notifies target users.
+	 *
+	 * Workflow: ------------------------------------------------------------ 1.
+	 * Validate event configuration 2. Persist Event entity 3. Resolve target users
+	 * (ALL / SELECTED / DEPARTMENT) 4. Trigger async email notifications 5. Send
+	 * system notification via Notification Service 6. Log audit entry
+	 *
+	 * Default status is calculated dynamically based on date/time.
+	 *
+	 * @param request   Event creation request payload
+	 * @param createdBy Employee ID of creator
+	 */
 	@Transactional
 	@Override
 	public void createEvent(AdminEventRequestDTO request, String createdBy) {
 
 		log.info("Creating event by [{}]", createdBy);
 
+		// Validate date/time consistency and meeting configuration
 		validateEvent(request);
 
 		Event event = Event.builder().title(request.getTitle()).description(request.getDescription())
@@ -74,30 +111,27 @@ public class EventServiceImpl implements EventService {
 		log.info("Event [{}] created with id [{}]", event.getTitle(), event.getId());
 
 		List<UserDTO> users = resolveTargetUsers(request);
+		// Asynchronous email notification dispatch (non-blocking)
 		eventAsyncService.notifyUsers(event, users, "New Event Created", createdBy);
 
-		String subject =  "Event Created " + event.getTitle();
-        String content = EventEmailTemplate.buildEventMail(event);
-		 // send notification-service call once
-		
-		 try {
-	            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
+		String subject = "Event Created " + event.getTitle();
+		String content = EventEmailTemplate.buildEventMail(event);
+		// send notification-service call once
+		// Create in-app notification via notification-service
+		try {
+			Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-	            NotificationTeamDto dto = NotificationTeamDto.builder()
-	                    .employeeIds(employeeIds)
-	                    .createdBy(createdBy)
-	                    .title(subject)
-	                    .message(content)
-	                    .build();
+			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(employeeIds).createdBy(createdBy)
+					.title(subject).message(content).build();
 
-	            notificationClient.createNotificationForTeamServices(dto);
+			notificationClient.createNotificationForTeamServices(dto);
 
-	        } catch (Exception ex) {
-	            log.error("notification-service call failed", ex);
-	        }
-
+		} catch (Exception ex) {
+			log.error("notification-service call failed", ex);
+		}
 
 		// ================= AUDIT =================
+		// Compliance logging via audit-service (non-critical failure tolerant)
 		try {
 
 			auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(getCurrentEmployeeId())
@@ -110,6 +144,16 @@ public class EventServiceImpl implements EventService {
 		}
 	}
 
+	/**
+	 * Updates existing event details and reassigns recipients.
+	 *
+	 * Strategy: ------------------------------------------------------------ -
+	 * Validate request - Update event metadata - Recalculate lifecycle status -
+	 * Remove old recipients - Resolve new recipients - Notify users asynchronously
+	 * - Log audit entry
+	 *
+	 * Uses flush() to guarantee delete executes before re-insert.
+	 */
 	@Transactional
 	@Override
 	public void updateEvent(Long eventId, AdminEventRequestDTO request, String createdBy) {
@@ -134,30 +178,27 @@ public class EventServiceImpl implements EventService {
 		event.setStatus(calculateStatus(event));
 
 		eventRepository.save(event);
+		// Remove stale recipient mappings before reassignment
 		eventRecepientRepository.deleteByEventId(eventId);
 		eventRecepientRepository.flush(); // IMPORTANT: ensures delete executes before insert
 		List<UserDTO> users = resolveTargetUsers(request);
-		//saveRecipients(event, users);
+		// saveRecipients(event, users);
 		eventAsyncService.notifyUsers(event, users, " Event Updated", createdBy);
-		
-		String subject =  "Event Updated " + event.getTitle();
-        String content = EventEmailTemplate.buildEventMail(event);
-		 // send notification-service call once
-        try {
-            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-            NotificationTeamDto dto = NotificationTeamDto.builder()
-                    .employeeIds(employeeIds)
-                    .createdBy(createdBy)
-                    .title(subject)
-                    .message(content)
-                    .build();
+		String subject = "Event Updated " + event.getTitle();
+		String content = EventEmailTemplate.buildEventMail(event);
+		// send notification-service call once
+		try {
+			Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-            notificationClient.createNotificationForTeamServices(dto);
+			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(employeeIds).createdBy(createdBy)
+					.title(subject).message(content).build();
 
-        } catch (Exception ex) {
-            log.error("notification-service call failed", ex);
-        }
+			notificationClient.createNotificationForTeamServices(dto);
+
+		} catch (Exception ex) {
+			log.error("notification-service call failed", ex);
+		}
 
 		// ================= AUDIT =================
 		try {
@@ -171,21 +212,24 @@ public class EventServiceImpl implements EventService {
 			log.warn("Audit logging failed (UPDATE_EVENT): {}", ex.getMessage());
 		}
 	}
-	
-	private void saveRecipients(Event event, List<UserDTO> users) {
-	    List<EventRecipient> recipients = users.stream()
-	            .map(u -> EventRecipient.builder()
-	                    .event(event)
-	                    .employeeId(u.getEmployeeId())
-	                    .assignedAt(LocalDateTime.now())
-	                    .viewed(false)
-	                    .build())
-	            .toList();
 
-	    eventRecepientRepository.saveAll(recipients);
+	@SuppressWarnings("unused")
+	private void saveRecipients(Event event, List<UserDTO> users) {
+		List<EventRecipient> recipients = users.stream().map(u -> EventRecipient.builder().event(event)
+				.employeeId(u.getEmployeeId()).assignedAt(LocalDateTime.now()).viewed(false).build()).toList();
+
+		eventRecepientRepository.saveAll(recipients);
 	}
 
-
+	/**
+	 * Deletes an event and notifies affected users.
+	 *
+	 * Workflow: ------------------------------------------------------------ 1.
+	 * Fetch event and recipients 2. Notify users about deletion 3. Delete recipient
+	 * records 4. Delete event entity 5. Send system notification 6. Log audit entry
+	 *
+	 * Ensures referential integrity and proper communication before data removal.
+	 */
 	@Transactional
 	@Override
 	public void deleteEvent(Long eventId, String createdBy) {
@@ -194,43 +238,38 @@ public class EventServiceImpl implements EventService {
 
 		Event event = eventRepository.findById(eventId).orElseThrow(() -> new EventNotFoundException(eventId));
 
-	    // 🔹 Extract required data BEFORE delete
-	    List<String> employeeIds2 = eventRecepientRepository.findByEventId(eventId)
-	            .stream()
-	            .map(EventRecipient::getEmployeeId)
-	            .toList();
+		// Extract recipient data before deletion to enable notifications
+		List<String> employeeIds2 = eventRecepientRepository.findByEventId(eventId).stream()
+				.map(EventRecipient::getEmployeeId).toList();
 
-	    List<UserDTO> users = fetchUsersFromUserService(employeeIds2);
-	    eventAsyncService.notifyUsersOnDelete(event, users, employeeIds2, createdBy);
-
+		List<UserDTO> users = fetchUsersFromUserService(employeeIds2);
+		eventAsyncService.notifyUsersOnDelete(event, users, employeeIds2, createdBy);
 
 		eventRecepientRepository.deleteAllByEvent(event);
 		eventRepository.delete(event);
 
 		log.info("Event [{}] deleted successfully", eventId);
 
-	    log.info("Event [{}] deleted successfully", eventId);
-	    
-	    String subject =  "Event Updated " + event.getTitle();
-        String content = EventEmailTemplate.buildEventMail(event);
-		 // send notification-service call once
-		
-		 try {
-	            Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
+		log.info("Event [{}] deleted successfully", eventId);
 
-	            NotificationTeamDto dto = NotificationTeamDto.builder()
-	                    .employeeIds(employeeIds)
-	                    .createdBy(createdBy)
-	                    .title(subject)
-	                    .message(content)
-	                    .build();
+		String subject = "Event Deleted " + event.getTitle();
+		String content = EventEmailTemplate.buildEventMail(event);
+		// send notification-service call once
 
-	            notificationClient.createNotificationForTeamServices(dto);
+		try {
+			Set<String> employeeIds = users.stream().map(UserDTO::getEmployeeId).collect(Collectors.toSet());
 
-	        } catch (Exception ex) {
-	            log.error("notification-service call failed", ex);
-	        }
+			NotificationTeamDto dto = NotificationTeamDto.builder().employeeIds(employeeIds).createdBy(createdBy)
+					.title(subject).message(content).build();
 
+			notificationClient.createNotificationForTeamServices(dto);
+
+		} catch (Exception ex) {
+			log.error("notification-service call failed", ex);
+		}
+
+		// ================= AUDIT =================
+		try {
 			auditFeignClient.logAudit(AuditRequest.builder().level("DELETE").user(getCurrentEmployeeId())
 					.role(getCurrentUserRole()).action("DELETE_EVENT").message("Event deleted successfully")
 					.module("EVENT").entity("Event").entityId(String.valueOf(eventId)).serviceName("event-service")
@@ -240,20 +279,42 @@ public class EventServiceImpl implements EventService {
 			log.warn("Audit logging failed (DELETE_EVENT): {}", ex.getMessage());
 		}
 	}
-	
-	
+
+	/**
+	 * Retrieves single event details by ID.
+	 *
+	 * @param eventId Unique event identifier
+	 * @return EventResponseDTO
+	 */
 	@Override
 	public ResponseEntity<EventResponseDTO> getEventById(Long eventId) {
-		Event event = eventRepository.findById(eventId).orElseThrow(() -> new RuntimeException("Event not found"));
+		Event event = eventRepository.findById(eventId).orElseThrow(() -> new EventNotFoundException(eventId));
 		return ResponseEntity.ok(mapToResponseDTO(event));
 	}
 
+	/**
+	 * Retrieves all events ordered by creation date (descending).
+	 *
+	 * Used for admin dashboard or global event listing.
+	 */
 	@Override
 	public List<EventResponseDTO> getEvents() {
 		List<Event> events = eventRepository.findAllByOrderByCreatedAtDesc();
 		return events.stream().map(this::mapToResponseDTO).collect(Collectors.toList());
 	}
 
+	/**
+	 * Retrieves event-based notifications for a specific employee.
+	 *
+	 * Joins EventRecipient and Event entities to construct employee-facing
+	 * notification DTO.
+	 *
+	 * Includes: - Title - Description - Event date - Read status - Assigned
+	 * timestamp
+	 *
+	 * @param employeeId Employee identifier
+	 * @return List of EmployeeNotificationResponseDTO
+	 */
 	@Override
 	public List<EmployeeNotificationResponseDTO> getNotificationsByEmployeeId(String employeeId) {
 
@@ -279,6 +340,14 @@ public class EventServiceImpl implements EventService {
 		return responseList.reversed();
 	}
 
+	/**
+	 * Retrieves events assigned to a specific employee.
+	 *
+	 * Uses EventRecipient mapping table to fetch only relevant events.
+	 *
+	 * @param employeeId Employee identifier
+	 * @return List of assigned events
+	 */
 	@Override
 	public List<EventResponseDTO> getMyEvents(String employeeId) {
 		List<EventRecipient> assigned = eventRecepientRepository.findByEmployeeId(employeeId);
@@ -295,6 +364,12 @@ public class EventServiceImpl implements EventService {
 		return responseList.reversed();
 	}
 
+	/**
+	 * Fetches user details from User Service.
+	 *
+	 * Provides fault isolation by converting external service failures into domain
+	 * exception.
+	 */
 	private List<UserDTO> fetchUsersFromUserService(List<String> employeeIds) {
 
 		try {
@@ -305,12 +380,21 @@ public class EventServiceImpl implements EventService {
 		}
 	}
 
+	/**
+	 * Maps Event entity to EventResponseDTO.
+	 *
+	 * Safely extracts recipient employee IDs. Throws InvalidEventStateException if
+	 * event is null.
+	 */
 	private EventResponseDTO mapToResponseDTO(Event event) {
 
 		if (event == null) {
 			log.error("Attempted to map null event");
 			throw new InvalidEventStateException("Event data is corrupted");
 		}
+
+		List<String> employeeIds = event.getRecipients() == null ? List.of()
+				: event.getRecipients().stream().map(EventRecipient::getEmployeeId).toList();
 
 		EventResponseDTO dto = new EventResponseDTO();
 		dto.setId(event.getId());
@@ -322,10 +406,21 @@ public class EventServiceImpl implements EventService {
 		dto.setEndTime(event.getEndTime());
 		dto.setPriority(event.getPriority());
 		dto.setCategory(event.getCategory());
+		dto.setMeetingLink(event.getMeetingLink());
+		dto.setEmployeeIds(employeeIds);
 
 		return dto;
 	}
 
+	/**
+	 * Resolves target users based on event target type.
+	 *
+	 * Target Types: ------------------------------------------------------------
+	 * ALL → All employees SELECTED → Specific employee IDs DEPARTMENT → Employees
+	 * from selected departments
+	 *
+	 * Delegates resolution to User Service.
+	 */
 	private List<UserDTO> resolveTargetUsers(AdminEventRequestDTO request) {
 
 		return switch (request.getTargetType()) {
@@ -336,6 +431,16 @@ public class EventServiceImpl implements EventService {
 		};
 	}
 
+	/**
+	 * Validates event configuration.
+	 *
+	 * Business Rules: ------------------------------------------------------------
+	 * - Start date must be before end date - Start time must be before end time
+	 * (same day) - Meeting type is mandatory - Virtual meeting requires link -
+	 * Physical meeting requires location
+	 *
+	 * Throws InvalidEventException for invalid configurations.
+	 */
 	private void validateEvent(AdminEventRequestDTO request) {
 
 		if (request.getStartDate().isAfter(request.getEndDate())) {
@@ -362,6 +467,15 @@ public class EventServiceImpl implements EventService {
 		}
 	}
 
+	/**
+	 * Calculates event lifecycle status.
+	 *
+	 * Status Logic: ------------------------------------------------------------
+	 * UPCOMING → Current time is before start ONGOING → Current time between start
+	 * and end COMPLETED → Current time after end
+	 *
+	 * Ensures event state remains time-accurate.
+	 */
 	private EventStatus calculateStatus(Event event) {
 
 		if (event.getStartDate() == null || event.getEndDate() == null || event.getStartTime() == null
@@ -383,8 +497,15 @@ public class EventServiceImpl implements EventService {
 			return EventStatus.COMPLETED;
 	}
 
-	
-
+	/**
+	 * Scheduled job to automatically update event lifecycle status.
+	 *
+	 * Runs every 60 seconds.
+	 *
+	 * Ensures: - UPCOMING → ONGOING transition - ONGOING → COMPLETED transition
+	 *
+	 * Maintains temporal accuracy without manual intervention.
+	 */
 	@Scheduled(fixedRate = 60000) // every 1 min
 	@Transactional
 	public void updateEventStatus() {

@@ -13,97 +13,137 @@ import com.thrikaal.dto.EmployeeDTO;
 import com.thrikaal.dto.EmployeeLeaveDTO;
 import com.thrikaal.entity.LeaveRequest;
 import com.thrikaal.repo.LeaveRequestRepository;
+import com.thrikaal.SecurityConfig.CurrentUser;
 
 @Service
 @RequiredArgsConstructor
 public class LeaveAdminService {
 
-	private final UserServiceClient userServiceClient;
-	private final LeaveRequestRepository leaveRequestRepository;
+    private final UserServiceClient userServiceClient;
+    private final LeaveRequestRepository leaveRequestRepository;
 
-	/**
-	 * Fetches all pending leave requests and merges them with employee details. The
-	 * result is sorted by the latest leave requests first.
-	 * 
-	 * @return List of EmployeeLeaveDTO with employee and leave details.
-	 */
-	public List<EmployeeLeaveDTO> getPendingEmployeeLeaveDetails() {
+    /**
+     * Fetches all pending leave requests and merges them with employee details.
+     * Role Rules:
+     * SUPER_ADMIN → see admin + employee leaves
+     * ADMIN → see only employee leaves
+     */
+    public List<EmployeeLeaveDTO> getPendingEmployeeLeaveDetails(CurrentUser currentUser) {
 
-		/** 1) Fetch employees safely (ensure not null) */
-		List<EmployeeDTO> employees = Optional.ofNullable(userServiceClient.getMyEmployees())
-				.orElse(Collections.emptyList());
+        /** 1) Fetch employees safely */
+        List<EmployeeDTO> employees = Optional.ofNullable(userServiceClient.getMyEmployees())
+                .orElse(Collections.emptyList());
 
-		/** 2) Map employees by employeeId (duplicate-safe) */
-		Map<String, EmployeeDTO> employeeMap = employees.stream()
-				.collect(Collectors.toMap(EmployeeDTO::getEmployeeId, Function.identity(), (a, b) -> a));
+        /** 2) Map employees by employeeId */
+        Map<String, EmployeeDTO> employeeMap = employees.stream()
+                .collect(Collectors.toMap(EmployeeDTO::getEmployeeId, Function.identity(), (a, b) -> a));
 
-		/** 3) Fetch ONLY pending leave requests */
-		List<LeaveRequest> pendingLeaves = leaveRequestRepository.findByStatusPendingSorted();
+        /** 3) Fetch pending leaves */
+        List<LeaveRequest> pendingLeaves = leaveRequestRepository.findByStatusPendingSorted();
 
-		/** 4) Combine leave data and employee data into DTO, sort by latest first */
-		return pendingLeaves.stream().map(leave -> mapToEmployeeLeaveDTO(leave, employeeMap)).sorted(Comparator
-				.comparing(EmployeeLeaveDTO::getStartDate, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
-				.collect(Collectors.toList());
-	}
+        /** 4) Role based filtering */
+        if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole())) {
 
-	/**
-	 * Fetches leave requests that are NOT in "Pending" status. This method fetches
-	 * leave requests that are approved, rejected, etc.
-	 * 
-	 * @return List of EmployeeLeaveDTO with employee and leave details.
-	 */
-	public List<EmployeeLeaveDTO> getNonPendingEmployeeLeaveDetails() {
+            pendingLeaves = pendingLeaves.stream()
+                    .filter(leave -> {
+                        EmployeeDTO emp = employeeMap.get(leave.getEmployeeId());
 
-		/** 1) Fetch employees safely (ensure not null) */
-		List<EmployeeDTO> employees = Optional.ofNullable(userServiceClient.getMyEmployees())
-				.orElse(Collections.emptyList());
+                        if (emp == null) {
+                            return false;
+                        }
 
-		/** 2) Map employees by employeeId (duplicate-safe) */
-		Map<String, EmployeeDTO> employeeMap = employees.stream()
-				.collect(Collectors.toMap(EmployeeDTO::getEmployeeId, Function.identity(), (a, b) -> a));
+                        return !"ADMIN".equalsIgnoreCase(emp.getRole().getName());
+                    })
+                    .collect(Collectors.toList());
+        }
 
-		/**
-		 * 3) Fetch leave requests that are not pending (using not equal to "PENDING")
-		 */
-		List<LeaveRequest> nonPendingLeaves = leaveRequestRepository.findByStatusNotPendingSorted();
+        /** 5) Convert to DTO and sort */
+        return pendingLeaves.stream()
+                .map(leave -> mapToEmployeeLeaveDTO(leave, employeeMap))
+                .sorted(Comparator
+                        .comparing(EmployeeLeaveDTO::getStartDate,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .reversed())
+                .collect(Collectors.toList());
+    }
 
-		/** 4) Combine leave data and employee data into DTO, sort by latest first */
-		return nonPendingLeaves.stream().map(leave -> mapToEmployeeLeaveDTO(leave, employeeMap)).sorted(Comparator
-				.comparing(EmployeeLeaveDTO::getStartDate, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
-				.collect(Collectors.toList());
-	}
+    /**
+     * Fetch leave requests that are NOT pending
+     * (Approved / Rejected etc)
+     * 
+     * Role Rules:
+     * SUPER_ADMIN → see admin + employee leaves
+     * ADMIN → see only employee leaves
+     */
+    public List<EmployeeLeaveDTO> getNonPendingEmployeeLeaveDetails(CurrentUser currentUser) {
 
-	/**
-	 * Maps the LeaveRequest and Employee data to an EmployeeLeaveDTO.
-	 * 
-	 * @param leave       LeaveRequest entity.
-	 * @param employeeMap A map of employeeId to EmployeeDTO.
-	 * @return Mapped EmployeeLeaveDTO.
-	 */
-	private EmployeeLeaveDTO mapToEmployeeLeaveDTO(LeaveRequest leave, Map<String, EmployeeDTO> employeeMap) {
+        /** 1) Fetch employees safely */
+        List<EmployeeDTO> employees = Optional.ofNullable(userServiceClient.getMyEmployees())
+                .orElse(Collections.emptyList());
 
-		EmployeeLeaveDTO dto = new EmployeeLeaveDTO();
+        /** 2) Map employees */
+        Map<String, EmployeeDTO> employeeMap = employees.stream()
+                .collect(Collectors.toMap(EmployeeDTO::getEmployeeId, Function.identity(), (a, b) -> a));
 
-		/** Map leave data */
-		dto.setEmployeeId(leave.getEmployeeId());
-		dto.setLeaveId(leave.getLeaveId());
-		dto.setCategory(leave.getCategory());
-		dto.setStartDate(leave.getStartDate());
-		dto.setEndDate(leave.getEndDate());
-		dto.setStatus(leave.getStatus());
-		dto.setDuration(leave.getDuration());
-		dto.setReason(leave.getReason());
-		dto.setAppliedDate(leave.getAppliedDate());
+        /** 3) Fetch non pending leaves */
+        List<LeaveRequest> nonPendingLeaves = leaveRequestRepository.findByStatusNotPendingSorted();
 
-		/** Map employee data from the map (based on employeeId) */
-		EmployeeDTO employee = employeeMap.get(leave.getEmployeeId());
+        /** 4) Role based filtering */
+        if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole())) {
 
-		if (employee != null) {
-			dto.setFirstName(employee.getFirstName());
-			dto.setLastName(employee.getLastName());
-			dto.setDepartment(employee.getDepartment());
-			dto.setProfileImage(employee.getProfileImage());
-		}
-		return dto;
-	}
+            nonPendingLeaves = nonPendingLeaves.stream()
+                    .filter(leave -> {
+                        EmployeeDTO emp = employeeMap.get(leave.getEmployeeId());
+
+                        if (emp == null) {
+                            return false;
+                        }
+
+                        return !"ADMIN".equalsIgnoreCase(emp.getRole().getName());
+                    })
+                    .collect(Collectors.toList());
+        }
+
+        /** 5) Convert to DTO and sort */
+        return nonPendingLeaves.stream()
+                .map(leave -> mapToEmployeeLeaveDTO(leave, employeeMap))
+                .sorted(Comparator
+                        .comparing(EmployeeLeaveDTO::getStartDate,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
+                        .reversed())
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Maps LeaveRequest + Employee data into EmployeeLeaveDTO
+     */
+    private EmployeeLeaveDTO mapToEmployeeLeaveDTO(
+            LeaveRequest leave,
+            Map<String, EmployeeDTO> employeeMap) {
+
+        EmployeeLeaveDTO dto = new EmployeeLeaveDTO();
+
+        /** Leave data */
+        dto.setEmployeeId(leave.getEmployeeId());
+        dto.setLeaveId(leave.getLeaveId());
+        dto.setCategory(leave.getCategory());
+        dto.setStartDate(leave.getStartDate());
+        dto.setEndDate(leave.getEndDate());
+        dto.setStatus(leave.getStatus());
+        dto.setDuration(leave.getDuration());
+        dto.setReason(leave.getReason());
+        dto.setAppliedDate(leave.getAppliedDate());
+
+        /** Employee data */
+        EmployeeDTO employee = employeeMap.get(leave.getEmployeeId());
+
+        if (employee != null) {
+            dto.setFirstName(employee.getFirstName());
+            dto.setLastName(employee.getLastName());
+            dto.setDepartment(employee.getDepartment());
+            dto.setProfileImage(employee.getProfileImage());
+        }
+
+        return dto;
+    }
 }

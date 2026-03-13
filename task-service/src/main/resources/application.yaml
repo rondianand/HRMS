@@ -1,4 +1,3 @@
-
 server:
   port: 8090
 
@@ -10,7 +9,6 @@ spring:
     url: jdbc:mysql://localhost:3306/internal
     username: root
     password: buddy
-    driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
     hibernate:

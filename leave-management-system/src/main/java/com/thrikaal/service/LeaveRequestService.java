@@ -1,6 +1,7 @@
 package com.thrikaal.service;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -78,6 +79,11 @@ public class LeaveRequestService {
 
 		if (leaveRequestDTO.getStartDate() == null || leaveRequestDTO.getEndDate() == null) {
 			throw new LeaveDatesNotFoundException("Start date and end date are required");
+		}
+
+		LocalDate today = LocalDate.now();
+		if (leaveRequestDTO.getStartDate().isBefore(today) || leaveRequestDTO.getEndDate().isBefore(today)) {
+			throw new LeaveDatesInPastException("Leave start date and end date cannot be before today: " + today);
 		}
 
 		/** Calculate leave duration (inclusive of start and end date) */

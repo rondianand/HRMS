@@ -5,7 +5,6 @@ import lombok.*;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 
 @Entity
 @Table(name = "teams", uniqueConstraints = { @UniqueConstraint(name = "uk_team_name", columnNames = "name") })
@@ -18,8 +17,8 @@ public class Team extends AuditableEntity {
 
 	@Id
 	@GeneratedValue
-	@Column(name = "team_id", columnDefinition = "BINARY(16)", nullable = false, updatable = false)
-	private UUID teamId;
+	@Column(name = "team_id", nullable = false, updatable = false)
+	private Long teamId;
 
 	@Column(name = "name", nullable = false, length = 120)
 	private String name;

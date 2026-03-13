@@ -7,6 +7,7 @@ import lombok.*;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -24,4 +25,8 @@ public class EventResponseDTO {
 
 	private EventPriority priority;
 	private EventCategory category;
+	
+	private String meetingLink;
+	
+	private List<String> employeeIds;
 }

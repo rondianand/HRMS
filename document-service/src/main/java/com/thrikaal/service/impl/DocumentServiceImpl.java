@@ -20,6 +20,30 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/**
+ * DocumentServiceImpl
+ *
+ * Core service responsible for managing employee documents.
+ *
+ * Responsibilities:
+ * ------------------------------------------------------------ 1. Uploading
+ * employee documents 2. Viewing and downloading documents securely 3. Deleting
+ * documents 4. Verifying documents (admin workflow) 5. Tracking document status
+ * per employee 6. Sending notifications for document lifecycle events 7.
+ * Logging audit records for compliance
+ *
+ * Architecture Characteristics:
+ * ------------------------------------------------------------ - Secure file
+ * handling with ownership validation - Audit-aware operations (CREATE / READ /
+ * DELETE) - Notification-driven communication - Document status tracking
+ * (UPLOADED / PENDING / VERIFIED)
+ *
+ * Security: ------------------------------------------------------------ -
+ * Employee-level access validation - Prevents unauthorized document access
+ *
+ * This service acts as a document lifecycle manager in a distributed
+ * microservices environment.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -38,6 +62,22 @@ public class DocumentServiceImpl implements DocumentService {
 				.orElse("UNKNOWN");
 	}
 
+	/**
+	 * Uploads a new document for an employee.
+	 *
+	 * Workflow: ------------------------------------------------------------ 1.
+	 * Check for duplicate document type 2. Convert MultipartFile to byte[] 3.
+	 * Persist Document entity 4. Log audit entry 5. Send notification to employee
+	 *
+	 * Business Rules: ------------------------------------------------------------
+	 * - One document per DocumentType per employee - Duplicate uploads are rejected
+	 *
+	 * @param employeeId   Target employee
+	 * @param file         Multipart file
+	 * @param documentType Type of document
+	 * @param createdBy    Uploader employee ID
+	 * @return DocumentResponseDTO
+	 */
 	@Override
 	public DocumentResponseDTO uploadDocument(String employeeId, MultipartFile file, DocumentType documentType,
 			String createdBy) {
@@ -48,12 +88,14 @@ public class DocumentServiceImpl implements DocumentService {
 
 		if (exists) {
 			log.warn("Duplicate document upload attempt | employeeId={}, documentType={}", employeeId, documentType);
+			// Prevent multiple uploads for same document type
 			throw new DuplicateDocumentException("Document already uploaded for type: " + documentType);
 		}
 
 		try {
 			Document doc = Document.builder().employeeId(employeeId).fileName(file.getOriginalFilename())
 					.fileType(file.getContentType()).fileSize(file.getSize()).status(DocumentStatus.UPLOADED)
+					// Convert uploaded file to binary format for storage
 					.fileData(file.getBytes()).documentType(documentType).createdBy(createdBy)
 					.uploadedAt(LocalDateTime.now()).build();
 
@@ -61,6 +103,7 @@ public class DocumentServiceImpl implements DocumentService {
 			log.info("Document uploaded successfully. documentId={}", doc.getId());
 
 			// ================= AUDIT =================
+			// Compliance audit logging (failure tolerant)
 			try {
 
 				auditFeignClient.logAudit(AuditRequest.builder().level("CREATE").user(getCurrentEmployeeId())
@@ -77,6 +120,7 @@ public class DocumentServiceImpl implements DocumentService {
 			String message = "Document uploaded successfully for " + employeeId;
 			String title = "Document Uploaded: " + documentType;
 
+			// Notify employee about successful upload
 			NotificationDto dto = new NotificationDto();
 			dto.setCreatedBy(createdBy);
 			dto.setEmployeeId(employeeId);
@@ -91,6 +135,12 @@ public class DocumentServiceImpl implements DocumentService {
 		}
 	}
 
+	/**
+	 * Retrieves all uploaded documents for an employee.
+	 *
+	 * @param employeeId Employee identifier
+	 * @return List of DocumentResponseDTO
+	 */
 	@Override
 	public List<DocumentResponseDTO> getDocumentsByEmployee(String employeeId) {
 
@@ -102,6 +152,20 @@ public class DocumentServiceImpl implements DocumentService {
 		return docs.stream().map(this::mapToResponse).toList();
 	}
 
+	/**
+	 * Retrieves a specific document for viewing.
+	 *
+	 * Security Enforcement:
+	 * ------------------------------------------------------------ - Validates
+	 * document ownership - Prevents unauthorized access
+	 *
+	 * Processing: ------------------------------------------------------------ -
+	 * Converts file data to Base64 - Logs audit entry
+	 *
+	 * @param documentId Document ID
+	 * @param employeeId Employee ID
+	 * @return DocumentGetResponseDTO
+	 */
 	@Override
 	public DocumentGetResponseDTO getDocument(Long documentId, String employeeId) {
 
@@ -112,6 +176,7 @@ public class DocumentServiceImpl implements DocumentService {
 			return new DocumentNotFoundException("Document not found: " + documentId);
 		});
 
+		// Ensure employee is authorized to access document
 		if (!document.getEmployeeId().equals(employeeId)) {
 			log.warn("Unauthorized document access. documentId={}, employeeId={}", documentId, employeeId);
 			throw new UnauthorizedAccessException("Unauthorized access");
@@ -136,6 +201,16 @@ public class DocumentServiceImpl implements DocumentService {
 				.uploadedAt(document.getUploadedAt()).fileDataBase64(base64Data).build();
 	}
 
+	/**
+	 * Downloads document as raw binary.
+	 *
+	 * Workflow: ------------------------------------------------------------ 1.
+	 * Validate ownership 2. Log audit entry 3. Trigger notification
+	 *
+	 * @param documentId Document ID
+	 * @param employeeId Employee ID
+	 * @return DocumentDownloadDTO
+	 */
 	@Override
 	public DocumentDownloadDTO downloadDocument(Long documentId, String employeeId) {
 		log.info("Download requested | documentId={}, employeeId={}", documentId, employeeId);
@@ -150,6 +225,7 @@ public class DocumentServiceImpl implements DocumentService {
 		String title = "Document Downloaded: " + type;
 
 		// ================= AUDIT =================
+		// Audit log for document download activity
 		try {
 			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(getCurrentEmployeeId())
 					.role(getCurrentUserRole()).action("DOWNLOAD_DOCUMENT").message("Document downloaded")
@@ -168,6 +244,15 @@ public class DocumentServiceImpl implements DocumentService {
 		return new DocumentDownloadDTO(doc.getFileName(), doc.getFileType(), doc.getFileData(), doc.getDocumentType());
 	}
 
+	/**
+	 * Deletes a document securely.
+	 *
+	 * Workflow: ------------------------------------------------------------ 1.
+	 * Validate ownership 2. Log audit entry 3. Delete document 4. Notify employee
+	 *
+	 * @param documentId Document ID
+	 * @param employeeId Employee ID
+	 */
 	@Override
 	public void deleteDocument(Long documentId, String employeeId) {
 
@@ -184,7 +269,7 @@ public class DocumentServiceImpl implements DocumentService {
 		}
 
 		log.warn("Delete document request received | documentId={}, employeeId={}", documentId, employeeId);
-
+		// Validate document ownership before deletion
 		Document doc = getDocumentEntity(documentId, employeeId);
 		Optional<Document> document = documentRepository.findById(documentId);
 		String type = document.get().getDocumentType().toString();
@@ -204,6 +289,17 @@ public class DocumentServiceImpl implements DocumentService {
 		notificationClient.createNotificationForServices(dto);
 	}
 
+	/**
+	 * Retrieves document upload status for an employee.
+	 *
+	 * Logic: ------------------------------------------------------------ - Checks
+	 * all DocumentType values - Marks as UPLOADED or PENDING
+	 *
+	 * Useful for onboarding workflow.
+	 *
+	 * @param employeeId Employee ID
+	 * @return DocumentStatusResponseDTO
+	 */
 	@Override
 	public DocumentStatusResponseDTO getDocumentStatus(String employeeId) {
 
@@ -226,6 +322,15 @@ public class DocumentServiceImpl implements DocumentService {
 		return new DocumentStatusResponseDTO(employeeId, uploadedDocs.size(), statusList);
 	}
 
+	/**
+	 * Retrieves document status for all employees.
+	 *
+	 * Used for administrative monitoring.
+	 *
+	 * Groups documents by employee and builds status summary per employee.
+	 *
+	 * @return List of DocumentStatusResponseDTO
+	 */
 	@Override
 	public List<DocumentStatusResponseDTO> getAllDocumentStatuses() {
 
@@ -235,6 +340,7 @@ public class DocumentServiceImpl implements DocumentService {
 				.collect(Collectors.groupingBy(Document::getEmployeeId));
 
 		// ================= AUDIT =================
+		// Audit log for bulk document status access
 		try {
 
 			auditFeignClient.logAudit(AuditRequest.builder().level("READ").user(getCurrentEmployeeId())
@@ -258,6 +364,13 @@ public class DocumentServiceImpl implements DocumentService {
 				.documents(documentStatuses).build();
 	}
 
+	/**
+	 * Fetches document entity by ID and employee ID.
+	 *
+	 * Ensures strict ownership validation.
+	 *
+	 * @throws DocumentNotFoundException if not found
+	 */
 	private Document getDocumentEntity(Long documentId, String employeeId) {
 
 		return documentRepository.findByIdAndEmployeeId(documentId, employeeId).orElseThrow(() -> {
@@ -266,8 +379,54 @@ public class DocumentServiceImpl implements DocumentService {
 		});
 	}
 
+	/**
+	 * Maps Document entity to DocumentResponseDTO.
+	 *
+	 * Avoids exposing raw file data.
+	 */
 	private DocumentResponseDTO mapToResponse(Document doc) {
 		return new DocumentResponseDTO(doc.getId(), doc.getEmployeeId(), doc.getFileName(), doc.getFileType(),
-				doc.getDocumentType(), doc.getUploadedAt());
+				doc.getDocumentType(), doc.getUploadedAt(),doc.getStatus(), doc.isVerified());
 	}
+
+	/**
+	 * Verifies an uploaded document.
+	 *
+	 * Typically performed by ADMIN.
+	 *
+	 * Workflow: ------------------------------------------------------------ 1.
+	 * Validate document existence 2. Mark as verified 3. Save changes 4. Notify
+	 * employee
+	 *
+	 * @param documentId Document ID
+	 * @param employeeId Employee ID
+	 * @return Confirmation message
+	 */
+	@Override
+	public String verifyDocument(Long documentId, String employeeId) {
+		Document document = documentRepository.findByIdAndEmployeeId(documentId, employeeId).orElseThrow(() -> {
+			log.warn("Verify failed | Document not found | documentId={}, employeeId={}", documentId, employeeId);
+			return new DocumentNotFoundException("Document not found");
+		});
+		document.setVerified(true);
+
+		String type = document.getDocumentType().name();
+		String createdBy = document.getCreatedBy();
+
+		documentRepository.save(document);
+
+		log.info("Document Verified successfully | documentId={}, employeeId={}", documentId, employeeId);
+
+		String message = "Document Verified successfully for " + employeeId;
+		String title = "Document Verified: " + type;
+
+		NotificationDto dto = new NotificationDto();
+		dto.setCreatedBy(createdBy);
+		dto.setEmployeeId(employeeId);
+		dto.setMessage(message);
+		dto.setTitle(title);
+		notificationClient.createNotificationForServices(dto);
+		return "Document Verified Successfully";
+	}
+
 }

@@ -14,6 +14,7 @@ public class CurrentUser {
 	private String email;
 	private String employeeId;
 	private String department;
+	private String role;
 	private Collection<? extends GrantedAuthority> authorities;
 
 	/** Utility to get currently logged-in user */

@@ -4,11 +4,11 @@ server:
 spring:
   application:
     name: user-service
+
   datasource:
     url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
     username: root
     password: buddy
-    driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
     hibernate:
@@ -16,10 +16,28 @@ spring:
     show-sql: true
     database-platform: org.hibernate.dialect.MySQLDialect
     open-in-view: false
+
   security:
     user:
       name: chandrabose
       password: chandra@143
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: vijaykumarkulakarni143@gmail.com
+    password: czlzgexlsfueashk
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
 
 eureka:
   instance:

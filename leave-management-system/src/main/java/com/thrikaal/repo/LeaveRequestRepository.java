@@ -76,4 +76,17 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
 
 	/** Method to delete a LeaveRequest by its ID */
 	void deleteByLeaveId(Long leaveId);
+	
+	 List<LeaveRequest> findByEmployeeIdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+	            String employeeId,
+	            String status,
+	            LocalDate endDate,
+	            LocalDate startDate
+	    );
+
+	 List<LeaveRequest> findByEmployeeIdAndStartDateBetween(
+		        String employeeId,
+		        LocalDate startDate,
+		        LocalDate endDate
+		);
 }

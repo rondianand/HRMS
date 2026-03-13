@@ -2,13 +2,12 @@ package com.thrikaal.dto;
 
 import lombok.*;
 
-import java.time.LocalDateTime;
-
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class ApiError {
-	private int status;
+public class NotificationDto {
+	private String employeeId;
+	private String createdBy;
 	private String message;
-	private LocalDateTime timestamp;
+	private String title;
 }

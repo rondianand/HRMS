@@ -18,4 +18,8 @@ public interface UserServiceClient {
 	@GetMapping("/api/users/by-department")
 	 public List<UserDTO> getEmployeesByDepartment(
 	         @RequestParam String department);
+	
+	@GetMapping("/api/users/by-employee")
+	 public UserDTO getEmployeeByEmployeeId(
+	         @RequestParam String employeeId);
 }

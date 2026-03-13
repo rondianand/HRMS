@@ -1,10 +1,11 @@
 package com.thrikaal.dto;
 
 import com.thrikaal.enums.*;
+
 import lombok.*;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
+import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -12,21 +13,24 @@ import java.util.UUID;
 @Builder
 public class TaskResponseDTO {
 
-	private UUID taskId;
+	private Long taskId;
 	private String title;
 	private String description;
 
 	private AssigneeType assigneeType;
-	private String employeeId;
-	private UUID teamId;
+
+	private Long teamId;
 	private String department;
 
 	private TaskPriority priority;
 	private OffsetDateTime slaDueAt;
 	private OffsetDateTime deadlineAt;
 
-    private TaskStatus status;
-    private String message;
-    private int totalTasksCreated;
+	private TaskStatus status;
+	private String message;
+	private int totalTasksCreated;
+
+	// 🔥 NEW
+	private List<AssignedEmployeeDTO> assignedEmployees;
 
 }

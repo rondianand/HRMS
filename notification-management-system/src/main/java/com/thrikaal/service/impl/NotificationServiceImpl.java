@@ -4,7 +4,7 @@ import com.thrikaal.dto.*;
 
 import com.thrikaal.entity.Notification;
 import com.thrikaal.entity.NotificationRecipient;
-
+import com.thrikaal.enums.NotificationStatus;
 import com.thrikaal.enums.TargetSelection;
 import com.thrikaal.exception.InvalidNotificationTargetException;
 import com.thrikaal.exception.NotificationNotFoundException;
@@ -23,6 +23,34 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.*;
 
+/**
+ * NotificationServiceImpl
+ *
+ * Core Business Service responsible for:
+ * -------------------------------------------------- 1. Creating system-wide or
+ * targeted notifications 2. Resolving recipients dynamically using User Service
+ * 3. Managing notification delivery records 4. Tracking read/unread status per
+ * employee 5. Supporting inter-service notification requests 6. Maintaining
+ * audit trail for compliance
+ *
+ * Architecture Design: -------------------------------------------------- -
+ * Notification (Parent Entity) - NotificationRecipient (Child Entity per
+ * Employee)
+ *
+ * This design enables: - Multi-recipient notifications - Individual read
+ * tracking - Scalable distribution
+ *
+ * Target Selection Strategies:
+ * -------------------------------------------------- GLOBAL → All employees
+ * TARGET → Specific employee IDs
+ *
+ * Cross-Service Communication:
+ * -------------------------------------------------- - UserServiceClient →
+ * Resolve employee data - AuditFeignClient → Audit logging
+ *
+ * Transactional boundaries ensure consistency between: Notification and
+ * NotificationRecipient tables.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -42,9 +70,21 @@ public class NotificationServiceImpl implements NotificationService {
 				.orElse("UNKNOWN");
 	}
 
+	/**
+	 * Creates a notification and assigns recipients based on target selection.
+	 *
+	 * Business Flow: -------------------------------------------------- 1. Validate
+	 * target selection 2. Persist Notification entity 3. Resolve target users via
+	 * UserService 4. Create NotificationRecipient entries (one per user) 5. Log
+	 * audit entry
+	 *
+	 * @param request   Notification payload
+	 * @param createdBy Employee creating the notification
+	 */
 	@Transactional
 	@Override
 	public void createNotification(NotificationRequestDTO request, String createdBy) {
+		// Ensures proper employee IDs are provided for TARGET selection
 		validateTargetSelection(request);
 
 		Notification notification = notificationRepository.save(Notification.builder().title(request.getTitle())
@@ -53,11 +93,12 @@ public class NotificationServiceImpl implements NotificationService {
 				.targetSelection(request.getTargetSelection()) // GLOBAL / STAFF / TARGET
 				.active(true).createdAt(LocalDateTime.now()).build());
 
+		// Dynamically resolves employees depending on GLOBAL or TARGET mode
 		List<UserDTO> users = resolveTargetUsers(request);
 
 		for (UserDTO user : users) {
 			notificationRecipientRepository.save(NotificationRecipient.builder().employeeId(user.getEmployeeId())
-					.viewed(false).assignedAt(LocalDateTime.now()).notification(notification).build());
+					.viewed(false).assignedAt(LocalDateTime.now()).notification(notification).status(NotificationStatus.UNREAD).build());
 		}
 
 		// ================= AUDIT =================
@@ -77,7 +118,7 @@ public class NotificationServiceImpl implements NotificationService {
 	public ResponseEntity<NotificationResponseDTO> getNotificationById(Long id) {
 
 		Notification notification = notificationRepository.findById(id)
-				.orElseThrow(() -> new RuntimeException("Notification not found"));
+				.orElseThrow(() -> new NotificationNotFoundException("Notification not found"));
 
 		NotificationResponseDTO dto = mapToResponse(notification);
 
@@ -96,6 +137,15 @@ public class NotificationServiceImpl implements NotificationService {
 		return notifications.stream().map(this::mapToResponse).toList();
 	}
 
+	/**
+	 * Updates existing notification.
+	 *
+	 * Strategy: -------------------------------------------------- - Update parent
+	 * Notification entity - Delete old recipient records - Re-resolve users -
+	 * Recreate recipient mappings
+	 *
+	 * This guarantees accurate delivery scope if target selection changes.
+	 */
 	@Transactional
 	@Override
 	public ResponseEntity<String> updateNotification(Long notificationId, NotificationRequestDTO request,
@@ -117,10 +167,11 @@ public class NotificationServiceImpl implements NotificationService {
 		notification.setCreatedBy(updatedBy);
 
 		notificationRepository.save(notification);
-		notificationRecipientRepository.save(NotificationRecipient.builder().notification(notification).build());
+		notificationRecipientRepository.save(NotificationRecipient.builder().notification(notification).status(NotificationStatus.UNREAD).build());
 
 		log.info("Notification updated | id={}", notificationId);
 
+		// Remove previous recipient mappings to avoid stale delivery records
 		notificationRecipientRepository.deleteByNotificationId(notificationId);
 		log.debug("Old notification logs deleted | notificationId={}", notificationId);
 
@@ -128,7 +179,7 @@ public class NotificationServiceImpl implements NotificationService {
 
 		List<NotificationRecipient> recipients = users
 				.stream().map(user -> NotificationRecipient.builder().notification(notification)
-						.employeeId(user.getEmployeeId()).viewed(false).assignedAt(LocalDateTime.now()).build())
+						.employeeId(user.getEmployeeId()).viewed(false).status(NotificationStatus.UNREAD).assignedAt(LocalDateTime.now()).build())
 				.toList();
 
 		notificationRecipientRepository.saveAll(recipients);
@@ -151,6 +202,12 @@ public class NotificationServiceImpl implements NotificationService {
 		return ResponseEntity.ok("Notification updated successfully");
 	}
 
+	/**
+	 * Deletes a notification and all associated recipient records.
+	 *
+	 * Transactional to ensure: - Child records removed first - Parent entity
+	 * removed after - Audit entry recorded
+	 */
 	@Transactional
 	@Override
 	public ResponseEntity<String> deleteNotification(Long notificationId) {
@@ -181,6 +238,12 @@ public class NotificationServiceImpl implements NotificationService {
 		return ResponseEntity.ok("Notification deleted successfully");
 	}
 
+	/**
+	 * Retrieves read/unread status for all recipients of a specific notification.
+	 *
+	 * Enables admin-level visibility into: - Who has viewed the notification - Who
+	 * has not yet read it
+	 */
 	@Override
 	public ResponseEntity<List<NotificationUserStatusDTO>> getNotificationUserStatus(Long notificationId) {
 
@@ -218,7 +281,29 @@ public class NotificationServiceImpl implements NotificationService {
 
 		return dto;
 	}
+	
+	private NotificationResponseDTO mapToResponse(NotificationRecipient recipient) {
 
+	    Notification notification = recipient.getNotification();
+
+	    return NotificationResponseDTO.builder()
+	            .id(notification.getId())
+	            .title(notification.getTitle())
+	            .message(notification.getMessage())
+	            .priority(notification.getPriority())
+	            .targetSelection(notification.getTargetSelection())
+	            .active(notification.isActive())
+	            .createdAt(notification.getCreatedAt())
+	            .status(recipient.getStatus())   // ✅ VERY IMPORTANT
+	            .build();
+	}
+
+	/**
+	 * Validates target selection rules.
+	 *
+	 * Business Rule: - TARGET requires employeeIds list - GLOBAL does not require
+	 * employeeIds
+	 */
 	private void validateTargetSelection(NotificationRequestDTO request) {
 
 		if (request.getTargetSelection() == TargetSelection.TARGET) {
@@ -230,6 +315,13 @@ public class NotificationServiceImpl implements NotificationService {
 		}
 	}
 
+	/**
+	 * Resolves recipient users based on target selection.
+	 *
+	 * GLOBAL → Fetch all employees TARGET → Fetch only provided employee IDs
+	 *
+	 * Throws exception for invalid configuration.
+	 */
 	private List<UserDTO> resolveTargetUsers(NotificationRequestDTO request) {
 
 		log.debug("Resolving target users | targetSelection={}", request.getTargetSelection());
@@ -251,22 +343,66 @@ public class NotificationServiceImpl implements NotificationService {
 		}
 	}
 
+	/**
+	 * Retrieves all notifications assigned to a specific employee.
+	 *
+	 * Uses NotificationRecipient mapping table to fetch only relevant
+	 * notifications.
+	 */
 	@Override
-	public List<NotificationResponseDTO> getMyNotifications(String employeeId) {
-		List<NotificationRecipient> assigned = notificationRecipientRepository.findByEmployeeId(employeeId);
+public List<NotificationResponseDTO> 
+        getMyNotifications(String employeeId,
+                           NotificationStatus status) {
 
-		List<NotificationResponseDTO> responseList = new ArrayList<>();
+    List<NotificationRecipient> recipients =
+            notificationRecipientRepository
+                    .findByEmployeeIdAndStatus(employeeId, status);
 
-		for (NotificationRecipient recipient : assigned) {
+    recipients.sort(
+        Comparator.comparing(NotificationRecipient::getAssignedAt)
+                  .reversed()
+    );
 
-			Notification event = recipient.getNotification();
+    return recipients.stream()
+            .map(this::mapToResponse)   // pass recipient directly
+            .toList();
+}
+	
+	
+	@Override
+	@Transactional
+	public void markAllAsRead(String employeeId) {
 
-			responseList.add(mapToResponse(event));
-		}
+	    List<NotificationRecipient> recipients =
+	            notificationRecipientRepository.findByEmployeeId(employeeId);
 
-		return responseList.reversed();
+	    for (NotificationRecipient recipient : recipients) {
+	        recipient.setStatus(NotificationStatus.READ);
+	        recipient.setViewed(true);
+	    }
+
+	    notificationRecipientRepository.saveAll(recipients);
+	}
+	
+	@Override
+	public void markAsRead(String employeeId, Long notificationId) {
+		// TODO Auto-generated method stub
+		NotificationRecipient recipient = notificationRecipientRepository.findByEmployeeIdAndNotificationId(employeeId,notificationId).get();
+ 
+		recipient.setStatus(NotificationStatus.READ);
+		recipient.setViewed(true);
+		notificationRecipientRepository.save(recipient);
 	}
 
+	/**
+	 * Lightweight notification creation used internally by other services.
+	 *
+	 * Used by: - Task Service - Team Service - Review Service
+	 *
+	 * Creates: - Single Notification - Single Recipient entry
+	 *
+	 * No audit logging (service-triggered event).
+	 */
 	@Override
 	@Transactional
 	public void createNotificationForServices(NotificationDto dto) {
@@ -277,11 +413,19 @@ public class NotificationServiceImpl implements NotificationService {
 		Notification savedNotification = notificationRepository.save(notification);
 
 		NotificationRecipient recipient = NotificationRecipient.builder().employeeId(dto.getEmployeeId())
-				.notification(savedNotification).viewed(false).assignedAt(LocalDateTime.now()).build();
+				.notification(savedNotification).viewed(false).status(NotificationStatus.UNREAD).assignedAt(LocalDateTime.now()).build();
 
 		notificationRecipientRepository.save(recipient);
 	}
 
+	/**
+	 * Bulk notification creation for multiple employees.
+	 *
+	 * Used for: - Team updates - Task assignments to teams
+	 *
+	 * Strategy: - Create one Notification entity - Create multiple
+	 * NotificationRecipient entries - Batch save for performance optimization
+	 */
 	@Override
 	public void createNotificationForTeamServices(NotificationTeamDto dto) {
 		Notification notification = Notification.builder().title(dto.getTitle()).message(dto.getMessage())
@@ -295,11 +439,11 @@ public class NotificationServiceImpl implements NotificationService {
 		for (String employeeId : dto.getEmployeeIds()) {
 
 			NotificationRecipient recipient = NotificationRecipient.builder().employeeId(employeeId)
-					.notification(savedNotification).viewed(false).assignedAt(LocalDateTime.now()).build();
+					.notification(savedNotification).viewed(false).status(NotificationStatus.UNREAD).assignedAt(LocalDateTime.now()).build();
 
 			recipients.add(recipient);
 		}
-
+		
 		/** 3️) Save all recipients in batch */
 		notificationRecipientRepository.saveAll(recipients);
 	}

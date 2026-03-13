@@ -24,4 +24,6 @@ public interface DocumentService {
 	DocumentStatusResponseDTO getDocumentStatus(String employeeId);
 
 	List<DocumentStatusResponseDTO> getAllDocumentStatuses();
+
+	String verifyDocument(Long documentId, String employeeId);
 }

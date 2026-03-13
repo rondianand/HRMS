@@ -1,5 +1,6 @@
 package com.user_service.Controller;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseCookie;
@@ -9,10 +10,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.user_service.DTO.*;
 import com.user_service.Entity.User;
 import com.user_service.Service.UserService;
 import com.user_service.config.JwtUtil;
+import com.user_service.feignclient.NotificationClient;
+
 import org.springframework.http.MediaType;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,6 +30,7 @@ import lombok.extern.slf4j.Slf4j;
 public class UserController {
 	private final UserService userService;
 	private final JwtUtil jwtUtil;
+	private final NotificationClient notificationClient;
 
 	@PostMapping(value = "/register", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<UserResponseDTO> register(@RequestPart(value = "data", required = true) String data,
@@ -106,6 +111,7 @@ public class UserController {
 	/** LOGOUT ENDPOINT */
 	@PostMapping("/logout")
 	public ResponseEntity<?> logout(HttpServletResponse response) {
+		String employeeId = SecurityContextHolder.getContext().getAuthentication().getName();
 		log.info("Logging out user");
 		Cookie access = new Cookie("ACCESS_TOKEN", null);
 		access.setHttpOnly(true);
@@ -117,6 +123,16 @@ public class UserController {
 		refresh.setMaxAge(0);
 		response.addCookie(access);
 		response.addCookie(refresh);
+
+		String title = "CheckedOut: ";
+
+		NotificationDto dto2 = new NotificationDto();
+		dto2.setCreatedBy(employeeId);
+		dto2.setEmployeeId(employeeId);
+		dto2.setMessage("CheckedOut Sucessfully at: " + LocalDateTime.now());
+		dto2.setTitle(title);
+
+		notificationClient.createNotificationForServices(dto2);
 		return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
 	}
 
@@ -132,12 +148,12 @@ public class UserController {
 		return userService.getActiveEmployeeIds();
 	}
 
-	@PutMapping("/admin/terminate/{employeeId}")
-	public ResponseEntity<String> terminateEmployee(@PathVariable String employeeId,
-			@RequestParam(required = false) String reason) {
-		userService.terminateEmployee(employeeId, reason);
-		return ResponseEntity.ok("Employee terminated successfully");
-	}
+//	@PutMapping("/admin/terminate/{employeeId}")
+//	public ResponseEntity<String> terminateEmployee(@PathVariable String employeeId,
+//			@RequestParam(required = false) String reason) {
+//		userService.terminateEmployee(employeeId, reason);
+//		return ResponseEntity.ok("Employee terminated successfully");
+//	}
 
 	@GetMapping("/admin/{employeeId}")
 	public ResponseEntity<UserStatusDTO> getEmployeeStatus(@PathVariable String employeeId) {
@@ -172,16 +188,146 @@ public class UserController {
 		userService.removeAdminProfileImage(employeeId);
 		return ResponseEntity.ok(Map.of("message", "Profile image removed successfully"));
 	}
-	
-	 @GetMapping("/by-role")
-	    public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
-	        return userService.getEmployeesByRole(role);
-	    }
-	 
-	 @GetMapping("/by-department")
-	 public ResponseEntity<List<UserResponseDTO>> getEmployeesByDepartment(
-	         @RequestParam String department) {
 
-	     return ResponseEntity.ok(userService.getEmployeesByDepartment(department));
-	 }
+	@GetMapping("/by-role")
+	public List<UserResponseDTO> getEmployeesByRole(@RequestParam String role) {
+		return userService.getEmployeesByRole(role);
+	}
+
+	// ANAND
+	@GetMapping("/super_admin/pending")
+	public ResponseEntity<List<PendingEmployeeDTO>> getPendingEmployees(Authentication authentication) {
+
+		String email = authentication.getName();
+		User currentUser = userService.findByEmail(email);
+
+		if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole().getName())) {
+			return ResponseEntity.status(403).build();
+		}
+
+		return ResponseEntity.ok(userService.getAllPendingEmployees());
+	}
+
+	// ANAND
+	@PostMapping("/super_admin/approve/{employeeId}")
+	public ResponseEntity<UserResponseDTO> approvePendingEmployee(@PathVariable String employeeId) {
+		String email = SecurityContextHolder.getContext().getAuthentication().getName();
+		User approver = userService.findByEmail(email);
+
+		if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
+			return ResponseEntity.status(403).build();
+		}
+
+		UserResponseDTO approvedUser = userService.approvePendingEmployee(employeeId);
+		return ResponseEntity.ok(approvedUser);
+
+	}
+
+	// Anand
+	@PostMapping("/super_admin/reject/{employeeId}")
+	public ResponseEntity<String> rejectPendingEmployee(@PathVariable String employeeId,
+			@RequestParam(required = false) String reason) {
+
+		String email = SecurityContextHolder.getContext().getAuthentication().getName();
+
+		User approver = userService.findByEmail(email);
+
+		// Security check
+		if (!"SUPER_ADMIN".equalsIgnoreCase(approver.getRole().getName())) {
+			return ResponseEntity.status(403).body("Only SUPER_ADMIN can reject.");
+		}
+
+		userService.rejectPendingEmployee(employeeId, reason);
+
+		return ResponseEntity.ok("Pending employee rejected successfully");
+	}
+
+	// ANAND
+	@PostMapping("/super_admin/promote/{employeeId}")
+	public ResponseEntity<?> promoteEmployee(@PathVariable String employeeId, @RequestParam String roleName) {
+
+		// 🔹 Get logged-in user email (your existing pattern)
+		String email = SecurityContextHolder.getContext().getAuthentication().getName();
+
+		User currentUser = userService.findByEmail(email);
+
+		// 🔐 Only SUPER_ADMIN allowed
+		if (!"SUPER_ADMIN".equalsIgnoreCase(currentUser.getRole().getName())) {
+			return ResponseEntity.status(403).body("Only SUPER_ADMIN can elevate tier status.");
+		}
+
+		// 🔥 Call service
+		userService.promoteEmployeeToAdminTier(employeeId, roleName);
+
+		return ResponseEntity.ok("Employee promoted successfully");
+	}
+
+	// ANAND
+	/** SuperAdmin UPDATing the details of employee or admin */
+	@PutMapping(value = "/super_admin/update/{employeeId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public ResponseEntity<UserResponseDTO> updateSuperAdminDetails(@PathVariable String employeeId,
+			@ModelAttribute SuperAdminUpdateProfileDTO request) {
+
+		return ResponseEntity.ok(userService.updateSuperAdminDetails(employeeId, request));
+	}
+
+	@PutMapping("/super-admin/update-profile")
+	public ResponseEntity<UserResponseDTO> updateSuperAdminProfile(@RequestBody SuperAdminUpdateRequestDTO request) {
+
+		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+		String email = auth.getName();
+		User currentUser = userService.findByEmail(email);
+
+		return ResponseEntity.ok(userService.updateSuperAdminProfile(currentUser.getEmployeeId(), request));
+	}
+
+	// ANAND
+	@PutMapping("/admin/terminate/{employeeId}")
+	public ResponseEntity<String> terminateUser(@PathVariable String employeeId,
+			@RequestParam(required = false) String reason) {
+
+		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+		String email = auth.getName();
+
+		User currentUser = userService.findByEmail(email);
+
+		userService.terminateUser(employeeId, reason, currentUser.getEmployeeId());
+
+		return ResponseEntity.ok("User terminated successfully");
+	}
+
+	@GetMapping("/by-department")
+	public ResponseEntity<List<UserResponseDTO>> getEmployeesByDepartment(@RequestParam String department) {
+
+		return ResponseEntity.ok(userService.getEmployeesByDepartment(department));
+	}
+
+	@GetMapping("/by-employee")
+	public ResponseEntity<UserResponseDTO> getEmployeeByEmployeeId(@RequestParam String employeeId) {
+
+		return ResponseEntity.ok(userService.getEmployeeByDepartment(employeeId));
+	}
+
+	/**
+	 * To get all the project managers to display to assign projects by super admin
+	 * by chandrabose
+	 */
+	@GetMapping("/project-managers")
+	public ResponseEntity<List<ProjectManagerResponseDTO>> getAllProjectManagers() {
+
+		return ResponseEntity.ok(userService.getAllProjectManagers());
+	}
+
+	@GetMapping("/emps")
+	public List<EmployeeDTO> findAllEmps() {
+		List<EmployeeDTO> allEmps = userService.findAll();
+		return allEmps;
+	}
+	
+	
+	@GetMapping("/admins")
+	public List<EmployeeDTO> findAllAdmins() {
+		List<EmployeeDTO> allAdmins = userService.findByActiveTrueAdmins();
+		return allAdmins;
+	}
 }

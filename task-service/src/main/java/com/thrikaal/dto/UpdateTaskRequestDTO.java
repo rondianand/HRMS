@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 @Data
 @AllArgsConstructor
@@ -19,7 +18,7 @@ public class UpdateTaskRequestDTO {
 
 	private AssigneeType assigneeType;
 	private String employeeId;
-	private UUID teamId;
+	private Long teamId;
 	private String department;
 
 	private TaskPriority priority;

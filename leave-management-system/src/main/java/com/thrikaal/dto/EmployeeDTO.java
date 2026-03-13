@@ -11,7 +11,7 @@ public class EmployeeDTO {
 	private String employeeId;
 	private LocalDate dateOfJoining;
 	private String department;
-	private String role;
+	private RoleDTO role;
 	private String firstName;
 	private String lastName;
 	private byte[] profileImage;

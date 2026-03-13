@@ -7,6 +7,7 @@ import lombok.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 
 @Entity
 @Table(name = "events")
@@ -51,4 +52,8 @@ public class Event {
 	private String meetingLink;
 
 	private LocalDateTime createdAt;
+	
+	
+	@OneToMany(mappedBy = "event", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    private List<EventRecipient> recipients;
 }

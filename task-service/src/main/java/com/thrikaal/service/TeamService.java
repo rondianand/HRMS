@@ -4,18 +4,17 @@ import com.thrikaal.dto.TeamRequestDTO;
 import com.thrikaal.dto.TeamResponseDTO;
 
 import java.util.List;
-import java.util.UUID;
 
 public interface TeamService {
 	TeamResponseDTO createTeam(TeamRequestDTO request, String createdBy);
 
-	TeamResponseDTO updateTeam(UUID teamId, TeamRequestDTO request, String string);
+	TeamResponseDTO updateTeam(Long teamId, TeamRequestDTO request, String string);
 
 	List<TeamResponseDTO> getTeamsList();
 
-	void deleteTeamById(UUID teamId, String createdBy);
+	void deleteTeamById(Long teamId, String createdBy);
 
-	TeamResponseDTO getTeamById(UUID teamId);
+	TeamResponseDTO getTeamById(Long teamId);
 
 	List<TeamResponseDTO> getMyTeams(String employeeId);
 }

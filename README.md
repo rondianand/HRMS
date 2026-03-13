@@ -5,14 +5,22 @@ This platform is built using Spring Boot Microservices Architecture with secure 
 
 **🚀 Key Features**
 
-✔ Microservices Architecture
-✔ Secure REST APIs with Spring Security
-✔ Project lifecycle management
-✔ Employee & role management
-✔ Document upload and storage
-✔ Inter-service communication using Feign
-✔ Notification system for events
-✔ Modular and scalable architecture
+    ✔ Microservices Architecture
+    
+    ✔ Secure REST APIs with Spring Security
+    
+    ✔ Project lifecycle management
+    
+    ✔ Employee & role management
+    
+    ✔ Document upload and storage
+    
+    ✔ Inter-service communication using Feign
+    
+    ✔ Notification system for events
+    
+    ✔ Modular and scalable architecture
+
 
 **🏗️ System Architecture**
 

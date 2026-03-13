@@ -241,6 +241,17 @@ public class ProjectService {
 		
 		return mapToDTO(project);
 	}
+	
+	public List<ProjectResponseDTO> getProjectsByManagerId() {
+		String projectManagerId = currentUser().getEmployeeId();
+		
+	    List<Project> projects = projectRepository
+	            .findLatestProjectsByManager(projectManagerId);
+
+	    return projects.stream()
+	            .map(this::mapToDTO)
+	            .toList();
+	}
 
 	/**
 	 * ****************HELPER METHODS****************

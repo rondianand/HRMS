@@ -78,4 +78,9 @@ public class ProjectController {
 
 		return ResponseEntity.ok(response);
 	}
+	
+	@GetMapping("/projects/manager/")
+	public List<ProjectResponseDTO> getProjectsByManagerId() {
+	    return projectService.getProjectsByManagerId();
+	}
 }

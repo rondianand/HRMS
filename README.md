@@ -145,80 +145,128 @@ The platform follows a distributed microservices architecture.
       Returns projects assigned to the logged-in project manager.
   
 **3️⃣ Notification Service**
-Handles event-based notifications.
-Events include:
-  Project assignment
-  Project updates
-  Project deletion
-  Communication handled using Feign Client.
 
+    Handles event-based notifications.
+    
+    Events include:
+    
+      Project assignment
+      
+      Project updates
+      
+      Project deletion
+      
+      Communication handled using Feign Client.
+  
 **4️⃣ Attendance Service**
-Tracks employee attendance records.
-Features:
-  Daily attendance logging
-  Attendance reports
 
+    Tracks employee attendance records.
+    
+    Features:
+    
+      Daily attendance logging
+      
+      Attendance reports
+  
 **5️⃣ Leave Management Service**
-Manages employee leave requests.
-  Features:
-  Apply for leave
-  Leave approval process
-  Leave balance tracking
 
+    Manages employee leave requests.
+    
+      Features:
+      
+          Apply for leave
+          
+          Leave approval process
+          
+          Leave balance tracking
+  
 **6️⃣ Task Management Service**
-Handles project tasks.
-Features:
-  Task creation
-  Task assignment
-  Task tracking
 
+    Handles project tasks.
+    
+    Features:
+    
+      Task creation
+      
+      Task assignment
+      
+      Task tracking
+  
 **7️⃣ Document Service**
-Handles file storage and document metadata.
-Supports:
-  Project document uploads
-  File metadata storage
-  File retrieval
 
+    Handles file storage and document metadata.
+    
+    Supports:
+    
+      Project document uploads
+      
+      File metadata storage
+      
+      File retrieval
+  
 **8️⃣ Event Service**
-Manages internal company events.
-Examples:
-  Meetings
-  Company announcements
-  Internal activities
 
+    Manages internal company events.
+    
+    Examples:
+    
+      Meetings
+      
+      Company announcements
+      
+      Internal activities
+  
 **9️⃣ Support Ticket Service**
-Internal issue tracking system.
-Features:
-  Ticket creation
-  Ticket assignment
-  Issue resolution tracking
 
+    Internal issue tracking system.
+    
+    Features:
+    
+      Ticket creation
+      
+      Ticket assignment
+      
+      Issue resolution tracking
+  
 **🔟 Performance Service**
-Tracks employee work performance.
-Features:
-  Work metrics
-  Performance evaluation
-  Productivity tracking
 
+    Tracks employee work performance.
+    
+    Features:
+    
+      Work metrics
+      
+      Performance evaluation
+      
+      Productivity tracking
+  
 **🔐 Security Architecture**
-Authentication and authorization are handled using:
-Spring Security
-JWT Token Authentication
-Flow:
-        Client Request
-             │
-             ▼
-        API Gateway
-             │
-             ▼
-        JWT Authentication Filter
-             │
-             ▼
-        Microservices
 
-User information is extracted using:
+    Authentication and authorization are handled using:
+    
+    Spring Security
+    
+    JWT Token Authentication
+    
+    Flow:
+    
+            Client Request
+                 │
+                 ▼
+            API Gateway
+                 │
+                 ▼
+            JWT Authentication Filter
+                 │
+                 ▼
+            Microservices
 
-SecurityContextHolder.getContext().getAuthentication()
+            
+    User information is extracted using:
+    
+    SecurityContextHolder.getContext().getAuthentication()
+
+    
 **📂 Project Service Flow**
 Create Project
 POST /projects

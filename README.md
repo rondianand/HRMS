@@ -73,24 +73,38 @@ The platform follows a distributed microservices architecture.
 
   Backend:
     Java 17
+    
     Spring Boot
+    
     Spring Security
+    
     Spring Data JPA
+    
     Hibernate
+    
     Microservices
+    
     Spring Cloud
+    
     Eureka Service Discovery
+    
     OpenFeign
+    
     API Gateway
   
   Database
+  
     MySQL
     
   Build Tool
+  
     Maven
+    
   
   Documentation
+  
     Swagger / OpenAPI
+    
     
 **📦 Microservices Modules**
 **1️⃣ User Service**

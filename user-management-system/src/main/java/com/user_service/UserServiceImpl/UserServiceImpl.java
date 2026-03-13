@@ -653,6 +653,25 @@ public class UserServiceImpl implements UserService {
 			throw new RuntimeException("Only ADMIN or SUPER_ADMIN can update profile image");
 		}
 
+		// ================= IMAGE VALIDATION =================
+	    if (image == null || image.isEmpty()) {
+	        throw new RuntimeException("Image file is required");
+	    }
+
+	    // 5MB LIMIT
+	    if (image.getSize() > 5 * 1024 * 1024) {
+	        throw new RuntimeException("Image size must be less than 5MB");
+	    }
+
+	    // Optional: Validate image type
+	    String contentType = image.getContentType();
+	    if (contentType == null ||
+	            (!contentType.equals("image/jpeg")
+	                    && !contentType.equals("image/png")
+	                    && !contentType.equals("image/jpg"))) {
+	        throw new RuntimeException("Only JPG, JPEG, PNG images are allowed");
+	    }
+		
 		// ================= IMAGE PROCESSING =================
 		try {
 			user.setProfileImage(image.getBytes());

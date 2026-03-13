@@ -26,6 +26,7 @@ public class DepartmentShiftService {
                 LocalTime.of(19, 30),
                3);
 
+        
         // IT → grace 1 minute
         addDepartmentShift("IT", "Information Technology",
                 LocalTime.of(9, 0),

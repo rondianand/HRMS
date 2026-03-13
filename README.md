@@ -314,23 +314,23 @@ The platform follows a distributed microservices architecture.
 
 **📁 Document Upload System**
 
-Each project can contain multiple documents.
-
-Stored metadata includes:
-
-  File name
-  
-  File type
-  
-  File size
-  
-  Upload timestamp
-  
-  Uploaded user
-  
-  File path
-  
-  Files are stored using a file storage service.
+    Each project can contain multiple documents.
+    
+    Stored metadata includes:
+    
+      File name
+      
+      File type
+      
+      File size
+      
+      Upload timestamp
+      
+      Uploaded user
+      
+      File path
+      
+      Files are stored using a file storage service.
   
 **🔔 Notification Integration**
 

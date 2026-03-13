@@ -78,4 +78,10 @@ public class ProjectController {
 
 		return ResponseEntity.ok(response);
 	}
+	
+	@PreAuthorize("hasRole('PROJECT_MANAGER')")
+	@GetMapping("/manager")
+	public List<ProjectResponseDTO> getProjectsByManagerId() {
+	    return projectService.getProjectsByManagerId();
+	}
 }

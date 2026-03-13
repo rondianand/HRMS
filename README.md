@@ -111,36 +111,38 @@ The platform follows a distributed microservices architecture.
 
 **1️⃣ User Service**
 
-Handles employee and role management.
-Features:
-  Employee registration
-  
-  Role management
-  
-  Project manager identification
-  
-  Employee profile data
+    Handles employee and role management.
+    Features:
+      Employee registration
+      
+      Role management
+      
+      Project manager identification
+      
+      Employee profile data
   
 **2️⃣ Project Service**
-Responsible for managing project lifecycle.
-Features:
-  Create project
-  
-  Assign project manager
-  
-  Update project details
-  
-  Upload project documents
-  
-  Soft delete projects
-  
-  Retrieve projects assigned to project manager
-  
-  Example API:
-  
-  GET /projects/manager
-  
-  Returns projects assigned to the logged-in project manager.
+    Responsible for managing project lifecycle.
+    
+    Features:
+    
+      Create project
+      
+      Assign project manager
+      
+      Update project details
+      
+      Upload project documents
+      
+      Soft delete projects
+      
+      Retrieve projects assigned to project manager
+      
+      Example API:
+      
+      GET /projects/manager
+      
+      Returns projects assigned to the logged-in project manager.
   
 **3️⃣ Notification Service**
 Handles event-based notifications.

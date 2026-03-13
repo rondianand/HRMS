@@ -1,7 +1,7 @@
 **🏢 Internal Enterprise Management Platform**
 
-A scalable microservices-based internal enterprise management system designed to handle projects, employees, tasks, attendance, documents, notifications, and internal workflows.
-This platform is built using Spring Boot Microservices Architecture with secure REST APIs, service discovery, inter-service communication, and modular design, making it suitable for production-level enterprise environments.
+    A scalable microservices-based internal enterprise management system designed to handle projects, employees, tasks, attendance, documents, notifications, and internal workflows.
+    This platform is built using Spring Boot Microservices Architecture with secure REST APIs, service discovery, inter-service communication, and modular design, making it suitable for production-level enterprise environments.
 
 **🚀 Key Features**
 

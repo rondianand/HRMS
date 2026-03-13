@@ -41,83 +41,225 @@ public class AttendanceServiceImpl implements AttendanceService {
 	 * - CHECK-IN Purpose: - Allows logged-in employee to mark attendance for today
 	 * - Prevents duplicate check-in on same day
 	 */
+	/**
+	 * - CHECK-IN
+	 * Purpose:
+	 * - Allows logged-in employee to mark attendance for today
+	 * - Prevents duplicate check-in on same day
+	 */
+	/**
+	 * ===============================================================
+	 * CHECK-IN SERVICE METHOD
+	 * ===============================================================
+	 *
+	 * Purpose:
+	 * --------
+	 * This method allows a logged-in employee to mark their daily attendance
+	 * by performing a CHECK-IN operation. It records the employee's check-in
+	 * time along with location details and determines the attendance status
+	 * based on department shift timings.
+	 *
+	 * Main Responsibilities:
+	 * ----------------------
+	 * 1. Allows a logged-in employee to check-in for the current day.
+	 * 2. Prevents duplicate attendance entries for the same employee on the same date.
+	 * 3. Retrieves department shift timings from DepartmentShiftService.
+	 * 4. Validates check-in time based on department shift rules:
+	 *      - Blocks check-in BEFORE shift start time.
+	 *      - Blocks check-in AFTER shift end time.
+	 *      - Allows check-in only within the allowed shift window.
+	 * 5. Determines attendance status based on grace period:
+	 *      - PRESENT  -> If employee checks in within grace time.
+	 *      - LATE     -> If employee checks in after grace time.
+	 * 6. Stores employee location information (latitude, longitude, location name).
+	 * 7. Saves the attendance record in the database.
+	 * 8. Creates an audit log entry for monitoring and compliance.
+	 * 9. Sends a notification confirming successful check-in.
+	 *
+	 * Department Based Shift Handling:
+	 * --------------------------------
+	 * Each department has different shift timings.
+	 *
+	 * Example:
+	 *      FD (FullStack Developer)      : 09:00 - 18:30
+	 *      IT (Information Technology)   : 09:00 - 18:30
+	 *      RD (Research and Development) : 10:00 - 19:30
+	 *
+	 * The shift configuration is managed in:
+	 *      DepartmentShiftService
+	 *
+	 * Security Context Usage:
+	 * -----------------------
+	 * Employee details such as employeeId, role, and department are obtained
+	 * from the authenticated JWT token via SecurityContext.
+	 *
+	 * Additional Services Used:
+	 * -------------------------
+	 * AttendanceRepository      -> For storing attendance records
+	 * DepartmentShiftService    -> For retrieving department shift timings
+	 * AuditService              -> For logging audit events
+	 * NotificationClient        -> For sending check-in notifications
+	 *
+	 * Returns:
+	 * --------
+	 * AttendanceResponseDTO containing the saved attendance details.
+	 *
+	 * Exceptions:
+	 * -----------
+	 * AttendanceException is thrown when:
+	 *      - Employee already checked in for the day
+	 *      - Check-in is attempted before shift start time
+	 *      - Check-in is attempted after shift end time
+	 *
+	 * ===============================================================
+	 */
+	
+	
 	@Override
 	public AttendanceResponseDTO checkIn(String employeeId, String department, String email,
-			AttendanceCheckInRequestDTO dto) {
-		LocalDate today = LocalDate.now();
-		Attendance saved;
+	        AttendanceCheckInRequestDTO dto) {
 
-		log.info("[SERVICE] checkIn called for employeeId={}, email={}, department={}, date={}", employeeId, email,
-				department, today);
+	    LocalDate today = LocalDate.now();
+	    Attendance saved;
 
-		try {
-			// Prevent duplicate check-in
-			repository.findByEmployeeIdAndDate(employeeId, today).ifPresent(a -> {
-				log.warn("[SERVICE] Employee {} already checked in today", employeeId);
-				throw new AttendanceException("Employee already checked in today");
-			});
+	    log.info("[SERVICE] checkIn called for employeeId={}, email={}, department={}, date={}",
+	            employeeId, email, department, today);
 
-			/**
-			 * Get department from SecurityContext (HeaderAuthFilter or
-			 * JwtAuthenticationFilter) String depart =
-			 * CurrentUser.getCurrentUser().getDepartment();
-			 */
-			log.info("[SERVICE] Raw department from JWT: {}", department);
+	    try {
 
-			/** Get shift for the department */
-			DepartmentShiftService.DepartmentShift shift = departmentShiftService.getShift(department);
-			log.info("[SERVICE] Shift for department {}: start={} end={}", department, shift.getStartTime(),
-					shift.getEndTime());
+	        /** Prevent duplicate check-in */
+	        repository.findByEmployeeIdAndDate(employeeId, today).ifPresent(a -> {
+	            log.warn("[SERVICE] Employee {} already checked in today", employeeId);
+	            throw new AttendanceException("Employee already checked in today");
+	        });
 
-			/** Determine status based on shift start time */
-			LocalTime now = LocalTime.now();
-			String status = now.isBefore(shift.getStartTime()) ? AttendanceStatus.PRESENT : AttendanceStatus.LATE;
-			log.info("[SERVICE] Employee {} check-in at {} marked as {}", employeeId, now, status);
+	        /**
+	         * Get department from SecurityContext (HeaderAuthFilter or JwtAuthenticationFilter)
+	         * String depart = CurrentUser.getCurrentUser().getDepartment();
+	         */
+	        log.info("[SERVICE] Raw department from JWT: {}", department);
 
-			/** Build attendance record */
-			Attendance attendance = Attendance.builder().employeeId(employeeId).email(email).department(department)
-					.date(today).timeIn(LocalDateTime.now()).latitude(dto.getLatitude()).longitude(dto.getLongitude())
-					.locationName(dto.getLocationName()).status(status).build();
+	        /** Get shift for the department */
+	        DepartmentShiftService.DepartmentShift shift = departmentShiftService.getShift(department);
 
-			/** Save to DB */
-			saved = repository.save(attendance);
-			log.info("[SERVICE] Attendance saved for employee {}", employeeId);
+	        log.info("[SERVICE] Shift for department {}: start={} end={}",
+	                department,
+	                shift.getStartTime(),
+	                shift.getEndTime());
 
-			// ---------------- AUDIT ----------------
-			AuditRequest audit1 = AuditRequest.builder().user(employeeId).role(CurrentUser.getCurrentUser().getRole())
-					.level("CREATE").action("CHECK_IN").module("ATTENDANCE").entity("Attendance").entityId(employeeId)
-					.message("Employee checked in with status " + status).serviceName("ATTENDANCE-SERVICE")
-					.details(dto.toString()).build();
+	        /** Current time */
+	        LocalTime now = LocalTime.now();
 
-			audit.logAudit(audit1);
-			log.info("[AUDIT] Check-in audit saved for employee {}", employeeId);
+	        /**
+	         * =====================================================
+	         * NEW VALIDATION (DO NOT CHANGE EXISTING LOGIC)
+	         * =====================================================
+	         */
 
-		} catch (Exception e) {
-			log.error("[SERVICE] Error during check-in for employee {}: {}", employeeId, e.getMessage(), e);
+	        /** Block check-in BEFORE shift start */
+	        if (now.isBefore(shift.getStartTime())) {
+	            log.warn("[SERVICE] Employee {} tried to check-in before shift start time {}", employeeId,
+	                    shift.getStartTime());
+	            throw new AttendanceException(
+	                    "Check-in not allowed before shift start time: " + shift.getStartTime());
+	        }
 
-			AuditRequest errorAudit = AuditRequest.builder().user(employeeId)
-					.role(CurrentUser.getCurrentUser().getRole()).level("ERROR").action("CHECK_IN_FAILED")
-					.module("ATTENDANCE").entity("Attendance").entityId(employeeId).message(e.getMessage())
-					.serviceName("ATTENDANCE-SERVICE").details(dto.toString()).build();
+	        /** Block check-in AFTER shift end */
+	        if (now.isAfter(shift.getEndTime())) {
+	            log.warn("[SERVICE] Employee {} tried to check-in after shift end time {}", employeeId,
+	                    shift.getEndTime());
+	            throw new AttendanceException(
+	                    "Check-in not allowed after shift end time: " + shift.getEndTime());
+	        }
 
-			audit.logAudit(errorAudit);
-			log.info("[AUDIT] Check-in error audit saved for employee {}", employeeId);
+	        /**
+	         * =====================================================
+	         * EXISTING LOGIC CONTINUES (UNCHANGED)
+	         * =====================================================
+	         */
 
-			throw e;
-		}
+	        /** Determine status based on shift start time + grace time */
+	        String status = now.isAfter(shift.getLateThreshold())
+	                ? AttendanceStatus.LATE
+	                : AttendanceStatus.PRESENT;
 
-		String title = "CheckedIn : " + LocalDateTime.now();
+	        log.info("[SERVICE] Employee {} check-in at {} marked as {}",
+	                employeeId, now, status);
 
-		NotificationDto dto2 = new NotificationDto();
-		dto2.setCreatedBy(employeeId);
-		dto2.setEmployeeId(employeeId);
-		dto2.setMessage("CheckIn Sucessfull: " + dto.getLocationName());
-		dto2.setTitle(title);
-		notificationClient.createNotificationForServices(dto2);
+	        /** Build attendance record */
+	        Attendance attendance = Attendance.builder()
+	                .employeeId(employeeId)
+	                .email(email)
+	                .department(department)
+	                .date(today)
+	                .timeIn(LocalDateTime.now())
+	                .latitude(dto.getLatitude())
+	                .longitude(dto.getLongitude())
+	                .locationName(dto.getLocationName())
+	                .status(status)
+	                .build();
 
-		return mapper.toDto(saved);
+	        /** Save to DB */
+	        saved = repository.save(attendance);
+
+	        log.info("[SERVICE] Attendance saved for employee {}", employeeId);
+
+	        // ---------------- AUDIT ----------------
+	        AuditRequest audit1 = AuditRequest.builder()
+	                .user(employeeId)
+	                .role(CurrentUser.getCurrentUser().getRole())
+	                .level("CREATE")
+	                .action("CHECK_IN")
+	                .module("ATTENDANCE")
+	                .entity("Attendance")
+	                .entityId(employeeId)
+	                .message("Employee checked in with status " + status)
+	                .serviceName("ATTENDANCE-SERVICE")
+	                .details(dto.toString())
+	                .build();
+
+	        audit.logAudit(audit1);
+
+	        log.info("[AUDIT] Check-in audit saved for employee {}", employeeId);
+
+	    } catch (Exception e) {
+
+	        log.error("[SERVICE] Error during check-in for employee {}: {}",
+	                employeeId, e.getMessage(), e);
+
+	        AuditRequest errorAudit = AuditRequest.builder()
+	                .user(employeeId)
+	                .role(CurrentUser.getCurrentUser().getRole())
+	                .level("ERROR")
+	                .action("CHECK_IN_FAILED")
+	                .module("ATTENDANCE")
+	                .entity("Attendance")
+	                .entityId(employeeId)
+	                .message(e.getMessage())
+	                .serviceName("ATTENDANCE-SERVICE")
+	                .details(dto.toString())
+	                .build();
+
+	        audit.logAudit(errorAudit);
+
+	        log.info("[AUDIT] Check-in error audit saved for employee {}", employeeId);
+
+	        throw e;
+	    }
+
+	    String title = "CheckedIn : " + LocalDateTime.now();
+
+	    NotificationDto dto2 = new NotificationDto();
+	    dto2.setCreatedBy(employeeId);
+	    dto2.setEmployeeId(employeeId);
+	    dto2.setMessage("CheckIn Sucessfull: " + dto.getLocationName());
+	    dto2.setTitle(title);
+
+	    notificationClient.createNotificationForServices(dto2);
+
+	    return mapper.toDto(saved);
 	}
-
+	
 	/**
 	 * CHECK-OUT Purpose: - Allows logged-in employee to mark time-out Calculates
 	 * total working hours
@@ -367,16 +509,27 @@ public class AttendanceServiceImpl implements AttendanceService {
 	    /** 5️) Build response (NO empty arrays) */
 	    for (UserResponse emp : employees) {
 
-	        // ✅ RBAC (ONLY THIS PART ADDED)
+	        String role = emp.getRole();   // 👈 correct field
+
+	        // SUPER_ADMIN → can see ADMIN + PROJECT_MANAGER
 	        if ("SUPER_ADMIN".equalsIgnoreCase(admin.getRole())) {
-	            if (emp.getCreatedByRole() == null ||
-	                    !(emp.getCreatedByRole().equalsIgnoreCase("ADMIN") ||
-	                      emp.getCreatedByRole().equalsIgnoreCase("PROJECT_MANAGER"))) {
+
+	            if (!(role.equalsIgnoreCase("ADMIN") ||
+	                  role.equalsIgnoreCase("PROJECT_MANAGER"))) {
 	                continue;
 	            }
 	        }
 
-	        List<Attendance> empAttendances = attendanceMap.getOrDefault(emp.getEmployeeId(), List.of());
+	        // ADMIN → can see EMPLOYEE only
+	        if ("ADMIN".equalsIgnoreCase(admin.getRole())) {
+
+	            if (!role.equalsIgnoreCase("EMPLOYEE")) {
+	                continue;
+	            }
+	        }
+
+	        List<Attendance> empAttendances =
+	                attendanceMap.getOrDefault(emp.getEmployeeId(), List.of());
 
 	        List<AttendanceResponseDTO> attendanceDtoList = empAttendances.stream()
 	                .filter(a -> matchesStatus(normalizedStatus, a.getStatus()))

@@ -4,10 +4,11 @@ server:
 spring:
   application:
     name: user-service
+
   datasource:
-    url: jdbc:mysql://localhost:3306/internal?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
-    username: root
-    password: buddy
+    url: jdbc:mysql://localhost:3306/user_service_dev?useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true
+    username: dev_user
+    password: dev_password
 
   jpa:
     hibernate:
@@ -32,6 +33,11 @@ spring:
           auth: true
           starttls:
             enable: true
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
 
 eureka:
   instance:

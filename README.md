@@ -56,12 +56,18 @@ The platform follows a distributed microservices architecture.
                                        └────────────┘
  
 **🔧 Core Infrastructure Services**
-Service	Purpose
-Eureka Server	Service discovery
-API Gateway	Central routing and security
-Config Server	Centralized configuration
-Feign Client	Inter-service communication
-MySQL	Database
+        Service	                Purpose
+        
+        Eureka Server	        Service discovery
+        
+        API Gateway	            Central routing and security
+        
+        Config Server	        Centralized configuration
+        
+        Feign Client	        Inter-service communication
+        
+        MySQL	                Database
+
 
 **🧰 Technology Stack**
   Backend

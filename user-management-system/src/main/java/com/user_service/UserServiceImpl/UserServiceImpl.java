@@ -1212,7 +1212,7 @@ public class UserServiceImpl implements UserService {
 	@Override
 	public List<PendingEmployeeDTO> getAllPendingEmployees() {
 
-		return pendingEmployeeRepository.findAllByOrderByCreatedAtAsc().stream().map(p -> {
+		return pendingEmployeeRepository.findByStatusOrderByCreatedAtAsc("PENDING").stream().map(p -> {
 
 			PendingEmployeeDTO dto = new PendingEmployeeDTO();
 

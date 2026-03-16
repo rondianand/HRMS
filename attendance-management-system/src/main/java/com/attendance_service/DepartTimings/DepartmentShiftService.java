@@ -22,7 +22,7 @@ public class DepartmentShiftService {
 
         // RD → no grace
         addDepartmentShift("RD", "Research and Development",
-                LocalTime.of(10, 0),
+                LocalTime.of(9, 0),
                 LocalTime.of(19, 30),
                3);
 

@@ -37,4 +37,7 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 	// Fetch all attendance records for a specific date where timeOut is null (i.e., employees who haven't clocked out yet)
 	//10-03-2026
 	List<Attendance> findByDateAndTimeOutIsNull(LocalDate date);
+
+	Optional<Attendance> findTopByEmployeeIdAndDateAndTimeOutIsNullOrderByTimeInDesc(String employeeId,
+			LocalDate today);
 }

@@ -40,4 +40,6 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
 	Optional<Attendance> findTopByEmployeeIdAndDateAndTimeOutIsNullOrderByTimeInDesc(String employeeId,
 			LocalDate today);
+
+	List<Attendance> findByTimeOutIsNull();
 }

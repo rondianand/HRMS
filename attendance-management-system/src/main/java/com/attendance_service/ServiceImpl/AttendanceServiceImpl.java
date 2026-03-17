@@ -269,6 +269,8 @@ public class AttendanceServiceImpl implements AttendanceService {
 	@Transactional
 	public AttendanceResponseDTO checkOut(String employeeId, boolean autoCheckout) {
 
+		
+		log.info("Auto checkout triggered for employee {}", employeeId);
 	    LocalDate today = LocalDate.now();
 	    log.info("[SERVICE] checkOut called for employeeId={}, autoCheckout={}, date={}", employeeId, autoCheckout,
 	            today);
@@ -283,8 +285,8 @@ public class AttendanceServiceImpl implements AttendanceService {
 	    	        .orElse(null);
 
 	    	if (attendance == null) {
-	    	    log.warn("[SERVICE] No active attendance found for employee {} today", employeeId);
-	    	    return null;
+	    	    log.error("[SERVICE] No attendance found during auto checkout for {}", employeeId);
+	    	    throw new RuntimeException("Attendance record missing for auto checkout");
 	    	}
 	        // 2️⃣ Prevent double checkout
 	        if (attendance.getTimeOut() != null) {
@@ -344,7 +346,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 	        // 7️⃣ Save attendance
 	        saved = repository.save(attendance);
-
+	        log.info("Auto checkout triggered for employee {}", employeeId);
 	        // 8️⃣ AUDIT
 	        String role = autoCheckout ? "SYSTEM" : CurrentUser.getCurrentUser().getRole();
 

@@ -1,5 +1,5 @@
 package com.thrikaal.enums;
 
 public enum TargetSelection {
-	GLOBAL, TARGET
+	GLOBAL, TARGET , DEPARTMENT
 }

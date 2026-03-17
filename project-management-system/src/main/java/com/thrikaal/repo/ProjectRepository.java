@@ -31,4 +31,14 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 			         String employeeId,
 			         LocalDate startDate,
 			         LocalDate endDate);
+	 
+	 @Query("""
+		       SELECT DISTINCT p
+		       FROM Project p
+		       LEFT JOIN FETCH p.documents
+		       WHERE p.projectManagerId = :projectManagerId
+		       AND p.isActive = true
+		       ORDER BY p.createdAt DESC
+		       """)
+		List<Project> findLatestProjectsByManager(@Param("projectManagerId") String projectManagerId);
 }

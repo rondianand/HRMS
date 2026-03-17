@@ -15,6 +15,7 @@ public interface PendingEmployeeRepository extends JpaRepository<PendingEmployee
     boolean existsByEmail(String email);
 
     boolean existsByEmployeeId(String employeeId);
+    List<PendingEmployee> findByStatusOrderByCreatedAtAsc(String status);
 
 }
  

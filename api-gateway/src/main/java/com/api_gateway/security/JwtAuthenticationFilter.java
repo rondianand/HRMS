@@ -137,7 +137,7 @@ public class JwtAuthenticationFilter implements WebFilter {
 
 		// SUPER_ADMIN endpoints
 		if (path.startsWith("/api/users/super_admin/") || path.startsWith("/api/users/admins")) {
-			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("SUPER_ADMIN"));
+			return roles.stream().anyMatch(r -> r.equalsIgnoreCase("SUPER_ADMIN")||r.equalsIgnoreCase("ADMIN"));
 		}
 		if (path.startsWith("/api/employee_attend/")) {
 		    return roles.stream().anyMatch(r -> r.equalsIgnoreCase("EMPLOYEE") || r.equalsIgnoreCase("ADMIN") ||

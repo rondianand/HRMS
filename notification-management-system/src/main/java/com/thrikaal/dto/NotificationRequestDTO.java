@@ -26,5 +26,9 @@ public class NotificationRequestDTO {
 	@NotNull(message = "Target selection is required")
 	private TargetSelection targetSelection; // GLOBAL / TARGET
 
-	private List<String> employeeIds;
+	@Size(min = 1, message = "At least one employee must be selected")
+	private List<@NotBlank(message = "Employee cannot be blank") String> employeeIds;
+	
+	@Size(min = 1, message = "At least one department must be selected")
+	private List<@NotBlank(message = "Department name cannot be blank") String> departments;
 }

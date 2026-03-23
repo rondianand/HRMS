@@ -112,4 +112,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	
 	//Anand -09/03/2026
    Optional<User> findByRole_Name(String string);
+
+Optional<User> findByUsername(String username);
 }

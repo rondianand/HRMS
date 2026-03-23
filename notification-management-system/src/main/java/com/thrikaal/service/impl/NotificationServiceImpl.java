@@ -337,6 +337,11 @@ public class NotificationServiceImpl implements NotificationService {
 			}
 			return userServiceClient.getEmployees(request.getEmployeeIds(), null);
 
+		case DEPARTMENT:
+			if (request.getDepartments() == null || request.getDepartments().isEmpty()) {
+				throw new InvalidNotificationTargetException("Department required for TARGET selection");
+			}
+			return userServiceClient.getEmployees(null, request.getDepartments());
 		default:
 			log.error("Invalid target selection: {}", request.getTargetSelection());
 			throw new InvalidNotificationTargetException("Invalid target selection");

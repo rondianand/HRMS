@@ -52,7 +52,7 @@ pipelines:
                     # -c tells Bash to execute the following command string.
                     arguments:
                       - -c
-                      - ./mvnw clean verify
+                      - bash ./mvnw clean verify
 
                     # Runs Maven from the Audit-Service directory.
                     working_directory: Audit-Service

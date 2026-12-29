@@ -1,4 +1,4 @@
-
+```yaml
 # Defines the GoCD YAML configuration format version.
 format_version: 10
 
@@ -65,3 +65,10 @@ pipelines:
 
                     # Runs Maven from the Audit-Service directory.
                     working_directory: Audit-Service
+
+              # Publishes the generated JAR as a GoCD build artifact.
+              artifacts:
+                - type: build
+                  source: target/Audit-Service-0.0.1-SNAPSHOT.jar
+                  destination: Audit-Service-JAR
+```

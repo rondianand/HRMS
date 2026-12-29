@@ -67,8 +67,9 @@ pipelines:
                     working_directory: Audit-Service
 
               # Publishes the generated JAR as a GoCD build artifact.
-              artifacts:
-                - type: build
-                  source: target/Audit-Service-0.0.1-SNAPSHOT.jar
-                  destination: Audit-Service-JAR
+            
+                artifacts:
+                - build:
+                    source: Audit-Service/target/Audit-Service-0.0.1-SNAPSHOT.jar
+                    destination: Audit-Service-JAR
 ```

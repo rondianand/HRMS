@@ -19,11 +19,6 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.MySQL8Dialect
 
-  security:
-    user:
-      name: chandrabose
-      password: chandra@143
-
 eureka:
   instance:
     prefer-ip-address: true

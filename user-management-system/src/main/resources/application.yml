@@ -17,10 +17,6 @@ spring:
     database-platform: org.hibernate.dialect.MySQLDialect
     open-in-view: false
 
-  security:
-    user:
-      name: chandrabose
-      password: chandra@143
 
   mail:
     host: smtp.gmail.com

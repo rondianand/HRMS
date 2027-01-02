@@ -69,3 +69,9 @@ pipelines:
                 - build:
                     source: Audit-Service/target/Audit-Service-0.0.1-SNAPSHOT.jar
                     destination: Audit-Service-JAR
+# Environment association
+environments:
+  HRMS_Development:
+    pipelines:
+      - Audit-Service-Build
+      

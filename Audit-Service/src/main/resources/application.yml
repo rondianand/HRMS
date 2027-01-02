@@ -5,7 +5,6 @@ spring:
   application:
     name: audit-service
   datasource:
-    datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
@@ -15,11 +14,7 @@ spring:
       ddl-auto: update
     show-sql: true
     open-in-view: false
-  security:
-    user:
-      name: chandrabose
-      password: chandra@143
-
+  
 eureka:
   instance:
     prefer-ip-address: true
